@@ -428,20 +428,25 @@ test('manual pair requests share an in-flight run instead of reporting a busy sk
 	const { api } = loadUserscript();
 	let resolveRun: (value: any) => void = () => {};
 	let calls = 0;
+	const events: string[] = [];
 	const stats = { created: 1, refreshed: 0, mismatches: 0, failed: 0, addedIds: 1, skipped: 0, items: [] };
 	const app = {
 		_pairRunPromise: null,
 		pairService: { createMissingPairs: () => { calls += 1; return new Promise(resolve => { resolveRun = resolve; }); } },
 		refreshAfterStorageChange: () => {},
-		logger: { info: () => {} }
+		logger: { info: (message: string) => events.push(message), debug: (message: string) => events.push(message) }
 	};
 	const first = api.App.prototype.runPairUpdate.call(app, 'create');
 	const second = api.App.prototype.runPairUpdate.call(app, 'create');
 	assert.equal(first, second);
 	assert.equal(calls, 1);
+	assert.equal(events[0], 'Pair operation started');
+	assert.ok(events.includes('Pair operation joined existing run'));
+	assert.equal(events.includes('Pair operation completed'), false);
 	resolveRun(stats);
 	assert.equal((await first).created, 1);
 	assert.equal(app._pairRunPromise, null);
+	assert.ok(events.includes('Pair operation completed'));
 });
 
 test('app pair cancellation aborts the shared run signal', async () => {

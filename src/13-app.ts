@@ -182,23 +182,34 @@ import { Logger } from './15-logger.ts';
 		}
 
 		runPairUpdate(mode = 'update', handles: string[] | null = null) {
-			if (this._pairRunPromise) return this._pairRunPromise;
+			if (this._pairRunPromise) {
+				this.logger?.debug?.('Pair operation joined existing run', { mode });
+				return this._pairRunPromise;
+			}
 			const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
 			this._pairRunController = controller;
 			const run = async () => {
-				const stats = mode === 'create'
-					? (handles ? await this.pairService.createPairsForHandles(handles, { signal: controller?.signal || null }) : await this.pairService.createMissingPairs({ signal: controller?.signal || null }))
-					: (handles ? await this.pairService.updatePairsForHandles(handles, { signal: controller?.signal || null }) : await this.pairService.updatePairs({ includeMissing: true, signal: controller?.signal || null }));
-				this._lastPairRunResult = stats;
-				this.refreshAfterStorageChange();
-				this.logger[stats.failed ? 'warn' : 'info']('Pair operation completed', {
-					mode,
-					created: stats.created,
-					refreshed: stats.refreshed,
-					failed: stats.failed,
-					persistenceFailures: stats.persistenceFailures || 0
-				});
-				return stats;
+				this.logger?.info?.('Pair operation started', { mode, selection: handles ? 'selected' : 'all', selectedCount: handles?.length || 0 });
+				try {
+					const stats = mode === 'create'
+						? (handles ? await this.pairService.createPairsForHandles(handles, { signal: controller?.signal || null }) : await this.pairService.createMissingPairs({ signal: controller?.signal || null }))
+						: (handles ? await this.pairService.updatePairsForHandles(handles, { signal: controller?.signal || null }) : await this.pairService.updatePairs({ includeMissing: true, signal: controller?.signal || null }));
+					this._lastPairRunResult = stats;
+					this.refreshAfterStorageChange();
+					this.logger[stats.failed ? 'warn' : 'info']('Pair operation completed', {
+						mode,
+						created: stats.created,
+						refreshed: stats.refreshed,
+						failed: stats.failed,
+						skipped: stats.skipped,
+						persistenceFailures: stats.persistenceFailures || 0
+					});
+					return stats;
+				} catch (error) {
+					const code = (error as any)?.code;
+					this.logger?.warn?.('Pair operation failed', { mode, reason: code === 'timeout' || code === 'cancelled' ? code : 'operation-error' });
+					throw error;
+				}
 			};
 			this._pairRunPromise = run().finally(() => {
 				this._pairRunPromise = null;
@@ -208,6 +219,7 @@ import { Logger } from './15-logger.ts';
 		}
 
 		cancelPairUpdate() {
+			if (this._pairRunController) this.logger?.debug?.('Pair operation cancellation requested');
 			this._pairRunController?.abort();
 		}
 

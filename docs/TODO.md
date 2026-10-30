@@ -84,3 +84,11 @@
   - (1) Publish VERSION and every generated version reference as `1.5.4+`; preserve release history and the existing `v1.5.4` tag.
   - (2) Run allowed static/build checks and independent review; do not execute tests, full verify, a release, tag mutation, push, or Computer Use.
   - (3) All allowed static/build checks and independent review passed. Current references use 1.5.4+; the existing release tag still contains plain 1.5.4. Tests, verify, release/push, and Computer Use were not executed.
+
+- [x] (J) Emit pair progress logs while a run is in flight.
+  - (0) Baseline: `41a8ae426aec489b0b28aef258436c35c3800be4`.
+  - (1) Log manual start/join/failure and service queue, batch/item progress, lookup direction, page/API attempts, fallback, response status, cache hits, and persistence outcomes before completion.
+  - (2) Correlate concurrent logs with numeric run/item/request IDs; exclude handles, UCIDs, API keys, URLs, raw responses, and external error text.
+  - (3) Preserve lookup policy, cache, cancellation, concurrency, storage behavior, and severity/detail filtering; keep VERSION at 1.5.4+.
+  - (4) Author regression cases and update paired docs; run allowed static/build checks and independent review without tests, verify, or Computer Use.
+  - (5) Allowed static/build checks and independent review passed; regression cases cover pre-completion output, shared runs, fallback correlation/privacy, cache hits, persistence failures, cancellation, and timeout reason codes. Tests, verify, and Computer Use were not run.

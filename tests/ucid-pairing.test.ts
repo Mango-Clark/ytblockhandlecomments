@@ -115,19 +115,67 @@ test('cancelled page requests never fall back to API', async () => {
 	const { service, settings, apiConfig } = setup();
 	settings.setPairLookupMethod('create', 'page-api');
 	apiConfig.setApiKey('test-key');
+	const events: Array<{ message: string; detail: any }> = [];
+	service.logger = { debug: (message: string, detail: any) => events.push({ message, detail }) };
 	service._resolveChannelFromPage = async () => { throw Object.assign(new Error('cancelled'), { code: 'cancelled' }); };
 	service._resolveChannelFromApi = async () => { throw new Error('API must not be called'); };
 	await assert.rejects(service.resolveHandleToUcid('@alpha'), (error: any) => error.code === 'cancelled');
+	assert.equal(events.some(event => event.message === 'Pair API fallback started'), false);
+	assert.equal(events.find(event => event.message === 'Pair lookup failed')?.detail.reason, 'cancelled');
+});
+
+test('pair progress is emitted before lookup completion and excludes identifiers', async () => {
+	const { service, storage, context } = setup();
+	const events: Array<{ message: string; detail: any }> = [];
+	service.logger = { debug: (message: string, detail: any) => events.push({ message, detail }), warn: (message: string, detail: any) => events.push({ message, detail }) };
+	storage.addHandle('@alpha');
+	let release: (response: any) => void = () => {};
+	context.fetch = () => new Promise(resolve => { release = resolve; });
+	const pending = service.createPairsForHandles(['@alpha']);
+	assert.ok(events.some(event => event.message === 'Pair batch started'));
+	const start = events.find(event => event.message === 'Pair page request started');
+	assert.equal(start?.detail.direction, 'handle-to-ucid');
+	assert.equal(start?.detail.run, 1);
+	assert.equal(start?.detail.item, 1);
+	assert.equal(start?.detail.total, 1);
+	assert.equal(events.some(event => event.message === 'Pair batch finished'), false);
+	release({ ok: true, status: 200, text: async () => channelPage() });
+	assert.equal((await pending).created, 1);
+	assert.ok(events.some(event => event.message === 'Pair item completed'));
+	assert.ok(events.some(event => event.message === 'Pair batch finished'));
+	assert.equal(JSON.stringify(events).includes('@alpha'), false);
+	assert.equal(JSON.stringify(events).includes(UCID), false);
+});
+
+test('reverse fallback logs share request IDs without exposing API keys or raw errors', async () => {
+	const { service, storage, pairs, settings, apiConfig, context } = setup();
+	const events: Array<{ message: string; detail: any }> = [];
+	service.logger = { debug: (message: string, detail: any) => events.push({ message, detail }) };
+	storage.addHandle('@alpha'); storage.addId(UCID); pairs.upsertPair(storedPair());
+	settings.setPairLookupMethod('update', 'page-api'); apiConfig.setApiKey('private-test-key');
+	context.fetch = async (url: string) => url.includes('googleapis')
+		? { ok: true, status: 200, json: async () => ({ items: [{ id: UCID, snippet: { customUrl: '@latest' } }] }) }
+		: { ok: true, status: 200, text: async () => '<html>private-response-text</html>' };
+	assert.equal((await service.updatePairsForHandles(['@alpha'])).refreshed, 1);
+	const fallback = events.find(event => event.message === 'Pair API fallback started');
+	const completed = events.find(event => event.message === 'Pair lookup completed');
+	assert.equal(fallback?.detail.direction, 'ucid-to-handle');
+	assert.equal(fallback?.detail.request, completed?.detail.request);
+	assert.equal(fallback?.detail.item, completed?.detail.item);
+	for (const sensitive of ['@alpha', '@latest', UCID, 'private-test-key', 'private-response-text', 'https://']) assert.equal(JSON.stringify(events).includes(sensitive), false);
 });
 
 test('cache separates stages and invalidates on policy and key changes', async () => {
 	const { service, settings, apiConfig } = setup();
+	const events: string[] = [];
+	service.logger = { debug: (message: string) => events.push(message) };
 	let calls = 0;
 	service._resolveChannelFromPage = async () => { calls++; return { ucid: UCID, handle: '@alpha', source: 'page' }; };
 	service._resolveChannelFromApi = async () => { calls++; return { ucid: UCID, handle: '@alpha', source: 'api' }; };
 	await service.resolveHandleToUcid('@alpha');
 	await service.resolveHandleToUcid('@alpha');
 	assert.equal(calls, 1);
+	assert.ok(events.includes('Pair lookup cache hit'));
 	await service.resolveHandleToUcid('@alpha', { stage: 'onBlock' });
 	assert.equal(calls, 2);
 	settings.setPairLookupMethod('create', 'api');
@@ -136,6 +184,17 @@ test('cache separates stages and invalidates on policy and key changes', async (
 	apiConfig.setApiKey('second-key');
 	await service.resolveHandleToUcid('@alpha');
 	assert.equal(calls, 4);
+});
+
+test('timeout progress reports only a bounded reason code', async () => {
+	const { service } = setup();
+	const events: Array<{ message: string; detail: any }> = [];
+	service.logger = { debug: (message: string, detail: any) => events.push({ message, detail }) };
+	service._resolveChannelFromPage = async () => { throw Object.assign(new Error('private-error @alpha'), { code: 'timeout' }); };
+	await assert.rejects(service.resolveHandleToUcid('@alpha'), (error: any) => error.code === 'timeout');
+	assert.equal(events.find(event => event.message === 'Pair lookup failed')?.detail.reason, 'timeout');
+	assert.equal(JSON.stringify(events).includes('private-error'), false);
+	assert.equal(JSON.stringify(events).includes('@alpha'), false);
 });
 
 test('updates replace the old handle without changing its UCID', async () => {
@@ -197,6 +256,8 @@ test('queued creation skips a pair completed by an earlier request', async () =>
 
 test('failed pair rename rolls back only its rules and can retry', async () => {
 	const { service, storage, pairs } = setup();
+	const events: Array<{ message: string; detail: any }> = [];
+	service.logger = { warn: (message: string, detail: any) => events.push({ message, detail }) };
 	storage.addHandle('@alpha'); storage.addId(UCID); pairs.upsertPair(storedPair());
 	service.resolveUcidToHandle = async () => ({ ucid: UCID, handle: '@latest', source: 'page' });
 	const replacePair = pairs.replacePair.bind(pairs);
@@ -204,6 +265,10 @@ test('failed pair rename rolls back only its rules and can retry', async () => {
 	const first = await service.updatePairsForHandles(['@alpha']);
 	assert.equal(first.refreshed, 0);
 	assert.equal(first.items[0].direction, 'ucid-to-handle');
+	const failure = events.find(event => event.message === 'Pair persistence failed');
+	assert.equal(failure?.detail.run, 1);
+	assert.equal(failure?.detail.item, 1);
+	assert.equal(failure?.detail.direction, 'ucid-to-handle');
 	assert.ok(first.persistenceFailures >= 1);
 	assert.ok(storage.all().some((item: any) => item.value === '@alpha'));
 	assert.ok(storage.all().some((item: any) => item.value === '@unrelated'));

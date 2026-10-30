@@ -20,6 +20,11 @@ import {
 const PAIR_LOOKUP_CONCURRENCY = 8;
 const PAIR_LOOKUP_CACHE_LIMIT = 256;
 const PAIR_LOOKUP_TIMEOUT_MS = 15000;
+type PairLogTrace = { run: number; item: number; total: number };
+const logFailureReason = (error: unknown) => {
+	const code = (error as any)?.code;
+	return code === 'timeout' || code === 'cancelled' ? code : 'network-or-response';
+};
 
 	/* ----------------------------------------------------------
 	 * 6. Pair resolution and policy
@@ -38,6 +43,8 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 			this._activeLookups = 0;
 			this._lookupWaiters = [];
 			this._lookupTimeoutMs = PAIR_LOOKUP_TIMEOUT_MS;
+			this._runSequence = 0;
+			this._requestSequence = 0;
 		}
 		getBlockedHandles() {
 			return this.storage.all().filter((item: BlockItem) => item.type === 'handle').map((item: BlockItem) => item.value);
@@ -137,6 +144,7 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 				const code = this.getHandleStatus(handle).code;
 				return code === 'handle-only' || code === 'unverified';
 			});
+			this.logger?.debug?.('Pair creation selection prepared', { eligible: handles.length });
 			return this._processHandles(handles, options);
 		}
 		async createPairsForHandles(handles: any[], { automatic = false, stage = 'create', signal = null }: { automatic?: boolean; stage?: 'create' | 'onBlock'; signal?: AbortSignal | null } = {}) {
@@ -144,6 +152,7 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 				const code = this.getHandleStatus(handle).code;
 				return code === 'handle-only' || code === 'unverified';
 			});
+			this.logger?.debug?.('Pair creation selection prepared', { requested: handles?.length || 0, eligible: filtered.length, stage, automatic });
 			return this._processHandles(filtered, { automatic, stage, signal });
 		}
 		_shouldRefreshHandle(handle: any, { includeMissing = true } = {}) {
@@ -168,6 +177,7 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 					message: t('pairSkippedFresh')
 				});
 			}
+			this.logger?.debug?.('Pair update selection prepared', { eligible: handles.length, skipped: skipped.length, reason: 'refresh-interval' });
 			if (!handles.length) {
 				return {
 					created: 0,
@@ -285,19 +295,20 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 				for (const resume of this._lookupWaiters.splice(0)) resume();
 			}
 		}
-		_recordPersistenceFailure(stats: PairRunStats, handle: string | null, error: unknown, direction?: PairRunItem['direction']) {
+		_recordPersistenceFailure(stats: PairRunStats, handle: string | null, error: unknown, direction?: PairRunItem['direction'], trace?: PairLogTrace) {
+			this.logger?.warn?.('Pair persistence failed', { direction, ...trace });
 			stats.persistenceFailures = (stats.persistenceFailures || 0) + 1;
 			stats.failed += 1;
 			if (handle) stats.items.push({ handle, outcome: 'failed', ...(direction ? { direction } : {}), message: error instanceof Error ? error.message : String(error) });
 		}
-		_recordRollbackFailure(stats: PairRunStats, error: unknown) {
+		_recordRollbackFailure(stats: PairRunStats) {
 			stats.persistenceFailures = (stats.persistenceFailures || 0) + 1;
-			this.logger?.warn?.('Pair rollback failed', { error: error instanceof Error ? error.message : String(error) });
+			this.logger?.warn?.('Pair rollback failed', { reason: 'persistence' });
 		}
-		_saveResolvedPair(stats: PairRunStats, handle: string, existing: PairRecord | null, next: PairRecord, pairRevision: string | undefined, ruleRevision: string | undefined) {
+		_saveResolvedPair(stats: PairRunStats, handle: string, existing: PairRecord | null, next: PairRecord, pairRevision: string | undefined, ruleRevision: string | undefined, trace?: PairLogTrace) {
 			const direction = existing?.ucid ? 'ucid-to-handle' : 'handle-to-ucid';
 			if (!this.storage.refreshFromStorage() || !this.pairStore.refreshFromStorage()) {
-				this._recordPersistenceFailure(stats, handle, 'Unable to refresh pairing storage.', direction);
+				this._recordPersistenceFailure(stats, handle, 'Unable to refresh pairing storage.', direction, trace);
 				return false;
 			}
 			const key = getHandleCompareKey(handle, this.settings.isHandleCaseSensitive()) || '';
@@ -308,6 +319,7 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 				|| JSON.stringify(current) !== JSON.stringify(existing)) {
 				stats.skipped += 1;
 				stats.items.push({ handle, outcome: 'skipped', direction, message: t('pairChangedDuringLookup') });
+				this.logger?.debug?.('Pair item skipped before save', { direction, ...trace, reason: 'state-changed' });
 				return false;
 			}
 			const nextKey = getHandleCompareKey(next.handle, this.settings.isHandleCaseSensitive()) || '';
@@ -319,7 +331,7 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 			if (addedId) nextItems.push({ type: 'id', value: next.ucid });
 			const blockWrite = this.storage.setAllResult(nextItems);
 			if (!blockWrite.ok) {
-				this._recordPersistenceFailure(stats, handle, blockWrite.error || 'Block list could not be saved.', direction);
+				this._recordPersistenceFailure(stats, handle, blockWrite.error || 'Block list could not be saved.', direction, trace);
 				return false;
 			}
 			const touched = new Set(['h:' + key, 'h:' + nextKey, ...(addedId ? ['i:' + next.ucid] : [])]);
@@ -327,14 +339,15 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 			const pairWrite = this.pairStore.replacePair(handle, next);
 			if (!pairWrite.ok) {
 				const rollback = this.storage.restoreTouchedItems(previousItems, expected);
-				if (!rollback.ok) this._recordRollbackFailure(stats, rollback.error);
-				this._recordPersistenceFailure(stats, handle, pairWrite.error || 'Pair metadata could not be saved.', direction);
+				if (!rollback.ok) this._recordRollbackFailure(stats);
+				this._recordPersistenceFailure(stats, handle, pairWrite.error || 'Pair metadata could not be saved.', direction, trace);
 				return false;
 			}
 			if (addedId) stats.addedIds += 1;
 			return true;
 		}
 		async _processHandles(handles: any[], { update = false, automatic = false, stage = 'create', signal = null }: { update?: boolean; automatic?: boolean; stage?: 'create' | 'onBlock'; signal?: AbortSignal | null } = {}): Promise<PairRunStats> {
+			if (this._busy) this.logger?.debug?.('Pair batch queued', { mode: update ? 'update' : 'create', stage, automatic });
 			while (this._busy) {
 				if (signal?.aborted) throw this._lookupError('cancelled');
 				if (!signal) await this._idlePromise;
@@ -359,14 +372,21 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 				seen.add(key);
 				uniqueHandles.push(value);
 			}
+			const run = ++this._runSequence;
+			const startedAt = Date.now();
 			try {
+				this.logger?.debug?.('Pair batch started', { run, total: uniqueHandles.length, mode: update ? 'update' : 'create', stage, automatic });
 				let nextIndex = 0;
 				const processNext = async (worker: number) => {
 					while (nextIndex < uniqueHandles.length) {
-						if (signal?.aborted || ((worker > 0 || automatic) && this.settings.isLowPerformanceMode())) return;
-						const handle = uniqueHandles[nextIndex++];
+						if (signal?.aborted || ((worker > 0 || automatic) && this.settings.isLowPerformanceMode())) {
+							this.logger?.debug?.('Pair worker stopped', { run, worker, reason: signal?.aborted ? 'cancelled' : 'low-performance-mode' });
+							return;
+						}
+						const trace: PairLogTrace = { run, item: ++nextIndex, total: uniqueHandles.length };
+						const handle = uniqueHandles[trace.item - 1];
 						if (!this.storage.refreshFromStorage() || !this.pairStore.refreshFromStorage()) {
-							this._recordPersistenceFailure(stats, handle, 'Unable to refresh pairing storage.');
+							this._recordPersistenceFailure(stats, handle, 'Unable to refresh pairing storage.', undefined, trace);
 							continue;
 						}
 						const existing = this.pairStore.getPair(handle);
@@ -375,27 +395,32 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 							|| (!update && ['paired', 'stale', 'mismatch'].includes(this.getHandleStatus(handle).code))) {
 							stats.skipped += 1;
 							stats.items.push({ handle, outcome: 'skipped', message: t('pairChangedDuringLookup') });
+							this.logger?.debug?.('Pair item skipped before lookup', { ...trace, reason: 'state-changed' });
 							continue;
 						}
 						const pairRevision = JSON.stringify(this.pairStore._pairEntries[key]);
 						const ruleRevision = JSON.stringify(this.storage._entries['h:' + key]);
 						const direction = existing?.ucid ? 'ucid-to-handle' : 'handle-to-ucid';
+						const itemStartedAt = Date.now();
 						try {
 							const refresh = !!existing?.ucid;
+							this.logger?.debug?.('Pair item started', { direction, ...trace });
 							const resolved = await this._withLookupSlot(() => refresh
-								? this.resolveUcidToHandle(existing.ucid, { force: true, signal })
-								: this.resolveHandleToUcid(handle, { force: update, stage: update ? 'create' : stage, signal }), signal);
+								? this.resolveUcidToHandle(existing.ucid, { force: true, signal, trace })
+								: this.resolveHandleToUcid(handle, { force: update, stage: update ? 'create' : stage, signal, trace }), signal);
 							if (signal?.aborted) throw this._lookupError('cancelled');
 							const next: PairRecord = { handle: refresh ? resolved.handle : handle, ucid: refresh ? existing.ucid : resolved.ucid, verifiedAt: Date.now(), status: 'verified', source: resolved.source, lastResolvedUcid: resolved.ucid, lastError: null };
 							if (!isChannelId(next.ucid) || !sanitizeHandle(next.handle) || (refresh && resolved.ucid !== existing.ucid)) throw new Error(t('pairLookupFailed'));
-							if (!this._saveResolvedPair(stats, handle, existing, next, pairRevision, ruleRevision)) continue;
+							if (!this._saveResolvedPair(stats, handle, existing, next, pairRevision, ruleRevision, trace)) continue;
 							if (existing?.ucid) stats.refreshed += 1;
 							else stats.created += 1;
 							stats.items.push({ handle, outcome: existing?.ucid ? 'updated' : 'created', direction, ucid: next.ucid });
+							this.logger?.debug?.('Pair item completed', { direction, ...trace, outcome: existing?.ucid ? 'updated' : 'created', elapsedMs: Date.now() - itemStartedAt });
 						} catch (error) {
 							const code = (error as any)?.code;
 							stats.failed += 1;
 							stats.items.push({ handle, outcome: 'failed', direction, ucid: existing?.ucid || undefined, message: error instanceof Error ? error.message : String(error), reason: code === 'timeout' || code === 'cancelled' ? code : 'network' });
+							this.logger?.debug?.('Pair item failed', { direction, ...trace, reason: logFailureReason(error), elapsedMs: Date.now() - itemStartedAt });
 							if (code === 'cancelled') return;
 						}
 					}
@@ -413,6 +438,7 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 					const statuses = this.pairStore.refreshStatuses();
 					if (!statuses.ok) this._recordPersistenceFailure(stats, null, statuses.error);
 				}
+				this.logger?.debug?.('Pair batch finished', { run, total: uniqueHandles.length, created: stats.created, refreshed: stats.refreshed, failed: stats.failed, skipped: stats.skipped, persistenceFailures: stats.persistenceFailures || 0, cancelled: !!signal?.aborted, elapsedMs: Date.now() - startedAt });
 			}
 			return stats;
 		}
@@ -471,9 +497,11 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 				};
 			}
 		}
-		async _resolveChannel(identifier: string, stage: PairLookupStage, force: boolean, signal: AbortSignal | null): Promise<{ ucid: string; handle: string; source: string }> {
+		async _resolveChannel(identifier: string, stage: PairLookupStage, force: boolean, signal: AbortSignal | null, trace?: PairLogTrace): Promise<{ ucid: string; handle: string; source: string }> {
 			if (signal?.aborted) throw this._lookupError('cancelled');
 			const method: PairLookupMethod = this.settings.getPairLookupMethod(stage);
+			const context = { direction: stage === 'update' ? 'ucid-to-handle' : 'handle-to-ucid', method, stage, ...trace, request: ++this._requestSequence };
+			const startedAt = Date.now();
 			const signature = JSON.stringify([this.settings.getState().pairLookup, this.settings.getPairRefreshIntervalSeconds(), this.settings.isHandleCaseSensitive()]);
 			const apiKey = this.apiConfig.getApiKey();
 			if (signature !== this._lookupSignature || apiKey !== this._cachedApiKey) {
@@ -482,34 +510,50 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 			const key = JSON.stringify([stage, method, stage === 'update' ? identifier : getHandleCompareKey(identifier, this.settings.isHandleCaseSensitive())]);
 			const cached = this._lookupCache.get(key);
 			const interval = this.settings.getPairRefreshIntervalSeconds();
-			if (!force && cached && interval > 0 && Date.now() - cached.checkedAt < interval * 1000) return cached.result;
-			let result;
-			if (method !== 'api') {
-				try { result = await this._resolveChannelFromPage(identifier, stage === 'update', signal); }
-				catch (error) {
-					if ((error as any)?.code === 'cancelled' || signal?.aborted) throw this._lookupError('cancelled', error);
-					if (method !== 'page-api' || !apiKey) {
-						const wrapped = new Error((error instanceof Error ? error.message : String(error)) + ' ' + t('handleLookupRetryWithApi'), { cause: error });
-						if ((error as any)?.code) (wrapped as any).code = (error as any).code;
-						throw wrapped;
+			if (!force && cached && interval > 0 && Date.now() - cached.checkedAt < interval * 1000) {
+				this.logger?.debug?.('Pair lookup cache hit', context);
+				return cached.result;
+			}
+			this.logger?.debug?.('Pair lookup started', context);
+			try {
+				let result;
+				if (method !== 'api') {
+					this.logger?.debug?.('Pair page request started', context);
+					try { result = await this._resolveChannelFromPage(identifier, stage === 'update', signal, context); }
+					catch (error) {
+						this.logger?.debug?.('Pair page request failed', { ...context, reason: logFailureReason(error), fallbackAvailable: method === 'page-api' && !!apiKey });
+						if ((error as any)?.code === 'cancelled' || signal?.aborted) throw this._lookupError('cancelled', error);
+						if (method !== 'page-api' || !apiKey) {
+							const wrapped = new Error((error instanceof Error ? error.message : String(error)) + ' ' + t('handleLookupRetryWithApi'), { cause: error });
+							if ((error as any)?.code) (wrapped as any).code = (error as any).code;
+							throw wrapped;
+						}
+						this.logger?.debug?.('Pair API fallback started', context);
 					}
 				}
+				if (!result) {
+					this.logger?.debug?.('Pair API request started', context);
+					result = await this._resolveChannelFromApi(identifier, stage === 'update', signal, context);
+				}
+				if (signal?.aborted) throw this._lookupError('cancelled');
+				this._lookupCache.delete(key);
+				this._lookupCache.set(key, { checkedAt: Date.now(), result });
+				while (this._lookupCache.size > PAIR_LOOKUP_CACHE_LIMIT) this._lookupCache.delete(this._lookupCache.keys().next().value);
+				this.logger?.debug?.('Pair lookup completed', { ...context, source: result.source, elapsedMs: Date.now() - startedAt });
+				return result;
+			} catch (error) {
+				this.logger?.debug?.('Pair lookup failed', { ...context, reason: logFailureReason(error), elapsedMs: Date.now() - startedAt });
+				throw error;
 			}
-			if (!result) result = await this._resolveChannelFromApi(identifier, stage === 'update', signal);
-			if (signal?.aborted) throw this._lookupError('cancelled');
-			this._lookupCache.delete(key);
-			this._lookupCache.set(key, { checkedAt: Date.now(), result });
-			while (this._lookupCache.size > PAIR_LOOKUP_CACHE_LIMIT) this._lookupCache.delete(this._lookupCache.keys().next().value);
-			return result;
 		}
-		async resolveHandleToUcid(handle: string, { force = false, stage = 'create', signal = null }: { force?: boolean; stage?: 'create' | 'onBlock'; signal?: AbortSignal | null } = {}) {
+		async resolveHandleToUcid(handle: string, { force = false, stage = 'create', signal = null, trace }: { force?: boolean; stage?: 'create' | 'onBlock'; signal?: AbortSignal | null; trace?: PairLogTrace } = {}) {
 			const normalized = sanitizeHandle(handle);
 			if (!normalized) throw new Error(t('pairLookupNoUcid'));
-			return this._resolveChannel(normalized, stage, force, signal);
+			return this._resolveChannel(normalized, stage, force, signal, trace);
 		}
-		async resolveUcidToHandle(ucid: string, { force = false, signal = null }: { force?: boolean; signal?: AbortSignal | null } = {}) {
+		async resolveUcidToHandle(ucid: string, { force = false, signal = null, trace }: { force?: boolean; signal?: AbortSignal | null; trace?: PairLogTrace } = {}) {
 			if (!isChannelId(ucid)) throw new Error(t('pairLookupNoUcid'));
-			return this._resolveChannel(ucid, 'update', force, signal);
+			return this._resolveChannel(ucid, 'update', force, signal, trace);
 		}
 		_readChannelMetadata(html: string) {
 			const assignment = /(?:var\s+)?ytInitialData\s*=\s*|window\["ytInitialData"\]\s*=\s*/g;
@@ -531,11 +575,18 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 			}
 			throw new Error(t('pairLookupFailed'));
 		}
-		async _resolveChannelFromPage(identifier: string, reverse: boolean, signal: AbortSignal | null = null) {
+		async _resolveChannelFromPage(identifier: string, reverse: boolean, signal: AbortSignal | null = null, context: Record<string, unknown> = {}) {
 			const path = reverse ? '/channel/' + encodeURIComponent(identifier) : '/@' + encodeURIComponent(identifier.slice(1));
 			const response = await this._fetchWithTimeout('https://www.youtube.com' + path, { cache: 'no-store', referrerPolicy: 'no-referrer' }, signal);
+			this.logger?.debug?.('Pair page response received', { ...context, status: response.status });
 			if (!response.ok) throw new Error(t('pairLookupFailed') + ' (' + response.status + ')');
-			const metadata = this._readChannelMetadata(await this._readResponseBody(response, 'text', signal));
+			const html = await this._readResponseBody(response, 'text', signal);
+			let metadata;
+			try { metadata = this._readChannelMetadata(html); }
+			catch (error) {
+				this.logger?.debug?.('Pair page metadata rejected', { ...context, reason: 'invalid-channel-metadata' });
+				throw error;
+			}
 			const ucid = metadata?.externalId;
 			const urls = [metadata?.vanityChannelUrl, ...(Array.isArray(metadata?.ownerUrls) ? metadata.ownerUrls : [])];
 			const handles = urls.flatMap((value: any) => {
@@ -547,24 +598,34 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 				} catch { return []; }
 			});
 			const handle = handles[0];
-			if (!isChannelId(ucid) || (reverse && (ucid !== identifier || !sanitizeHandle(handle))) || (!reverse && (!handle || getHandleCompareKey(handle, false) !== getHandleCompareKey(identifier, false)))) throw new Error(t('pairLookupFailed'));
+			if (!isChannelId(ucid) || (reverse && (ucid !== identifier || !sanitizeHandle(handle))) || (!reverse && (!handle || getHandleCompareKey(handle, false) !== getHandleCompareKey(identifier, false)))) {
+				this.logger?.debug?.('Pair page metadata rejected', { ...context, reason: 'invalid-channel-metadata' });
+				throw new Error(t('pairLookupFailed'));
+			}
 			return { ucid, handle, source: 'youtube-channel-page' };
 		}
-		async _resolveChannelFromApi(identifier: string, reverse: boolean, signal: AbortSignal | null = null) {
+		async _resolveChannelFromApi(identifier: string, reverse: boolean, signal: AbortSignal | null = null, context: Record<string, unknown> = {}) {
 			const apiKey = this.apiConfig.getApiKey();
-			if (!apiKey) throw new Error(t('apiKeyRequired'));
+			if (!apiKey) {
+				this.logger?.debug?.('Pair API key unavailable', context);
+				throw new Error(t('apiKeyRequired'));
+			}
 			const url = new URL('https://www.googleapis.com/youtube/v3/channels');
 			url.searchParams.set('part', reverse ? 'id,snippet' : 'id');
 			url.searchParams.set(reverse ? 'id' : 'forHandle', identifier);
 			url.searchParams.set('key', apiKey);
 			url.searchParams.set('hl', getLang() === 'ko-kr' ? 'ko' : 'en');
 			const response = await this._fetchWithTimeout(url.toString(), { cache: 'no-store', referrerPolicy: 'no-referrer' }, signal);
+			this.logger?.debug?.('Pair API response received', { ...context, status: response.status });
 			const payload = await this._readResponseBody(response, 'json', signal);
 			if (!response.ok) throw new Error(payload?.error?.message || t('pairLookupFailed') + ' (' + response.status + ')');
 			const channel = payload?.items?.[0];
 			const ucid = channel?.id;
 			const handle = reverse ? sanitizeHandle(channel?.snippet?.customUrl) : identifier;
-			if (!isChannelId(ucid) || !handle || (reverse && ucid !== identifier)) throw new Error(t('pairLookupFailed'));
+			if (!isChannelId(ucid) || !handle || (reverse && ucid !== identifier)) {
+				this.logger?.debug?.('Pair API metadata rejected', { ...context, reason: reverse && ucid !== identifier ? 'response-id-mismatch' : 'invalid-channel-metadata' });
+				throw new Error(t('pairLookupFailed'));
+			}
 			return { ucid, handle, source: 'youtube-data-api-v3' };
 		}
 	}

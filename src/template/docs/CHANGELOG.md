@@ -40,6 +40,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Fixed
 
+- Pair operations now log their start and in-flight progress instead of only completion. Debug events cover correlated item/request IDs, direction, page/API attempts and fallback, cache/HTTP/metadata outcomes, selection skips, and persistence failures without private identifiers or response text.
 - Enabled debug and test logs remain visible without the browser Verbose filter. Logging settings explain severity versus payload detail; successful comment-observer attachment emits a bounded debug event without comment identifiers.
 - Inactive pagination no longer looks busy; single-page results explain why navigation is unavailable. Pair actions and new per-handle results display lookup directions, including the missing-UCID creation path during updates.
 - Separate UCID detection/pairing fields prevent inline layout collisions; settings inputs fit narrow screens and retain custom interval drafts.
