@@ -295,6 +295,7 @@ Lifecycle 소유권:
 - display label 기준 case-insensitive substring 검색
 - 타입 필터: `all`, `handle`, `id`, `regex`
 - handle 태그 필터: `handle-only`, `paired`, `stale`, `mismatch`, `unverified`
+- stale/mismatch/unverified 채널 행마다 저장된 근거를 설명합니다. stale은 설정 갱신 주기와 별개인 고정 7일 검증 경과 기준입니다. mismatch는 저장·조회 UCID 차이와 과거 상태 표시를, unverified는 UCID 없음·유효한 검증 시각 없음·명시적 미검증 표시를 구분합니다. 상세 원인이 없으면 그 사실을 알립니다. 기존 시각·UCID·저장 오류도 유지하며, 표시는 조회·저장을 실행하거나 최근 조회 실패를 상태 원인으로 추측하지 않습니다.
 - 같은 페이지에서 인접 관리자 창 방문 후 검색·필터·유효한 선택·스크롤 위치 복원
 - 현재 선택을 유지하는 원클릭 필터 초기화
 - row 선택, 보이는 결과 전체 선택, bulk action

@@ -38,6 +38,7 @@
     .tm-badge.ucid{background:#e4f0ff;color:#0b57d0}
     .tm-badge.regex{background:#ececec;color:#444}
     .tm-block-meta{font-size:12px;line-height:1.5;color:#5f6368}
+    .tm-pair-state-reason{font-weight:600;overflow-wrap:anywhere}
     .tm-section{border:1px solid #e5e5e5;border-radius:12px;padding:14px 16px;margin-bottom:14px}
     .tm-section h3{margin:0 0 10px 0;font-size:15px}
     .tm-settings-panel{padding:0;border:none;overflow:visible}

@@ -91,3 +91,11 @@
   - (3) Preserve lookup policy, cache, cancellation, concurrency, storage behavior, and severity/detail filtering; keep VERSION at 1.5.4+.
   - (4) Author regression cases and update paired docs; run allowed static/build checks and independent review without tests, verify, or Computer Use.
   - (5) Allowed static/build checks and independent review passed; regression cases cover pre-completion output, shared runs, fallback correlation/privacy, cache hits, persistence failures, cancellation, and timeout reason codes. Tests, verify, and Computer Use were not run.
+
+- [x] (K) Explain stale, mismatch, and unverified states in blocked-channel rows.
+  - (0) Baseline: `78c4fa00825eb362c886aa523b73c2fdc7840c06`.
+  - (1) Show the state reason beside each affected channel's existing metadata: stale age threshold, differing saved UCIDs versus a stored mismatch flag, missing UCID/time versus a stored unverified flag.
+  - (2) Mark unavailable causes explicitly; preserve saved errors as evidence without claiming a new lookup or inventing a cause. Keep all ten UI locales aligned.
+  - (3) Preserve storage and lookup behavior, filters, pagination, selection, language refresh, and nonaffected row types; update regression cases and paired docs.
+  - (4) Run allowed static/build checks and independent review; do not run tests, verify, or Computer Use. Keep VERSION at 1.5.4+.
+  - (5) Allowed static/build checks and independent review passed. Stored flags retain an unknown-cause notice independently of saved errors; redundant timestamp checking was removed. Regression cases were authored; tests, verify, and Computer Use were not run.

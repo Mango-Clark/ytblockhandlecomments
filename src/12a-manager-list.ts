@@ -1,4 +1,4 @@
-import { getItemKey, REGEX_MATCH_INITIAL_LIMIT, REGEX_MATCH_PAGE_SIZE, t, type BlockItem } from './02-utils-i18n.ts';
+import { getItemKey, PAIR_STALE_MS, REGEX_MATCH_INITIAL_LIMIT, REGEX_MATCH_PAGE_SIZE, t, type BlockItem } from './02-utils-i18n.ts';
 
 export type ManagerListState = {
 	selection: Set<string>;
@@ -178,6 +178,27 @@ export function renderManagerListRows(items: BlockItem[], context: ManagerListRo
 		if (item.type === 'handle') {
 			const status = context.getPairStatus(item.value, context.viewState.blockedIds);
 			badges.appendChild(context.makeBadge(status.code));
+			const pair = status.pair;
+			let reason = '';
+			if (status.code === 'stale') reason = t('pairStateStaleReason', PAIR_STALE_MS / (24 * 60 * 60 * 1000));
+			if (status.code === 'mismatch') {
+				const differingIds = pair?.ucid && pair.lastResolvedUcid && pair.ucid !== pair.lastResolvedUcid;
+				reason = t(differingIds ? 'pairStateMismatchIdsReason' : 'pairStateMismatchStoredReason');
+				if (!differingIds) reason += ' ' + t('pairStateReasonUnavailable');
+			}
+			if (status.code === 'unverified') {
+				if (!pair?.ucid) reason = t('pairStateMissingUcidReason');
+				else if (!Number.isFinite(pair.verifiedAt) || pair.verifiedAt <= 0) reason = t('pairStateMissingTimeReason');
+				else {
+					reason = t('pairStateUnverifiedStoredReason');
+					reason += ' ' + t('pairStateReasonUnavailable');
+				}
+			}
+			if (reason) {
+				const explanation = context.createMetaLine(t('pairStateReasonLabel', reason));
+				explanation.className = 'tm-pair-state-reason';
+				meta.appendChild(explanation);
+			}
 			if (status.pair?.ucid) meta.appendChild(context.createMetaLine(t('metaUcid', status.pair.ucid)));
 			if (status.pair?.verifiedAt) meta.appendChild(context.createMetaLine(t('metaVerifiedAt', context.formatDate(status.pair.verifiedAt))));
 			if (status.pair?.lastResolvedUcid && status.pair.lastResolvedUcid !== status.pair.ucid) meta.appendChild(context.createMetaLine(t('metaResolvedUcid', status.pair.lastResolvedUcid)));

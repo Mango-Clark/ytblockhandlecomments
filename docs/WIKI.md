@@ -295,6 +295,7 @@ Rule-list tools:
 - Case-insensitive substring search on display labels
 - Type filters: `all`, `handle`, `id`, `regex`
 - Handle-tag filters: `handle-only`, `paired`, `stale`, `mismatch`, `unverified`
+- Each stale/mismatch/unverified channel row explains the saved evidence. Stale means the last successful verification exceeded the fixed seven-day threshold, independently of the configured refresh interval. Mismatch distinguishes differing saved/resolved UCIDs from a historical status flag; unverified distinguishes missing UCID, invalid verification time, and an explicit saved flag. Missing detailed causes are stated explicitly. Existing timestamps, UCIDs, and saved errors remain visible; rendering performs no lookup or storage write and does not infer that a recent lookup failure caused the status.
 - Same-page restoration of search, filters, valid selections, and scroll position after visiting adjacent manager dialogs
 - One-click filter reset that preserves the current selection
 - Row selection, filtered select-all across pages, bulk actions
