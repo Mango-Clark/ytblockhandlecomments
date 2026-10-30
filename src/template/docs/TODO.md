@@ -77,3 +77,9 @@
   - (3) Support keyboard selection, Escape, focus, theme/scale, language refresh, and settings lifecycle without document-level listeners.
   - (4) Update all UI locales, regression cases and paired docs; run allowed static/build checks and independent review without tests, verify, or Computer Use.
   - (5) Lint, Markdown lint, typecheck, build, generated-output check, and independent review passed. Invalid custom-mode drafts and initial ArrowUp were corrected during review. Tests, verify, and Computer Use were not run.
+
+- [x] (I) Mark current post-release development as 1.5.4+.
+  - (0) Baseline: `2319bc4ec95f514af7dac3ef1d25d8e094d11842`.
+  - (1) Publish VERSION and every generated version reference as `1.5.4+`; preserve release history and the existing `v1.5.4` tag.
+  - (2) Run allowed static/build checks and independent review; do not execute tests, full verify, a release, tag mutation, push, or Computer Use.
+  - (3) All allowed static/build checks and independent review passed. Current references use 1.5.4+; the existing release tag still contains plain 1.5.4. Tests, verify, release/push, and Computer Use were not executed.
