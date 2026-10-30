@@ -78,6 +78,8 @@ Varian wilayah memakai bahasa yang tersedia (`en-GB` → `en-us`, `pt-PT` → `p
 - `npm run verify` menjalankan lint, lint Markdown, typecheck, `node:test` deterministik, build, dan pemeriksaan hasil. Semua perintah tersedia terpisah; laporkan pemeriksaan yang dilewati.
 - Commit sumber dan hasil bersama dengan Conventional Commits serta peninjauan independen. Versi dan push perlu izin. Rilis memakai `npm run bump:version -- <MAJOR.MINOR.PATCH>`.
 
+Tag rilis memakai `a.b.c`; setelah bump, pengembangan berlanjut sebagai `a.b.c+`.
+
 ```sh
 npm run lint
 npm run lint:markdown

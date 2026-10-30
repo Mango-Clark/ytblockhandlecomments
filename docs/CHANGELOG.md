@@ -18,6 +18,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Changed
 
+- Releases keep plain version tags; the bump workflow then commits `a.b.c+` development output on dev. Builds accept the plus marker, version comparisons use the base version, and optional master promotion targets the release tag.
 - Non-English documentation and matching templates now use locale folders under `docs/`; relative language/document links and Korean release changelog handling follow the new paths.
 - Language selection now offers ten locales and browser-based automatic selection with English fallback; saved English/Korean choices remain compatible. All catalogs share a typed message contract, and localized READMEs participate in transactional generation and releases.
 - Current README and contribution guidance describe the latest pairing/settings behavior and translation workflow.

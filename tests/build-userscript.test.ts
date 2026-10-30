@@ -7,14 +7,14 @@ import { buildGeneratedFiles, documentOutputs, findOutdatedGeneratedFiles, publi
 
 test('build reads VERSION and resolves version placeholders', () => {
 	const version = readVersion();
-	assert.match(version, /^\d+\.\d+\.\d+$/);
+	assert.match(version, /^\d+\.\d+\.\d+\+?$/);
 	assert.equal(replaceVersionTokens('v{{version}}', version), `v${version}`);
 });
 
 test('build generates userscript and all document outputs', async () => {
 	const files = await buildGeneratedFiles();
 	const outputPaths = files.map(file => file.path.replace(/\\/g, '/'));
-	const versionPattern = new RegExp(`@version\\s+${readVersion().replaceAll('.', '\\.')}\\b`);
+	const versionPattern = new RegExp(`@version\\s+${readVersion().replaceAll('.', '\\.').replaceAll('+', '\\+')}(?=\\s|$)`);
 
 	assert.ok(outputPaths.some(file => file.endsWith('/ytblockhandlecomments.js')));
 	for (const output of documentOutputs) assert.ok(outputPaths.some(file => file.endsWith(`/${output}`)));
@@ -36,6 +36,31 @@ test('build generates userscript and all document outputs', async () => {
 	const userscript = files.find(file => file.path.endsWith('ytblockhandlecomments.js'))?.content || '';
 	assert.match(userscript, versionPattern);
 	assert.match(userscript, /^\/\/ @exclude\s+https:\/\/www\.youtube\.com\/embed\*$/m);
+});
+
+test('VERSION accepts release and development markers but rejects unsupported suffixes', () => {
+	const file = path.resolve('tests', `.version-${process.pid}.txt`);
+	try {
+		for (const version of ['1.5.4', '1.5.4+']) {
+			fs.writeFileSync(file, version, 'utf8');
+			assert.equal(readVersion(file), version);
+		}
+		for (const invalid of ['1.5.4++', '1.5.4+dev', 'v1.5.4', '1.5']) {
+			fs.writeFileSync(file, invalid, 'utf8');
+			assert.throws(() => readVersion(file), /Invalid VERSION/);
+		}
+	} finally { fs.rmSync(file, { force: true }); }
+});
+
+test('development output can be prepared without changing the current VERSION', async () => {
+	const current = readVersion();
+	const development = current.replace(/\+$/, '') + '+';
+	const generated = await buildGeneratedFiles(development);
+	assert.equal(readVersion(), current);
+	const userscript = generated.find(file => file.path.endsWith('ytblockhandlecomments.js'))?.content || '';
+	assert.ok(userscript.includes(development));
+	const readme = generated.find(file => file.path.replaceAll('\\', '/').endsWith('/README.md'))?.content || '';
+	assert.ok(readme.includes('v' + development));
 });
 
 const withOutputFiles = (run: (files: Array<{ path: string; content: string }>) => void): void => {

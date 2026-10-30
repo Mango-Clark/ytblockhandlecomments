@@ -79,6 +79,8 @@
 - `npm run verify`執行lint、Markdown lint、型別檢查、確定性`node:test`、建置和產生物檢查。各命令可單獨執行；回報明確略過的檢查。
 - 使用Conventional Commits同時提交來源與產生物，並進行獨立審查。未經明確授權不修改版本或推送。發布使用`npm run bump:version -- <MAJOR.MINOR.PATCH>`。
 
+發行標籤使用`a.b.c`；版本更新後以`a.b.c+`繼續開發。
+
 ```sh
 npm run lint
 npm run lint:markdown

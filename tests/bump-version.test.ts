@@ -60,6 +60,9 @@ test('releaseChangelog resets Korean Unreleased sections with Korean empty text'
 });
 
 test('release options keep master promotion opt-in', () => {
+	assert.equal(compareVersions('1.5.4+', '1.5.4'), 0);
+	assert.ok(compareVersions('1.5.5', '1.5.4+') > 0);
+	assert.throws(() => assertVersionNotDowngraded('1.5.3', '1.5.4+'), /downgrade/i);
 	assert.deepEqual(parseReleaseOptions(['node', 'script', '1.3.1']), {
 		fastForwardMaster: false,
 		pushMaster: false

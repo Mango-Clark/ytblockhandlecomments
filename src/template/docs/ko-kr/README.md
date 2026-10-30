@@ -78,6 +78,8 @@ UI·README는 `en-us`, `ko-kr`, `ja-jp`, `de-de`, `zh-cn`, `zh-tw`, `fr-fr`, `pt
 - `npm run verify`는 lint·Markdown lint·typecheck·결정적 `node:test`·build·생성물 확인을 실행합니다. 각 명령은 개별 실행 가능하며 명시적으로 생략한 검사는 보고합니다.
 - 소스·생성물을 Conventional Commit으로 함께 커밋하고 독립 리뷰를 받습니다. 명시적 승인 없이 버전 변경·push하지 않습니다. 릴리스는 `npm run bump:version -- <MAJOR.MINOR.PATCH>`를 사용합니다.
 
+릴리스 태그는 `a.b.c`, bump 후 개발 버전은 `a.b.c+`를 사용합니다.
+
 ```sh
 npm run lint
 npm run lint:markdown

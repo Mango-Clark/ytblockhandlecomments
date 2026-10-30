@@ -65,6 +65,7 @@ Direct user instruction has highest precedence.
 ## Version And Release
 
 - Never bump versions without explicit user instruction.
+- Release tags and commits use `a.b.c`; the bump workflow then resumes `dev` at `a.b.c+`. Optional master promotion uses the release tag.
 - Use `npm run bump:version -- <MAJOR.MINOR.PATCH>` for version/release updates.
 - The release command is the canonical workflow for version files, generated output, commit, `vMAJOR.MINOR.PATCH` tag, and push.
 - Do not manually bypass release-script safeguards.

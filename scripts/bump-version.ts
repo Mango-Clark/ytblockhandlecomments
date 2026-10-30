@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { documentOutputs, readVersion } from './build-userscript.ts';
+import { buildGeneratedFiles, documentOutputs, publishGeneratedFiles, readVersion } from './build-userscript.ts';
 
 const __dirname = path.dirname(path.resolve(process.argv[1] || 'scripts/bump-version.ts'));
 const root = path.resolve(__dirname, '..');
 const version = process.argv.find(arg => /^\d+\.\d+\.\d+$/.test(arg));
 const check = process.argv.includes('--check');
+const resumeDevelopment = process.argv.includes('--resume-dev');
 const today = new Date().toISOString().slice(0, 10);
 
 export type ReleaseOptions = {
@@ -20,8 +21,8 @@ export const parseReleaseOptions = (args: string[] = process.argv): ReleaseOptio
 });
 
 export const compareVersions = (left: string, right: string): number => {
-	const leftParts = left.split('.').map(Number);
-	const rightParts = right.split('.').map(Number);
+	const leftParts = left.replace(/\+$/, '').split('.').map(Number);
+	const rightParts = right.replace(/\+$/, '').split('.').map(Number);
 	for (let index = 0; index < leftParts.length; index += 1) {
 		if (leftParts[index] !== rightParts[index]) return leftParts[index] - rightParts[index];
 	}
@@ -107,7 +108,7 @@ export const releaseChangelog = (text: string, file: string, releaseVersion = ve
 const files: VersionFile[] = [
 	{
 		path: 'VERSION',
-		replace: () => `${version}\n`
+		replace: text => check && text.trim() === `${version}+` ? text : `${version}\n`
 	},
 	{
 		path: 'src/template/docs/CHANGELOG.md',
@@ -161,7 +162,7 @@ const fastForwardMaster = () => {
 	runGit(['switch', 'master']);
 	try {
 		try {
-			runGit(['merge', '--ff-only', 'dev']);
+			runGit(['merge', '--ff-only', versionTag]);
 		} catch {
 			printMasterFastForwardInstructions();
 			throw new Error('Aborted because master cannot fast-forward to dev.');
@@ -172,24 +173,29 @@ const fastForwardMaster = () => {
 	}
 };
 
-const main = () => {
+const main = async () => {
 	if (!version) {
-		console.error('Usage: npm run bump:version -- <MAJOR.MINOR.PATCH> [--check] [--force-version] [--ff-master] [--push-master]');
+		console.error('Usage: npm run bump:version -- <MAJOR.MINOR.PATCH> [--check] [--force-version] [--ff-master] [--push-master] [--resume-dev]');
 		process.exit(1);
 	}
 	assertVersionNotDowngraded(version, readVersion(), forceVersion);
+	if (resumeDevelopment && check) throw new Error('--resume-dev cannot be combined with --check.');
 	if (!check) {
 		const status = runGit(['status', '--porcelain'], 'pipe').trim();
 		if (status) throw new Error('Working tree must be clean before bumping version.');
 		ensureReleaseBranch();
 		ensureMasterCanFastForward();
 		const existingTag = runGit(['tag', '--list', versionTag], 'pipe').trim();
-		if (existingTag) throw new Error(`Tag already exists: ${versionTag}`);
+		if (resumeDevelopment) {
+			if (!existingTag || readVersion() !== version || runGit(['rev-parse', 'HEAD'], 'pipe').trim() !== runGit(['rev-parse', `${versionTag}^{commit}`], 'pipe').trim()) {
+				throw new Error('--resume-dev requires a clean dev checkout at the existing release tag and plain release VERSION.');
+			}
+		} else if (existingTag) throw new Error(`Tag already exists: ${versionTag}`);
 	}
 
 	let changed = false;
 
-	for (const item of files) {
+	for (const item of resumeDevelopment ? [] : files) {
 		if (check && item.writeOnly) continue;
 		const fullPath = path.join(root, item.path);
 		const before = fs.readFileSync(fullPath, 'utf8').replace(/\r\n/g, '\n');
@@ -211,19 +217,31 @@ const main = () => {
 	}
 
 	if (!check) {
-		execFileSync(process.execPath, [path.join(root, 'scripts', 'build-userscript.ts')], {
+		const build = () => execFileSync(process.execPath, [path.join(root, 'scripts', 'build-userscript.ts')], {
 			cwd: root,
 			stdio: 'inherit'
 		});
+		if (!resumeDevelopment) {
+			build();
+			runGit(['add', ...releaseFiles]);
+			runGit(['commit', '-m', `chore: bump version to ${version}`]);
+			runGit(['tag', versionTag]);
+		}
+		try {
+			const development = `${version}+`;
+			const generated = await buildGeneratedFiles(development);
+			publishGeneratedFiles([{ path: path.join(root, 'VERSION'), content: development + '\n' }, ...generated]);
+		} catch (error) {
+			throw new Error(`Development build failed after release ${versionTag}. Inspect the worktree; when clean, retry with npm run bump:version -- ${version} -- --resume-dev.`, { cause: error });
+		}
 		runGit(['add', ...releaseFiles]);
-		runGit(['commit', '-m', `chore: bump version to ${version}`]);
-		runGit(['tag', versionTag]);
+		runGit(['commit', '-m', `chore: resume development after ${version}`]);
 		for (const command of releasePushCommands(versionTag)) runGit(command);
 		fastForwardMaster();
-		console.log(`Bumped ${version}, committed, tagged ${versionTag}, and pushed origin/dev + tag.`);
+		console.log(`Released ${version}, tagged ${versionTag}, resumed dev at ${version}+, and pushed origin/dev + tag.`);
 	}
 };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve('scripts/bump-version.ts')) {
-	main();
+	main().catch(error => { console.error(error); process.exit(1); });
 }

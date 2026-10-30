@@ -79,6 +79,8 @@ Regional variants match the same supported language (`en-GB` → `en-us`, `pt-PT
 - `npm run verify` runs lint, Markdown lint, typecheck, deterministic `node:test` cases, build, and generated-output checks. Component commands remain independently available. Report any explicitly skipped checks.
 - Commit source and generated output together using Conventional Commits; obtain independent review. Do not change versions or push without explicit authorization. Releases use `npm run bump:version -- <MAJOR.MINOR.PATCH>`.
 
+Release tags use `a.b.c`; after a bump, development continues as `a.b.c+`.
+
 ```sh
 npm run lint
 npm run lint:markdown

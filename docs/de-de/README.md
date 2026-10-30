@@ -79,6 +79,8 @@ Regionale Varianten werden zugeordnet (`en-GB` → `en-us`, `pt-PT` → `pt-br`)
 - `npm run verify` führt Lint, Markdown-Lint, Typprüfung, deterministische `node:test`-Fälle, Build und Generierungsprüfung aus. Einzelbefehle bleiben verfügbar; ausgelassene Prüfungen melden.
 - Quellen und Ausgabe gemeinsam mit Conventional Commits einreichen und unabhängig prüfen lassen. Versionen/Push nur mit Erlaubnis. Releases: `npm run bump:version -- <MAJOR.MINOR.PATCH>`.
 
+Release-Tags verwenden `a.b.c`; nach dem Bump geht die Entwicklung mit `a.b.c+` weiter.
+
 ```sh
 npm run lint
 npm run lint:markdown

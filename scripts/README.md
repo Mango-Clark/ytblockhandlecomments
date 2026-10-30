@@ -49,7 +49,7 @@ npm run bump:version -- 1.3.0
 
 No leading `v`; use `1.3.0`, not `v1.3.0`. With an option after version, npm 12 requires a second `--` before that option so npm forwards it to `scripts/bump-version.ts`.
 
-Normal run checks out `dev`, changes release files, then pushes completed release commit and matching tag to `origin`.
+Normal run checks out `dev`, commits and tags release `a.b.c`, then commits `a.b.c+` development output before pushing `dev` and the release tag to `origin`. The plus is this project's development marker, not a release tag or a SemVer build-metadata identifier.
 
 ### Master Promotion
 
@@ -59,7 +59,7 @@ Use `--ff-master` to fast-forward local `master` to completed `dev` release. Use
 npm run bump:version -- 1.3.0 -- --push-master
 ```
 
-Before file changes, script verifies `master` is ancestor of `dev`. Otherwise aborts without merge/rebase and prints manual Git commands to resolve branch relationship.
+Before file changes, script verifies `master` is ancestor of `dev`. Promotion merges the release tag, so `master` retains `a.b.c` while `dev` uses `a.b.c+`. Otherwise aborts without merge/rebase and prints manual Git commands to resolve branch relationship.
 
 ### Check Mode
 
@@ -69,7 +69,7 @@ Use `--check` to verify version references already updated without writing, buil
 npm run bump:version -- 1.3.0 -- --check
 ```
 
-Success when no version update needed; error when managed files contain older version. Skips completed TODO removal, done only during real release bump.
+Success when no version update is needed, including matching `a.b.c+` development state; error when managed files contain an older version. Skips completed TODO removal, done only during real release bump.
 
 ### Preconditions
 
@@ -91,8 +91,11 @@ On success, script:
 4. Builds userscript + generated Markdown files.
 5. Stages explicit version, templates, generated documentation, TODO, + userscript files.
 6. Creates release commit + `v<version>` tag.
-7. Pushes release commit to `origin/dev` and tag to `origin`.
-8. With `--ff-master`, fast-forwards local `master` from `dev`; with `--push-master`, fast-forwards + pushes to `origin/master`.
+7. Writes `a.b.c+` to `VERSION`, rebuilds generated output, and commits development resumption on `dev`.
+8. Pushes `dev` and the release tag to `origin`.
+9. With `--ff-master`, fast-forwards local `master` from the release tag; with `--push-master`, fast-forwards + pushes to `origin/master`.
+
+The development VERSION and all generated outputs publish in one recoverable transaction. If development generation fails after the release tag, fix the cause, inspect the worktree, and retry from the clean release commit with `npm run bump:version -- a.b.c -- --resume-dev`. Resume requires HEAD to equal the existing release tag and VERSION to remain plain `a.b.c`; it never recreates the release tag or relaxes the normal duplicate-tag guard. If Git staging/commit/push fails after publication, inspect and finish that Git step before retrying; do not discard work or delete a shared tag.
 
 To intentionally allow a lower target version, pass `--force-version` after the second separator: `npm run bump:version -- 1.4.9 -- --force-version`. Master promotion remains opt-in; command never merges or rebases.
 

@@ -78,6 +78,8 @@
 - `npm run verify`执行lint、Markdown lint、类型检查、确定性`node:test`、构建和生成物检查。各命令可单独执行；报告明确跳过的检查。
 - 使用Conventional Commits同时提交源文件与生成物，并进行独立审查。未经明确授权不修改版本或推送。发布使用`npm run bump:version -- <MAJOR.MINOR.PATCH>`。
 
+发布标签使用`a.b.c`；版本更新后以`a.b.c+`继续开发。
+
 ```sh
 npm run lint
 npm run lint:markdown

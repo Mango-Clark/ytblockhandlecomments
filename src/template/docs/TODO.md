@@ -62,3 +62,10 @@
   - (2) Explain event severity versus payload detail, output destinations, and bounded event coverage in all ten UI locales.
   - (3) Record normal observer attachment without comment content or channel identifiers; update regression cases/docs and run allowed checks/review without tests, verify, or Computer Use.
   - (4) Lint, Markdown lint, typecheck, build, generated-output check, and independent review passed. Tests, full verify, and Computer Use were not run.
+
+- [x] (G) Resume development with a plus version after release bumps.
+  - (0) Baseline: `ebbb72567733a2a22a5aec9244d9b23a74a36349`.
+  - (1) Accept `a.b.c+` in VERSION/build output and compare base versions safely; release arguments/tags remain `a.b.c`.
+  - (2) Commit/tag the release, then commit generated `a.b.c+` development output; optional master promotion targets the release tag. Preserve existing release preflight and push safeguards.
+  - (3) Update regression cases and workflow docs; run allowed static/build checks and independent review without executing tests, verify, or an actual version bump/push.
+  - (4) Allowed checks and independent review passed. VERSION stayed unchanged; tests, verify, actual release/push, and Computer Use were not executed. Development publication is atomic and --resume-dev preserves release guards.

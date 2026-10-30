@@ -116,7 +116,7 @@ const compactBody = (source: string): string => {
 
 export const readVersion = (versionFile = versionPath): string => {
 	const version = normalizeNewlines(fs.readFileSync(versionFile, 'utf8')).trim();
-	if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`Invalid VERSION: ${version}`);
+	if (!/^\d+\.\d+\.\d+\+?$/.test(version)) throw new Error(`Invalid VERSION: ${version}`);
 	return version;
 };
 
@@ -245,8 +245,7 @@ export const readDocumentTemplates = (version: string): GeneratedFile[] => {
 	});
 };
 
-export const buildGeneratedFiles = async (): Promise<GeneratedFile[]> => {
-	const version = readVersion();
+export const buildGeneratedFiles = async (version = readVersion()): Promise<GeneratedFile[]> => {
 	const header = replaceVersionTokens(readRawSource(headerPath), version);
 	const result = await esbuild.build({
 		bundle: true, entryPoints: [entryPoint], format: 'iife', globalName: 'YTBlockHandleComments', legalComments: 'none',
