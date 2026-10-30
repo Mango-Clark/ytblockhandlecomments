@@ -69,3 +69,11 @@
   - (2) Commit/tag the release, then commit generated `a.b.c+` development output; optional master promotion targets the release tag. Preserve existing release preflight and push safeguards.
   - (3) Update regression cases and workflow docs; run allowed static/build checks and independent review without executing tests, verify, or an actual version bump/push.
   - (4) Allowed checks and independent review passed. VERSION stayed unchanged; tests, verify, actual release/push, and Computer Use were not executed. Development publication is atomic and --resume-dev preserves release guards.
+
+- [x] (H) Add a searchable country/city timezone picker.
+  - (0) Baseline: `6edcbd7bb913e8ae1f3e23915fb016c18389f418`.
+  - (1) Offer browser/system, UTC, country/city zones, fixed offsets, and custom input with current offsets and country-based alphabetical sorting.
+  - (2) Search localized/English countries, IANA cities, common abbreviations, and UTC offsets using bundled public IANA metadata; retain existing stored values and custom drafts.
+  - (3) Support keyboard selection, Escape, focus, theme/scale, language refresh, and settings lifecycle without document-level listeners.
+  - (4) Update all UI locales, regression cases and paired docs; run allowed static/build checks and independent review without tests, verify, or Computer Use.
+  - (5) Lint, Markdown lint, typecheck, build, generated-output check, and independent review passed. Invalid custom-mode drafts and initial ArrowUp were corrected during review. Tests, verify, and Computer Use were not run.

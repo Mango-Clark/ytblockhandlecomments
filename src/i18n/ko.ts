@@ -270,6 +270,8 @@ import type { I18nBundle } from '../02-utils-i18n.ts';
 			consoleTimeFormatCustom: '직접 입력',
 			consoleTimeFormatPlaceholder: 'yyyy-MM-ddTHH:mm:ss.SSSXXX',
 			consoleTimezoneLabel: '콘솔 시간대',
+			timezoneSearch: "국가·도시·약어·UTC 오프셋 검색",
+			timezoneNoResults: "일치하는 시간대가 없습니다.",
 			consoleTimezoneSystem: '시스템 시간대',
 			consoleTimezoneUserInput: '시간대 직접 입력',
 			consoleTimezonePlaceholder: 'Asia/Seoul, KST, 또는 offset:+09:00',

@@ -263,6 +263,8 @@ export const I18N_ID_ID: I18nBundle = {
 	"consoleTimeFormatCustom": "Format kustom",
 	"consoleTimeFormatPlaceholder": 'yyyy-MM-ddTHH:mm:ss.SSSXXX',
 	"consoleTimezoneLabel": "Zona waktu konsol",
+	timezoneSearch: "Cari negara, kota, singkatan, atau offset UTC",
+	timezoneNoResults: "Tidak ada zona waktu yang cocok.",
 	"consoleTimezoneSystem": "Zona waktu sistem",
 	"consoleTimezoneUserInput": "Zona waktu kustom",
 	"consoleTimezonePlaceholder": 'Asia/Seoul, KST, offset:+09:00',

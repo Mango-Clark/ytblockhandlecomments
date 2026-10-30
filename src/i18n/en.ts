@@ -270,6 +270,8 @@ import type { I18nMessages } from '../02-utils-i18n.ts';
 			consoleTimeFormatCustom: 'Custom format',
 			consoleTimeFormatPlaceholder: 'yyyy-MM-ddTHH:mm:ss.SSSXXX',
 			consoleTimezoneLabel: 'Console timezone',
+			timezoneSearch: "Search country, city, abbreviation, or UTC offset",
+			timezoneNoResults: "No matching timezones.",
 			consoleTimezoneSystem: 'System timezone',
 			consoleTimezoneUserInput: 'Custom timezone',
 			consoleTimezonePlaceholder: 'Asia/Seoul, KST, offset:+09:00',

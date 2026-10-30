@@ -7,6 +7,8 @@ Current implementation details beyond [`README.md`](../README.md).
 
 ## 1. Overview
 
+Console timezone selection opens a searchable list sorted by localized country name and IANA city, with current UTC offsets. Search accepts localized/English countries, IANA cities, common abbreviations, and offsets. System time, UTC, fixed offsets, and custom input remain available. Country metadata is bundled from the public-domain [IANA timezone table](https://data.iana.org/time-zones/tzdb/zone.tab); runtime Intl support determines available zones and DST offsets. Arrow keys and Enter select, Escape closes, and language refresh preserves the search draft. No network request is made by the picker.
+
 Console debug events use `console.log` with a `[DEBUG]` marker so the userscript's debug selection works without the browser's Verbose filter. Test output also uses `console.log` while retaining the configured severity in saved logs. Browser text/context filters still apply. Log level controls which events qualify; diagnostic detail controls fields attached to each event. Normal observer attachment is a debug event; there are no periodic or per-comment logs.
 
 Userscript hides YouTube comments by channel identity on watch and Shorts pages.

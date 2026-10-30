@@ -11,6 +11,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Added
 
+- Searchable console timezone selection with localized countries, IANA cities, common abbreviations, current UTC offsets, and keyboard navigation; existing system/fixed/custom settings remain compatible.
 - UI and README translations for Japanese, German, Simplified/Traditional Chinese, French, Brazilian Portuguese, Russian, and Indonesian, with shared translation credits.
 
 - Added English and Korean contribution guides covering repository workflow, documentation, commits, and validation.

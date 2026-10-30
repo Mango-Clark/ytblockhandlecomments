@@ -25,6 +25,7 @@ import { createManagerListCacheController, createManagerListController, getManag
 import { refreshSettingsUi, saveManagerLoggingSettings } from './12b-manager-settings.ts';
 import { createManagerExport, downloadManagerExport, parseManagerImport, persistManagerImport } from './12c-manager-export.ts';
 import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel, getPairResultItems, renderManagerPairResultList, showManagerPairResultDialog } from './12d-manager-pairing.ts';
+import { createTimezonePicker } from './16-timezone-picker.ts';
 
 	/* ----------------------------------------------------------
 	 * 7. BlockListManager (UI + Import/Export)
@@ -402,7 +403,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			};
 			const defaultOptionText = (option: HTMLOptionElement, label: string) =>
 				option.classList.contains('tm-default-option') ? `${label} ${t('defaultOption')}` : label;
-			const makeSettingField = (label: HTMLLabelElement, ...details: HTMLElement[]) => {
+			const makeSettingField = (label: HTMLElement, ...details: HTMLElement[]) => {
 				const field = document.createElement('div');
 				field.className = 'tm-setting-field';
 				label.className = label.querySelector('input')?.type === 'checkbox' ? 'tm-setting-label tm-setting-checkbox' : 'tm-setting-label';
@@ -557,7 +558,8 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			const consoleFormatInput = document.createElement('input');
 			consoleFormatInput.dataset.setting = 'console-log-time-format-custom';
 			consoleFormatInput.maxLength = 80;
-			const consoleTimezoneLabel = document.createElement('label');
+			const consoleTimezoneLabel = document.createElement('div');
+			consoleTimezoneLabel.className = 'tm-timezone-field';
 			const consoleTimezoneText = document.createElement('span');
 			const consoleTimezoneSelect = document.createElement('select');
 			consoleTimezoneSelect.dataset.setting = 'console-log-timezone';
@@ -570,6 +572,12 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			const consoleTimezoneInput = document.createElement('input');
 			consoleTimezoneInput.dataset.setting = 'console-log-timezone-custom';
 			consoleTimezoneInput.maxLength = 64;
+			const timezonePicker = createTimezonePicker(consoleTimezoneSelect, () => {
+				consoleTimezoneInput.hidden = consoleTimezoneSelect.value !== 'userinput';
+				drafts.set(consoleTimezoneSelect, { value: consoleTimezoneSelect.value, hidden: true });
+				saveLogging();
+			});
+			consoleTimezoneLabel.append(timezonePicker.root);
 			const consoleLoggingStatus = document.createElement('p');
 			consoleLoggingStatus.className = 'tm-muted';
 			const logLevelLabel = document.createElement('label');
@@ -901,6 +909,8 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				renderApiStatus();
 				renderDebug();
 				for (const [input, draft] of drafts) { input.value = draft.value; if (input !== handleLookupCustomInput) input.hidden = draft.hidden; }
+				consoleTimezoneInput.hidden = consoleTimezoneSelect.value !== 'userinput';
+				timezonePicker.refresh();
 			};
 			const applyLanguage = () => {
 				settingsTitle.textContent = t('settingsTitle');

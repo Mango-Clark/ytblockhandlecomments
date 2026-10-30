@@ -71,6 +71,17 @@
     .tm-setting-controls label{display:flex;align-items:center;gap:8px;font-weight:600;flex-wrap:wrap}
 			.tm-setting-controls option.tm-default-option{color:#5f6368}
     .tm-setting-controls p{margin:2px 0 0 0;font-size:12px;color:#5f6368}
+    .tm-timezone-field,.tm-timezone-picker{display:flex;flex-direction:column;gap:6px;min-width:0;width:100%}
+    .tm-timezone-field>span{font-weight:600}
+    .tm-timezone-picker select[hidden],.tm-timezone-panel[hidden]{display:none!important}
+    .tm-timezone-picker button{font:inherit;text-align:left;white-space:normal;overflow-wrap:anywhere;min-width:0}
+    .tm-timezone-panel{padding:8px;border:1px solid var(--tm-theme-border);border-radius:8px;background:var(--tm-theme-surface);color:var(--tm-theme-text)}
+    .tm-timezone-panel input{box-sizing:border-box;width:100%;margin-bottom:6px}
+    .tm-timezone-list{max-height:240px;overflow:auto}
+    .tm-timezone-list button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;background:transparent;color:var(--tm-theme-text);border-radius:4px;padding:8px}
+    .tm-timezone-list button:hover,.tm-timezone-list button.tm-timezone-active{background:var(--tm-theme-border)}
+    .tm-timezone-list button[aria-selected="true"]{font-weight:700}
+    .tm-timezone-offset{flex-shrink:0;padding:2px 4px;border:1px solid var(--tm-theme-border);border-radius:4px;font-size:.85em}
 			.tm-logging-subgroup{border:1px solid #ececec;border-radius:10px;padding:10px 12px}
 			.tm-logging-subgroup h5{margin:0 0 8px;font-size:12px;color:#3c4043}
 			.tm-logging-subgroup-body{display:flex;flex-direction:column;gap:8px}

@@ -263,6 +263,8 @@ export const I18N_FR_FR: I18nBundle = {
 	"consoleTimeFormatCustom": "Format personnalisé",
 	"consoleTimeFormatPlaceholder": 'yyyy-MM-ddTHH:mm:ss.SSSXXX',
 	"consoleTimezoneLabel": "Fuseau horaire de la console",
+	timezoneSearch: "Rechercher pays, ville, abréviation ou décalage UTC",
+	timezoneNoResults: "Aucun fuseau horaire correspondant.",
 	"consoleTimezoneSystem": "Fuseau horaire du système",
 	"consoleTimezoneUserInput": "Fuseau horaire personnalisé",
 	"consoleTimezonePlaceholder": 'Asia/Seoul, KST, offset:+09:00',

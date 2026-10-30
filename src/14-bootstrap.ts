@@ -28,6 +28,7 @@ import { saveManagerLoggingSettings } from './12b-manager-settings.ts';
 import { createManagerListCacheController, createManagerListController, renderManagerListRows } from './12a-manager-list.ts';
 import { App } from './13-app.ts';
 import { Logger } from './15-logger.ts';
+import { createTimezonePicker, filterTimezoneOptions, getTimezoneOptions } from './16-timezone-picker.ts';
 
 const TEST_HOOK = typeof window === 'object' ? window.__YT_BLOCK_TEST_HOOK__ || null : null;
 
@@ -36,6 +37,9 @@ const TEST_HOOK = typeof window === 'object' ? window.__YT_BLOCK_TEST_HOOK__ || 
 	 * ---------------------------------------------------------- */
 	if (TEST_HOOK && typeof TEST_HOOK === 'object') {
 		Object.assign(TEST_HOOK, {
+			createTimezonePicker,
+			filterTimezoneOptions,
+			getTimezoneOptions,
 			AppSettingsStorage,
 			StorageV2,
 			PairMetaStorage,

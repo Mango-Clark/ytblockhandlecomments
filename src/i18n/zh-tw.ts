@@ -263,6 +263,8 @@ export const I18N_ZH_TW: I18nBundle = {
 	"consoleTimeFormatCustom": "自訂格式",
 	"consoleTimeFormatPlaceholder": 'yyyy-MM-ddTHH:mm:ss.SSSXXX',
 	"consoleTimezoneLabel": "主控台時區",
+	timezoneSearch: "搜尋國家、城市、縮寫或UTC偏移",
+	timezoneNoResults: "沒有符合的時區。",
 	"consoleTimezoneSystem": "系統時區",
 	"consoleTimezoneUserInput": "自訂時區",
 	"consoleTimezonePlaceholder": 'Asia/Seoul, KST, offset:+09:00',
