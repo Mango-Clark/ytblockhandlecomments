@@ -248,6 +248,7 @@ export const I18N_ZH_CN: I18nBundle = {
 	"loggingFileLabel": "保留可下载的本地日志",
 	"loggingConsoleLabel": "向浏览器控制台输出日志",
 	"loggingLevelLabel": "日志级别",
+	loggingLevelHelp: "日志级别筛选事件严重程度；诊断详细度控制每条事件的附加字段，不增加事件数量。debug以带[DEBUG]的普通控制台消息输出，测试输出也是普通消息。浏览器的文本和上下文筛选仍然有效。日志保存与控制台输出相互独立。",
 	"loggingRetentionLabel": "保留条数",
 	"consolePrefixLabel": "控制台前缀",
 	"consoleTimestampLabel": "控制台日志显示时间戳",

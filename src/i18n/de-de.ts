@@ -248,6 +248,7 @@ export const I18N_DE_DE: I18nBundle = {
 	"loggingFileLabel": "Lokales Protokoll zum Herunterladen speichern",
 	"loggingConsoleLabel": "In Browserkonsole protokollieren",
 	"loggingLevelLabel": "Protokollstufe",
+	loggingLevelHelp: "Die Logstufe filtert den Schweregrad, die Diagnosedetails begrenzen Zusatzfelder je Ereignis. Mehr Details erzeugen keine weiteren Ereignisse. Debug erscheint als normale Konsolenmeldung mit [DEBUG], ebenso die Testausgabe. Browserfilter für Text und Kontext gelten weiterhin. Speicherung und Konsolenausgabe sind getrennt.",
 	"loggingRetentionLabel": "Einträge behalten",
 	"consolePrefixLabel": "Konsolenpräfix",
 	"consoleTimestampLabel": "Zeitstempel in Konsole anzeigen",

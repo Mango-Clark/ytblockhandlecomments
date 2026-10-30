@@ -574,6 +574,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			consoleLoggingStatus.className = 'tm-muted';
 			const logLevelLabel = document.createElement('label');
 			const logLevelText = document.createElement('span');
+			const logLevelHelp = document.createElement('p');
 			const logLevelSelect = document.createElement('select');
 			['error', 'warn', 'info', 'debug'].forEach(value => {
 				const option = document.createElement('option');
@@ -613,7 +614,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			logActions.append(testLogBtn, downloadLogBtn, clearLogBtn);
 			const logHelp = document.createElement('p');
 			loggingOutputGroup.body.append(makeSettingField(logFileLabel), makeSettingField(logConsoleLabel));
-			loggingScopeGroup.body.append(makeSettingField(logLevelLabel), makeSettingField(verboseLabel, verboseHelp));
+			loggingScopeGroup.body.append(makeSettingField(logLevelLabel, logLevelHelp), makeSettingField(verboseLabel, verboseHelp));
 			loggingConsoleGroup.body.append(makeSettingField(consolePrefixLabel), makeSettingField(consoleTimestampLabel), makeSettingField(consoleFormatLabel, consoleFormatInput), makeSettingField(consoleTimezoneLabel, consoleTimezoneInput), consoleLoggingStatus, consolePreview);
 			loggingSavedGroup.body.append(makeSettingField(logRetentionLabel, logStatus), logActions);
 			loggingControls.append(loggingOutputGroup.group, loggingScopeGroup.group, loggingConsoleGroup.group, loggingSavedGroup.group, logHelp);
@@ -942,6 +943,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				consoleTimezoneInput.placeholder = t('consoleTimezonePlaceholder');
 				consoleTimezoneInput.setAttribute('aria-label', t('consoleTimezonePlaceholder'));
 				logLevelText.textContent = t('loggingLevelLabel') + ': ';
+				logLevelHelp.textContent = t('loggingLevelHelp');
 				logRetentionText.textContent = t('loggingRetentionLabel') + ': ';
 				verboseText.textContent = t('verboseLevelLabel') + ': ';
 				Array.from(logLevelSelect.options).forEach(option => { option.textContent = defaultOptionText(option, t(`loggingLevel${option.value[0].toUpperCase()}${option.value.slice(1)}`)); });

@@ -255,6 +255,7 @@ import type { I18nBundle } from '../02-utils-i18n.ts';
 			loggingFileLabel: '다운로드용 로컬 로그 저장',
 			loggingConsoleLabel: '브라우저 콘솔에 로그 출력',
 			loggingLevelLabel: '로그 수준',
+			loggingLevelHelp: "로그 수준은 기록할 이벤트의 심각도, 진단 상세도는 이벤트마다 붙이는 부가정보의 양입니다. 상세도를 높여도 이벤트 수는 늘지 않습니다. debug는 [DEBUG] 표시가 붙은 일반 콘솔 메시지이며 테스트 출력도 일반 메시지로 표시합니다. 브라우저의 텍스트·컨텍스트 필터는 적용됩니다. 로그 저장과 콘솔 출력은 별개입니다.",
 			loggingRetentionLabel: '보관 항목 수',
 			consolePrefixLabel: '콘솔 접두사',
 			consoleTimestampLabel: '콘솔 로그 시간 표시',

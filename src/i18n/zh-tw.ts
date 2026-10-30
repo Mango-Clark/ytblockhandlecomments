@@ -248,6 +248,7 @@ export const I18N_ZH_TW: I18nBundle = {
 	"loggingFileLabel": "保留可下載的本機記錄",
 	"loggingConsoleLabel": "向瀏覽器主控台輸出記錄",
 	"loggingLevelLabel": "記錄等級",
+	loggingLevelHelp: "日誌等級篩選事件嚴重程度；診斷詳細度控制每筆事件的附加欄位，不增加事件數量。debug以帶[DEBUG]的一般主控台訊息輸出，測試輸出也是一般訊息。瀏覽器的文字與內容篩選仍然有效。日誌儲存與主控台輸出各自獨立。",
 	"loggingRetentionLabel": "保留筆數",
 	"consolePrefixLabel": "主控台前綴",
 	"consoleTimestampLabel": "主控台記錄顯示時間戳記",

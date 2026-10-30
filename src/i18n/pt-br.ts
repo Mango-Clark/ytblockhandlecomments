@@ -248,6 +248,7 @@ export const I18N_PT_BR: I18nBundle = {
 	"loggingFileLabel": "Manter log local para download",
 	"loggingConsoleLabel": "Gravar logs no console do navegador",
 	"loggingLevelLabel": "Nível de log",
+	loggingLevelHelp: "O nível filtra a gravidade dos eventos; o detalhamento limita os campos adicionais, sem aumentar a quantidade de eventos. Debug usa uma mensagem normal com [DEBUG], assim como o teste. Filtros de texto e contexto do navegador continuam ativos. Armazenamento e console são independentes.",
 	"loggingRetentionLabel": "Itens retidos",
 	"consolePrefixLabel": "Prefixo do console",
 	"consoleTimestampLabel": "Mostrar horário nos logs do console",

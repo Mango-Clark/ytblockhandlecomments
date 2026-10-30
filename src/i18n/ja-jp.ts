@@ -248,6 +248,7 @@ export const I18N_JA_JP: I18nBundle = {
 	"loggingFileLabel": "ダウンロード用にローカルログを保持",
 	"loggingConsoleLabel": "ブラウザーコンソールにログを出力",
 	"loggingLevelLabel": "ログレベル",
+	loggingLevelHelp: "ログレベルはイベントの重要度、診断詳細度は各イベントの追加項目数を選びます。詳細度を上げても件数は増えません。debugは[DEBUG]付きの通常メッセージで、テストも通常出力です。ブラウザーの文字・コンテキストフィルターは適用されます。保存とコンソール出力は別です。",
 	"loggingRetentionLabel": "保持件数",
 	"consolePrefixLabel": "コンソール接頭辞",
 	"consoleTimestampLabel": "コンソールログに時刻を表示",

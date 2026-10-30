@@ -509,6 +509,28 @@ test('logging settings persist independently and retain the configured level', (
 	assert.equal((gmStore.get('yt_comment_blocker_logs_v1') as any).entries.length, 0);
 });
 
+test('console debug and test output remain visible without the browser Verbose filter', () => {
+	const { api, context } = loadUserscript();
+	const calls: any[][] = [];
+	context.console = { log: (...args: any[]) => calls.push(args), debug: () => { throw new Error('Hidden browser debug output'); } };
+	const settings = new api.AppSettingsStorage();
+	const logger = new api.Logger(settings);
+	for (const level of ['error', 'warn', 'info', 'debug']) {
+		settings.setLogging({ consoleEnabled: true, fileEnabled: true, level });
+		assert.equal(logger.testOutput(), true);
+		assert.equal(logger.getEntries().at(-1).level, level);
+	}
+	assert.equal(calls.length, 4);
+	settings.setVerboseLevel(5);
+	logger.debug('Observer ready', { mode: 'watch', token: 'private' });
+	assert.equal(calls.length, 5);
+	assert.ok(calls[4].join(' ').includes('[DEBUG] Observer ready'));
+	assert.equal(calls[4].join(' ').includes('private'), false);
+	settings.setLogging({ level: 'warn' });
+	logger.debug('filtered');
+	assert.equal(calls.length, 5);
+});
+
 test('manager import boundary parses supported formats and reports persistence counts', () => {
 	const { api } = loadUserscript();
 	assert.equal(JSON.stringify(api.parseManagerImport(JSON.stringify({ handles: ['@alpha', '@beta'] }))), JSON.stringify([

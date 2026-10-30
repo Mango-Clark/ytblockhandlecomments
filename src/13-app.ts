@@ -543,6 +543,7 @@ import { Logger } from './15-logger.ts';
 			if (this._commentsHost !== host || !this._commentObserver) {
 				this._disconnectCommentObserver();
 				this._commentsHost = host;
+				this.logger?.debug?.('Comment observer attached', { mode: this._getPageMode() });
 				this._commentObserver = new MutationObserver(muts => this._handleCommentMutations(muts));
 				this._commentObserver.observe(host, {
 					childList: true,

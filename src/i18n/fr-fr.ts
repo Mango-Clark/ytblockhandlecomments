@@ -248,6 +248,7 @@ export const I18N_FR_FR: I18nBundle = {
 	"loggingFileLabel": "Conserver un journal local téléchargeable",
 	"loggingConsoleLabel": "Écrire dans la console du navigateur",
 	"loggingLevelLabel": "Niveau de journalisation",
+	loggingLevelHelp: "Le niveau filtre la gravité des événements ; le détail diagnostique limite les champs joints, sans augmenter le nombre d’événements. Debug utilise un message normal marqué [DEBUG], comme le test. Les filtres de texte et de contexte du navigateur restent actifs. Stockage et console sont indépendants.",
 	"loggingRetentionLabel": "Entrées conservées",
 	"consolePrefixLabel": "Préfixe de console",
 	"consoleTimestampLabel": "Afficher l’horodatage dans la console",

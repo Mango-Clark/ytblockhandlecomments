@@ -255,6 +255,7 @@ import type { I18nMessages } from '../02-utils-i18n.ts';
 			loggingFileLabel: 'Keep a local log for download',
 			loggingConsoleLabel: 'Write logs to the browser console',
 			loggingLevelLabel: 'Log level',
+			loggingLevelHelp: "Log level selects event severity. Diagnostic detail selects extra fields per event, not event frequency. Debug uses console.log with [DEBUG]; test output is also a normal console message. Browser text/context filters still apply. Saving logs is separate from console output.",
 			loggingRetentionLabel: 'Retain entries',
 			consolePrefixLabel: 'Console prefix',
 			consoleTimestampLabel: 'Show timestamp in console logs',

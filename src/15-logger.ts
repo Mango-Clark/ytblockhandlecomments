@@ -280,15 +280,15 @@ export class Logger extends GMBackedStore {
 		try { return JSON.stringify(this._redactDetail(detail, maxFields)); }
 		catch { return '"[Unserializable]"'; }
 	}
-	log(level: LogLevel, message: string, detail?: unknown) {
+	log(level: LogLevel, message: string, detail?: unknown, consoleMethod: LogLevel | 'log' = level === 'debug' ? 'log' : level) {
 		if (!this._shouldLog(level)) return;
 		const config = this._getConfig();
 		const detailText = this._formatDetail(detail);
 		if (config.consoleEnabled) {
 			try {
-				const fn = console?.[level] || console?.log;
+				const fn = console?.[consoleMethod] || console?.log;
 				if (typeof fn === 'function') {
-					const args = [this._formatConsolePrefix(config), message];
+					const args = [this._formatConsolePrefix(config), level === 'debug' ? '[DEBUG] ' + message : message];
 					if (detailText) args.push(detailText);
 					fn.call(console, ...args);
 				}
@@ -341,7 +341,7 @@ export class Logger extends GMBackedStore {
 		const config = this._getConfig();
 		if (!config.fileEnabled && !config.consoleEnabled) return false;
 		const level: LogLevel = Object.prototype.hasOwnProperty.call(LEVEL_WEIGHT, config.level) ? config.level : 'warn';
-		this.log(level, 'Test log output', { source: 'settings' });
+		this.log(level, 'Test log output', { source: 'settings' }, 'log');
 		return true;
 	}
 	download() {

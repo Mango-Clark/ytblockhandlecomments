@@ -56,3 +56,10 @@
   - (3) Keep all ten translations aligned; preserve lookup policy, storage, filtering, sorting, and result export behavior.
   - (4) Update regression cases and paired docs, run allowed static/build checks and independent review. Do not run tests or full verify.
   - (5) Lint, Markdown lint, typecheck, build, generated-output check, and independent static review passed. Tests/full verify and browser visual checks were not executed; the user prohibited further Computer Use.
+
+- [x] (F) Make debug and test logs visible and explain logging controls.
+  - (0) Baseline: `2ef113511580926312cb066057d9aa5008089e77`.
+  - (1) Keep severity filtering and redaction; expose enabled debug output without requiring the browser Verbose filter and make test output visible at every configured level.
+  - (2) Explain event severity versus payload detail, output destinations, and bounded event coverage in all ten UI locales.
+  - (3) Record normal observer attachment without comment content or channel identifiers; update regression cases/docs and run allowed checks/review without tests, verify, or Computer Use.
+  - (4) Lint, Markdown lint, typecheck, build, generated-output check, and independent review passed. Tests, full verify, and Computer Use were not run.

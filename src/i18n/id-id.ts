@@ -248,6 +248,7 @@ export const I18N_ID_ID: I18nBundle = {
 	"loggingFileLabel": "Simpan log lokal untuk diunduh",
 	"loggingConsoleLabel": "Tulis log ke konsol browser",
 	"loggingLevelLabel": "Level log",
+	loggingLevelHelp: "Level log menyaring tingkat keparahan; detail diagnostik membatasi kolom tambahan per peristiwa, bukan frekuensinya. Debug memakai pesan konsol biasa bertanda [DEBUG], begitu juga keluaran uji. Filter teks dan konteks browser tetap berlaku. Penyimpanan dan konsol terpisah.",
 	"loggingRetentionLabel": "Jumlah entri disimpan",
 	"consolePrefixLabel": "Awalan konsol",
 	"consoleTimestampLabel": "Tampilkan waktu di log konsol",
