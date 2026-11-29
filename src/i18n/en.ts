@@ -149,6 +149,7 @@ import type { I18nBundle } from '../02-utils-i18n.ts';
 			pairResult: ({ created, refreshed, mismatches, failed, addedIds, skipped, persistenceFailures }) =>
 				`Created ${created} / Refreshed ${refreshed} / Mismatch ${mismatches} / Failed ${failed} / Added UID ${addedIds} / Skipped ${skipped || 0}${persistenceFailures ? ` / Save failures ${persistenceFailures}` : ''}`,
 			pairSkippedFresh: 'Skipped API lookup because the pair is still within the refresh interval',
+			pairSkippedChangedRule: 'Skipped because the original handle rule is no longer current',
 			pairUidReplaced: 'Replaced the UID rule after a mismatch',
 			pairResultDetails: 'Last Pair Run',
 			pairResultEmpty: 'No pair run has completed yet.',

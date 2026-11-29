@@ -16,6 +16,7 @@ import {
 	type StorageLike
 } from './02-utils-i18n.ts';
 
+import type { StorageV2 } from './04-storage-v2.ts';
 const PAIR_LOOKUP_CONCURRENCY = 8;
 const PAIR_LOOKUP_CACHE_LIMIT = 256;
 const PAIR_LOOKUP_TIMEOUT_MS = 15000;
@@ -270,6 +271,18 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 			if (!result.ok) this._recordRollbackFailure(stats, result.error || 'Block list rollback failed.');
 		}
 		async _processHandles(handles: any[], { update = false, automatic = false, signal = null }: { update?: boolean; automatic?: boolean; signal?: AbortSignal | null } = {}): Promise<PairRunStats> {
+			const caseSensitive = this.settings?.isHandleCaseSensitive?.() || false;
+			const rulesByKey = new Map<string | null, string>(this.getBlockedHandles().map((handle: string) => [getHandleCompareKey(handle, caseSensitive), handle]));
+			const jobs = new Map<string, { handle: string; rule: string; revision: NonNullable<ReturnType<StorageV2['getHandleRuleRevision']>> }>();
+			for (const handle of handles || []) {
+				const key = getHandleCompareKey(handle, caseSensitive);
+				const value = sanitizeHandle(handle);
+				if (!key || !value || jobs.has(key)) continue;
+				const rule = rulesByKey.get(key);
+				const revision = rule && this.storage.getHandleRuleRevision(rule);
+				if (rule && revision) jobs.set(key, { handle: value, rule, revision });
+			}
+			const uniqueHandles = Array.from(jobs.values());
 			while (this._busy) {
 				if (signal?.aborted) return { created: 0, refreshed: 0, mismatches: 0, failed: 0, addedIds: 0, skipped: 0, items: [] };
 				if (!signal) await this._idlePromise;
@@ -296,19 +309,9 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 				items: [],
 				persistenceFailures: 0
 			};
-			const uniqueHandles: string[] = [];
-			const seen = new Set<string>();
-			const caseSensitive = this.settings?.isHandleCaseSensitive?.() || false;
-			for (const handle of handles || []) {
-				const key = getHandleCompareKey(handle, caseSensitive);
-				const value = sanitizeHandle(handle);
-				if (!key || !value || seen.has(key)) continue;
-				seen.add(key);
-				uniqueHandles.push(value);
-			}
 			try {
 				let nextHandleIndex = 0;
-				const itemOrder = new Map(uniqueHandles.map((handle, index) => [
+				const itemOrder = new Map(uniqueHandles.map(({ handle }, index) => [
 					getHandleCompareKey(handle, caseSensitive),
 					index
 				]));
@@ -317,7 +320,15 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 						if (signal?.aborted) return;
 						// Running requests finish, but only worker zero may start another in low mode.
 						if ((worker > 0 || automatic) && this.settings?.isLowPerformanceMode?.()) return;
-						const handle = uniqueHandles[nextHandleIndex++];
+						const { handle, rule, revision } = uniqueHandles[nextHandleIndex++];
+						const skipIfStale = () => {
+							if (this.storage.isHandleRuleCurrent(rule, revision)) return false;
+							this._handleLookupCache.delete(getHandleCompareKey(handle, caseSensitive));
+							stats.skipped += 1;
+							stats.items.push({ handle, outcome: 'skipped', message: t('pairSkippedChangedRule') });
+							return true;
+						};
+						if (skipIfStale()) continue;
 					const existing = this.pairStore.getPair(handle);
 					const checkStoredUid = update && !!existing?.uid && !!this.settings?.isPairUpdateUidCheckEnabled?.();
 					const lookupHandle = !update || !existing?.uid || this.settings?.isPairUpdateHandleLookupEnabled?.() !== false;
@@ -339,6 +350,8 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 					if (lookupHandle) {
 						try {
 						const resolved = await this._withLookupSlot<any>(() => this.resolveHandle(handle, { force: update, signal }), signal);
+						if (signal?.aborted) throw this._lookupError('cancelled');
+						if (skipIfStale()) continue;
 						if (existing?.uid && existing.uid !== resolved.uid) {
 							const previousItems = this.storage.all();
 							const pairWrite = this._asPersistenceResult(this.pairStore.upsertPair({
@@ -432,6 +445,7 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 						stats.items.push({ handle, outcome: 'failed', message, reason: 'cancelled' });
 						return;
 					}
+					if (skipIfStale()) continue;
 					if (uidVerified && existing?.uid) {
 						const pairWrite = this._asPersistenceResult(this.pairStore.upsertPair({
 							...existing,

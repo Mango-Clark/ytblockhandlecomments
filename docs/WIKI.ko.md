@@ -289,6 +289,7 @@ Fallback 동작:
 - channel ID 조회 실패해도 handle 방식 동작. pair 방식은 verified `id` 규칙 필요.
 - 실패 pair는 `unverified`/`stale` 유지.
 - 조회 실패만으로 기존 pair 삭제 금지.
+- 조회 중 handle 규칙을 삭제하거나 다시 등록하면 이전 조회 결과를 폐기합니다.
 - pair update에서 다른 UID 조회 시 pair와 `id` 규칙을 최신 UID로 교체. stale ID의 이전 채널 오매칭 방지.
 - API fallback 기본 off. 저장 API 키와 함께 켜면 페이지 조회 실패 후만 실행. off면 API 요청 없음.
 

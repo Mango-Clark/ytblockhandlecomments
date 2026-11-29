@@ -12,6 +12,8 @@ import {
 	type SettingsLike
 } from './02-utils-i18n.ts';
 
+type RuleRevision = { clock: number; writer: string };
+
 	/* ----------------------------------------------------------
 	 * 3. Storage V2 (id/handle/regex) + migration
 	 * ---------------------------------------------------------- */
@@ -246,6 +248,28 @@ import {
 			const legacy = this._readGM<unknown>(this.KEY_LEGACY, []);
 			if (v1.status === 'present' && (!v1.value || typeof v1.value !== 'object' || v1.value.version !== 1 || !Array.isArray(v1.value.handles))) this._markGMReadInvalid(this.KEY_V1, v1.value);
 			return this._saveV2([...this._loadV1(v1.value), ...this._loadLegacy(legacy.value)]);
+		}
+		getHandleRuleRevision(handle: string): RuleRevision | null {
+			const entry = this._entries[`h:${handle}`];
+			return entry && !entry.deleted && this._compareRevision(entry.revision, this._clearRevision) > 0 ? entry.revision : null;
+		}
+		isHandleRuleCurrent(handle: string, revision: RuleRevision) {
+			if (this._compareRevision(this.getHandleRuleRevision(handle), revision) !== 0 || !this.getReadStatus().ok) return false;
+			// A remote removal can be stored before this tab receives its change listener event.
+			const raw = this._getGM<any>(this.KEY_V2, null);
+			if (raw?.version !== 2 || !Array.isArray(raw.items)) return false;
+			if (raw.sync?.clear && this._compareRevision(revision, this._normalizeRevision(raw.sync.clear)) <= 0) return false;
+			const key = `h:${handle}`;
+			let current = null;
+			for (const storedKey of new Set([key, key.toLowerCase()])) {
+				const entry = raw.sync?.entries?.[storedKey];
+				if (!entry || getItemKey(entry.item) !== key) continue;
+				const order = this._compareRevision(this._normalizeRevision(entry.revision), current?.revision);
+				if (order > 0 || (order === 0 && entry.deleted)) current = entry;
+			}
+			if (current) return !current.deleted && this._compareRevision(this._normalizeRevision(current.revision), revision) === 0;
+			return this._compareRevision(this._normalizeRevision(null, Number(raw.updatedAt) || 0), revision) === 0
+				&& raw.items.some((item: BlockItem) => getItemKey(item) === key);
 		}
 		all(): BlockItem[] { this._refreshMatching(); return this._items.slice(); }
 		setAll(items: any[]) { return this._saveV2(items); }

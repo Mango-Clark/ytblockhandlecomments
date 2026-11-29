@@ -149,6 +149,7 @@ import type { I18nBundle } from '../02-utils-i18n.ts';
 			pairResult: ({ created, refreshed, mismatches, failed, addedIds, skipped, persistenceFailures }) =>
 				`생성 ${created} / 갱신 ${refreshed} / mismatch ${mismatches} / 실패 ${failed} / UID 추가 ${addedIds} / skip ${skipped || 0}${persistenceFailures ? ` / 저장 실패 ${persistenceFailures}` : ''}`,
 			pairSkippedFresh: '아직 갱신 주기 내에 있어 API 조회를 건너뜀',
+			pairSkippedChangedRule: '조회를 시작할 때의 handle 규칙이 변경되어 건너뜀',
 			pairUidReplaced: 'mismatch 감지 후 UID 규칙을 교체했습니다',
 			pairResultDetails: '최근 Pair 실행 결과',
 			pairResultEmpty: '아직 Pair 실행 기록이 없습니다.',

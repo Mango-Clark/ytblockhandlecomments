@@ -190,6 +190,42 @@ test('UID-only lookup failures appear in the result', async () => {
 	assert.ok(pairStore.getPair('@alpha'));
 });
 
+test('late pair results cannot restore handle rules removed or replaced during lookup', async () => {
+	for (const change of ['remove', 'replace', 'remote']) {
+		const { api, context, gmStore } = loadUserscript();
+		const app = new api.App();
+		app.storage.addHandle('@alpha');
+		app.storage.addHandle('@keep');
+		let finishLookup = () => {};
+		let markStarted = () => {};
+		const started = new Promise<void>(resolve => { markStarted = resolve; });
+		app.pairService.resolveHandle = () => new Promise(resolve => {
+			finishLookup = () => resolve({ uid: 'UC1234567890', source: 'test' });
+			markStarted();
+		});
+		const run = app.runPairUpdate('create', ['@alpha']);
+		await started;
+		if (change === 'remote') {
+			const { api: remoteApi, gmStore: remoteStore } = loadUserscript({ gmStore: { blocked_v2: structuredClone(gmStore.get('blocked_v2')) } });
+			const remoteStorage = new remoteApi.StorageV2(new remoteApi.AppSettingsStorage());
+			remoteStorage.remove({ type: 'handle', value: '@alpha' });
+			// Store the new value without dispatching this tab's listener yet.
+			context.GM_setValue('blocked_v2', remoteStore.get('blocked_v2'));
+		} else {
+			assert.equal(app.removeHandleRule('@alpha'), true);
+			if (change === 'replace') app.storage.addHandle('@alpha');
+		}
+		finishLookup();
+
+		const result = await run;
+
+		assert.equal(result.skipped, 1, change);
+		assert.equal(result.created, 0, change);
+		assert.equal(app.pairStore.getPair('@alpha'), null, change);
+		assert.equal(app.storage.all().some((item: any) => item.type === 'id'), false, change);
+	}
+});
+
 test('pair creation always resolves handle to UID', async () => {
 	const { storage, service } = createService();
 	storage.addHandle('@alpha');

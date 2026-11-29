@@ -288,6 +288,7 @@ Fallback behavior:
 - Handle mode works after channel-ID lookup failure; pair mode requires existing verified `id` rule
 - Failed pairs remain `unverified` or `stale`
 - Lookup failure never silently removes pair data
+- Removing or replacing a handle rule while its lookup is running discards the result.
 - Different resolved UID replaces stored pair and `id` rule, preventing stale ID matching
 - API fallback defaults off. When enabled with saved key, runs only after page lookup failure; when disabled, makes no API request.
 

@@ -183,7 +183,10 @@ test('reports failed imports without changing the block list', async () => {
 });
 
 test('pair updates report metadata persistence failures without success counts', async () => {
-	const { api } = loadWithWriteFailure();
+	const { api } = loadUserscript({
+		gmStore: { blocked_v2: { version: 2, items: [{ type: 'handle', value: '@alpha' }] } },
+		gmSetValue: () => { throw new Error('quota exceeded'); }
+	});
 	const settings = new api.AppSettingsStorage();
 	const storage = new api.StorageV2(settings);
 	const pairStore = new api.PairMetaStorage(settings);
@@ -201,6 +204,7 @@ test('pair updates report failed check timestamp persistence', async () => {
 	const { api } = loadUserscript();
 	const settings = new api.AppSettingsStorage();
 	const storage = new api.StorageV2(settings);
+	storage.addHandle('@alpha');
 	const pairStore = new api.PairMetaStorage(settings);
 	const service = new api.PairService(storage, pairStore, new api.ApiConfigStorage(), settings);
 	service.resolveHandle = async () => ({ uid: 'UC1234567890', source: 'test' });
@@ -217,6 +221,7 @@ test('pair updates roll back metadata when the UID block write fails', async () 
 	const { api } = loadUserscript();
 	const settings = new api.AppSettingsStorage();
 	const storage = new api.StorageV2(settings);
+	storage.addHandle('@alpha');
 	const pairStore = new api.PairMetaStorage(settings);
 	const service = new api.PairService(storage, pairStore, new api.ApiConfigStorage(), settings);
 	service.resolveHandle = async () => ({ uid: 'UC1234567890', source: 'test' });
@@ -233,6 +238,7 @@ test('pair updates report rollback persistence failures', async () => {
 	const { api } = loadUserscript();
 	const settings = new api.AppSettingsStorage();
 	const storage = new api.StorageV2(settings);
+	storage.addHandle('@alpha');
 	const pairStore = new api.PairMetaStorage(settings);
 	const service = new api.PairService(storage, pairStore, new api.ApiConfigStorage(), settings);
 	service.resolveHandle = async () => ({ uid: 'UC1234567890', source: 'test' });
@@ -249,6 +255,7 @@ test('pair updates can retry after a transient metadata write failure', async ()
 	const { api } = loadUserscript();
 	const settings = new api.AppSettingsStorage();
 	const storage = new api.StorageV2(settings);
+	storage.addHandle('@alpha');
 	const pairStore = new api.PairMetaStorage(settings);
 	const service = new api.PairService(storage, pairStore, new api.ApiConfigStorage(), settings);
 	service.resolveHandle = async () => ({ uid: 'UC1234567890', source: 'test' });

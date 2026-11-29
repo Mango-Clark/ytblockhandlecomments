@@ -83,6 +83,8 @@ test('low mode preserves manual blocking and suppresses automatic pair requests'
 
 test('manual pair lookups run serially in low mode and skip queued automatic work', async () => {
 	const { app } = createApp();
+	const handles = ['@one', '@two', '@three'];
+	for (const handle of [...handles, '@skip']) app.storage.addHandle(handle);
 	app.settings.setLowPerformanceMode(true);
 	let active = 0;
 	let maximum = 0;
@@ -93,7 +95,7 @@ test('manual pair lookups run serially in low mode and skip queued automatic wor
 		active--;
 		return { uid: 'UC1234567890', source: 'test' };
 	};
-	const manual = app.pairService.createPairsForHandles(['@one', '@two', '@three']);
+	const manual = app.pairService.createPairsForHandles(handles);
 	const automatic = app.pairService.createPairsForHandles(['@skip'], { automatic: true });
 	assert.equal((await manual).created, 3);
 	await automatic;
@@ -203,7 +205,7 @@ test('log status subscribers do not flush or clone the saved log array', async (
 });
 
 test('enabling low mode during a manual run finishes existing requests and serializes the remainder', async () => {
-	const { app } = createApp();
+	const { app } = createApp(12);
 	const pending: Array<() => void> = [];
 	let calls = 0;
 	app.pairService.resolveHandle = async () => {
@@ -228,7 +230,10 @@ test('mode changes also limit the handle lookup after an in-flight UID check', a
 	const { app } = createApp();
 	app.settings.setPairUpdateUidCheckEnabled(true);
 	const handles = ['@one', '@two', '@three'];
-	for (const handle of handles) app.pairStore.upsertPair({ handle, uid: 'UC1234567890', status: 'verified', verifiedAt: Date.now(), source: 'test' });
+	for (const handle of handles) {
+		app.storage.addHandle(handle);
+		app.pairStore.upsertPair({ handle, uid: 'UC1234567890', status: 'verified', verifiedAt: Date.now(), source: 'test' });
+	}
 	const uidChecks: Array<() => void> = [];
 	const handleChecks: Array<() => void> = [];
 	app.pairService.resolveUid = async () => { await new Promise<void>(resolve => uidChecks.push(resolve)); };
