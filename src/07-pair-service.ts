@@ -147,6 +147,12 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 			if (status === 'handle-only') return includeMissing;
 			return status === 'stale' || status === 'mismatch' || status === 'unverified';
 		}
+		updateRequiresStoredUidCheck(selectedHandles?: string[]): boolean {
+			if (!this.settings?.isPairUpdateUidCheckEnabled?.()) return false;
+			const handles = selectedHandles ?? this.getBlockedHandles();
+			return handles.some((handle: string) => !!this.pairStore.getPair(handle)?.uid &&
+				(selectedHandles !== undefined || this._shouldRefreshHandle(handle)));
+		}
 		async updatePairs({ includeMissing = true, signal = null }: { includeMissing?: boolean; signal?: AbortSignal | null } = {}): Promise<PairRunStats> {
 			const handles: string[] = [];
 			const skipped: PairRunItem[] = [];

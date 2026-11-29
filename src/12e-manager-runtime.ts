@@ -137,8 +137,9 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 		_canRunPairAction(mode: string, items?: BlockItem[]) {
 			if (this.app.apiConfig.hasApiKey()) return true;
 			if (this.app.settings.getHandleLookupMethod() === 'api') return false;
-			if (mode !== 'update' || !this.app.settings.isPairUpdateUidCheckEnabled()) return true;
-			return !(items ?? this.app.storage.all()).some((item: BlockItem) => item.type === 'handle' && this.app.pairStore.getPair(item.value)?.uid);
+			if (mode !== 'update') return true;
+			const handles = items?.filter(item => item.type === 'handle').map(item => item.value);
+			return !this.app.pairService.updateRequiresStoredUidCheck(handles);
 		}
 		_promptForApiKey() {
 			const key = window.prompt(t('apiKeyPrompt'));

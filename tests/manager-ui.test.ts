@@ -1327,6 +1327,37 @@ test('manual pair actions require a key only for API lookup or stored UID verifi
 	api.Dialog.closeAll();
 });
 
+test('a fresh pair does not block keyless refresh of other handles', () => {
+	const { api, document } = loadUserscript();
+	const app = new api.App();
+	app.storage.addHandle('@fresh');
+	app.storage.addHandle('@missing');
+	app.pairStore.upsertPair({ handle: '@fresh', uid: 'UC1234567890', status: 'verified', verifiedAt: Date.now() });
+	app.settings.setPairUpdateUidCheckEnabled(true);
+	const updateButton = () => document.querySelectorAll('button').find((item: any) => item.textContent === api.t('pairUpdate'));
+
+	app.manager.openSettings();
+	assert.equal(updateButton().disabled, false);
+	api.Dialog.closeAll();
+	app.manager.openList();
+	assert.equal(updateButton().disabled, false);
+
+	const freshRow = document.querySelectorAll('.tm-block-label').find((label: any) => label.textContent === '@fresh').closest('li');
+	const check = freshRow.querySelector('.tm-item-check');
+	check.checked = true;
+	check.dispatchEvent({ type: 'change' });
+	const bulk = document.querySelectorAll('select').find((item: any) => item.options.some((option: any) => option.value === 'update'));
+	bulk.value = 'update';
+	bulk.dispatchEvent({ type: 'change' });
+	const execute = document.querySelectorAll('button').find((item: any) => item.textContent === api.t('execute'));
+	assert.equal(execute.disabled, true);
+
+	app.settings.setHandleLookupInterval('always');
+	app.refreshUiOnly();
+	assert.equal(updateButton().disabled, true);
+	api.Dialog.closeAll();
+});
+
 test('api busy state shows a loading bar', () => {
 	const { api, document } = loadUserscript({
 		gmStore: {
