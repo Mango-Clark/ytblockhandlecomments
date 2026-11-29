@@ -35,6 +35,7 @@ test('page-key changes reset transient comment observation state', () => {
 	const app = Object.create(api.App.prototype);
 	Object.assign(app, {
 		_pageKey: 'watch:old-video',
+		_hostObserverRoot: { id: 'old-root' },
 		hider: { resetTransientState: () => { resetCalls += 1; } },
 		_getPageMode: () => 'watch',
 		_getPageKey: () => 'watch:new-video',
@@ -49,6 +50,7 @@ test('page-key changes reset transient comment observation state', () => {
 	app._syncPageState();
 
 	assert.equal(resetCalls, 1);
+	assert.equal(app._hostObserverRoot, null);
 	assert.equal(watchCalls, 1);
 	assert.equal(bannerCalls, 1);
 });
@@ -248,7 +250,9 @@ test('Shorts panel observer processes sibling additions and removals incremental
 			unobserveNodes: (roots: Set<any>) => { removedRoots = Array.from(roots); }
 		}
 	});
+	app._hostObserverRoot = document.createElement('div');
 	app._attachCommentsHost(panel);
+	assert.equal(app._hostObserverRoot, null);
 	assert.equal(app._commentObserver.observeCalls[0].target, panel);
 	const sibling = document.createElement('ytd-comment-renderer');
 	app._commentObserver.trigger([{ target: panel, addedNodes: [sibling], removedNodes: [existing] }]);

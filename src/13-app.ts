@@ -539,6 +539,7 @@ import { Logger } from './15-logger.ts';
 		_attachCommentsHost(host: Element | null) {
 			this._disconnectHostObserver();
 			if (!host) return;
+			this._hostObserverRoot = null;
 			if (this._commentsHost !== host || !this._commentObserver) {
 				this._disconnectCommentObserver();
 				this._commentsHost = host;
@@ -559,6 +560,7 @@ import { Logger } from './15-logger.ts';
 			const pageKey = this._getPageKey(mode);
 			if (this._pageKey !== pageKey) {
 				this._pageKey = pageKey;
+				this._hostObserverRoot = null;
 				this._hostLookupAttempts = 0;
 				if (mode !== 'unsupported') {
 					this._disconnectHostObserver();
