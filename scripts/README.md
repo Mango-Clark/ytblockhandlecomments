@@ -57,7 +57,7 @@ Use `--ff-master` to fast-forward local `master` to completed `dev` release. Use
 npm run bump:version -- 1.3.0 -- --push-master
 ```
 
-Before changing files, the script verifies that `master` is an ancestor of `dev`. If the branches diverge, the script stops and prints a command to inspect their history.
+Before changing files, the script verifies that `master` is an ancestor of `dev` and is available in this worktree. If the branches diverge, the script stops and prints a command to inspect their history.
 
 ### Check Mode
 

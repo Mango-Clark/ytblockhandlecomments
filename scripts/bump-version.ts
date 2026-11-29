@@ -157,7 +157,20 @@ const ensureReleaseBranch = () => {
 	if (branch !== 'dev') runGit(['switch', 'dev']);
 };
 
+export const findOtherMasterWorktree = (worktrees: string, currentPath: string): string | null => {
+	for (const record of worktrees.split('\0\0')) {
+		const [worktree, ...details] = record.split('\0');
+		if (worktree !== 'worktree ' + currentPath && details.includes('branch refs/heads/master')) {
+			return worktree.slice('worktree '.length);
+		}
+	}
+	return null;
+};
+
 const ensureMasterCanFastForward = () => {
+	const currentPath = runGit(['rev-parse', '--show-toplevel'], 'pipe').replace(/\r?\n$/, '');
+	const masterWorktree = findOtherMasterWorktree(runGit(['worktree', 'list', '--porcelain', '-z'], 'pipe'), currentPath);
+	if (masterWorktree) throw new Error('Aborted before release because master is checked out at ' + masterWorktree);
 	try {
 		runGit(['merge-base', '--is-ancestor', 'master', 'dev'], 'pipe');
 	} catch {

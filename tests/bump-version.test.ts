@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertVersionNotDowngraded, compareVersions, getMasterFastForwardInstructions, parseReleaseArgs, releaseChangelog, releaseFiles, releasePushCommand, removeCompletedTodoItems } from '../scripts/bump-version.ts';
+import { assertVersionNotDowngraded, compareVersions, findOtherMasterWorktree, getMasterFastForwardInstructions, parseReleaseArgs, releaseChangelog, releaseFiles, releasePushCommand, removeCompletedTodoItems } from '../scripts/bump-version.ts';
 
 const makeChangelog = (emptyEntry: string) => `# Changelog
 
@@ -86,6 +86,16 @@ test('completed TODO items remove their indented acceptance details', () => {
 	const result = removeCompletedTodoItems(`## Done\n\n- [x] Finished item\n\n  - (1) Acceptance detail\n  - (2) Another detail\n\n- [ ] Open item\n\n  - Keep this detail\n`);
 
 	assert.equal(result, `## Done\n\n- [ ] Open item\n\n  - Keep this detail\n`);
+});
+
+test('release preflight finds master checked out in another worktree', () => {
+	const records = [
+		['worktree /repo root', 'HEAD abc', 'branch refs/heads/dev', ''],
+		['worktree /linked/master\ncheckout', 'HEAD abc', 'branch refs/heads/master', ''],
+		['worktree /detached', 'HEAD abc', 'detached', '']
+	].map(record => record.join('\0')).join('\0');
+	assert.equal(findOtherMasterWorktree(records, '/repo root'), '/linked/master\ncheckout');
+	assert.equal(findOtherMasterWorktree(records, '/linked/master\ncheckout'), null);
 });
 
 test('release stages explicit files and publishes all requested refs atomically', () => {
