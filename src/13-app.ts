@@ -49,6 +49,7 @@ import { Logger } from './15-logger.ts';
 			this._pendingMutationRoots = new Set();
 			this._pendingRemovedRoots = new Set();
 			this._hostObserver = null;
+			this._hostObserverRoot = null;
 			this._pageSyncPending = false;
 			this._pageKey = null;
 			this._hostLookupAttempts = 0;
@@ -436,6 +437,7 @@ import { Logger } from './15-logger.ts';
 			if (!this._hostObserver) return;
 			this._hostObserver.disconnect();
 			this._hostObserver = null;
+			this._hostObserverRoot = null;
 		}
 
 		_disconnectCommentObserver() {
@@ -450,7 +452,11 @@ import { Logger } from './15-logger.ts';
 		}
 
 		_watchForCommentsHost(mode: string, root: Element | null) {
-			if (this._hostObserver || mode === 'unsupported') return;
+			if (mode === 'unsupported' || (this._hostObserver && this._hostObserverRoot === root)) return;
+			if (this._hostObserver) {
+				this._disconnectHostObserver();
+				this._hostLookupAttempts = 0;
+			}
 			if (!root) { this._recordDiagnostic('page-root-missing', mode); return; }
 			let hostLookupPending = false;
 			let observer: MutationObserver | null = null;
@@ -475,6 +481,7 @@ import { Logger } from './15-logger.ts';
 				});
 			});
 			this._hostObserver = observer;
+			this._hostObserverRoot = root;
 			observer.observe(root, { childList: true, subtree: true });
 		}
 
@@ -548,7 +555,10 @@ import { Logger } from './15-logger.ts';
 			if (this._pageKey !== pageKey) {
 				this._pageKey = pageKey;
 				this._hostLookupAttempts = 0;
-				if (mode !== 'unsupported') this._disconnectCommentObserver();
+				if (mode !== 'unsupported') {
+					this._disconnectHostObserver();
+					this._disconnectCommentObserver();
+				}
 				this.hider.resetTransientState();
 			}
 			if (mode === 'unsupported') {

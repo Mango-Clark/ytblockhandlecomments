@@ -27,7 +27,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Fixed
 
-- None
+- Restart comment host discovery when the video or its page root changes.
 
 ### Security
 

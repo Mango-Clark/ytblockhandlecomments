@@ -53,6 +53,43 @@ test('page-key changes reset transient comment observation state', () => {
 	assert.equal(bannerCalls, 1);
 });
 
+test('comment host discovery switches between videos and replacement page roots', () => {
+	const { api, document, flushAnimationFrames } = loadUserscript({ deferAnimationFrames: true });
+	let pageKey = 'watch:old';
+	let pageRoot = document.createElement('ytd-watch-flexy');
+	const app = Object.create(api.App.prototype);
+	Object.assign(app, {
+		_hostObserver: null,
+		hider: { resetTransientState: () => {}, resetObservation: () => {} },
+		_getPageMode: () => 'watch',
+		_getPageKey: () => pageKey,
+		_findCommentsHost: () => null,
+		_getPageRoot: () => pageRoot,
+		_recordDiagnostic: () => {},
+		_syncPairBanner: () => {}
+	});
+
+	app._syncPageState();
+	const first = app._hostObserver;
+	first.trigger();
+
+	pageKey = 'watch:new';
+	app._syncPageState();
+	const second = app._hostObserver;
+	assert.ok(second !== first);
+	flushAnimationFrames();
+	assert.equal(app._hostLookupAttempts, 0);
+	assert.equal(app._hostObserver, second);
+
+	pageRoot = document.createElement('ytd-watch-flexy');
+	app._syncPageState();
+	const third = app._hostObserver;
+	assert.ok(third !== second);
+	assert.equal(third.observeCalls[0].target, pageRoot);
+	app._syncPageState();
+	assert.equal(app._hostObserver, third);
+});
+
 test('unsupported pages disconnect comment observers', () => {
 	const { api } = loadUserscript();
 	let hostDisconnects = 0;
