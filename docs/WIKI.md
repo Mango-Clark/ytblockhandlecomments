@@ -129,7 +129,7 @@ App settings:
   pairUpdateHandleLookup: boolean,
   handleLookupMethod: 'scraper' | 'api',
   handleLookupFallbackApi: boolean,
-  handleLookupInterval: 'always' | '60' | '300' | '600' | '3600' | '43200' | '86400' | '604800' | '2592000' | 'custom',
+  handleLookupInterval: '' | 'always' | '60' | '300' | '600' | '3600' | '43200' | '86400' | '604800' | '2592000' | 'custom',
   handleLookupCustomSeconds: number,
   handleLookupOnAdd: boolean,
   keywordAutomationEnabled: boolean,
@@ -149,6 +149,7 @@ App settings:
     consoleTimeZone: string,
     consoleTimeZoneInput: string
   },
+  verboseLevel: 0 | 1 | 2 | 3 | 4 | 5,
   dislikeMode: 'none' | 'new-hidden' | 'always',
   commentBlockMode: 'hide' | 'placeholder' | 'placeholder-reveal',
   fontSizeLevel: 1 | 2 | 3 | 4 | 5,
@@ -201,7 +202,8 @@ Notes:
 - Default `app_settings_v1.blockMatchMode`: `handle`
 - At least one of `app_settings_v1.pairUpdateUidCheck` and `pairUpdateHandleLookup` remains enabled; handle lookup default
 - `handleLookupMethod` defaults to `scraper`; `api` opt-in. `handleLookupFallbackApi` defaults to `false`; `handleLookupOnAdd` to `true`.
-- Keyword automation enabled by default for existing behavior. Disable without deleting case-insensitive rules, fields, or actions. Default matching: comment text; no default enabled action.
+- An empty `handleLookupInterval` selects the default for the lookup method. Channel-page lookup defaults to ten minutes and API lookup to one week.
+- Keyword automation is on by default with an empty rule list, comment-text matching, and no actions selected. Turning it off preserves its configuration.
 - `app_settings_v1.themeMode` defaults to `system`. System/YouTube modes follow respective current dark setting; inverted modes use opposite. Custom colors require validated six-digit hex.
 - Theme styles affect userscript dialogs, panels, lists, notices only; never YouTube UI.
 - YouTube-theme sync watches native YouTube dark-state signals only, not userscript theme classes.
@@ -408,7 +410,7 @@ Menu injection:
 
 Comment observation:
 
-- Only matching-related settings invalidate the cached comment matcher. Display, theme, logging, pair-policy, and API-configuration UI changes refresh open dialogs without rebuilding matchers or scheduling a comment scan.
+- Theme, text size, logging, pair-policy, and API changes made in the current tab refresh open dialogs. Receiving an `app_settings_v1` change from another tab rebuilds the matcher and schedules a comment scan.
 - Repeated userscript evaluation retains one stylesheet and one application boot; consecutive notices reuse one toast live region and replace its pending timers.
 - `watch` uses existing `ytd-comments#comments, ytd-comments` host lookup
 - `shorts` uses comment-node-driven discovery; promotes shared container only when narrower than `body`, `html`, or `ytd-app`

@@ -30,6 +30,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 - Keep a revealed blocked comment from revealing another comment in a reused element.
 - Preserve multiline regular expressions in text exports and imports.
 - Save automatically added handles once per comment batch and keep UID pair matching consistent.
+- Align matching and keyword help with the selected mode and default settings.
 
 ### Security
 

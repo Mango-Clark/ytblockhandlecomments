@@ -129,7 +129,7 @@ Pair 메타데이터:
   pairUpdateHandleLookup: boolean,
   handleLookupMethod: 'scraper' | 'api',
   handleLookupFallbackApi: boolean,
-  handleLookupInterval: 'always' | '60' | '300' | '600' | '3600' | '43200' | '86400' | '604800' | '2592000' | 'custom',
+  handleLookupInterval: '' | 'always' | '60' | '300' | '600' | '3600' | '43200' | '86400' | '604800' | '2592000' | 'custom',
   handleLookupCustomSeconds: number,
   handleLookupOnAdd: boolean,
   keywordAutomationEnabled: boolean,
@@ -149,6 +149,7 @@ Pair 메타데이터:
     consoleTimeZone: string,
     consoleTimeZoneInput: string
   },
+  verboseLevel: 0 | 1 | 2 | 3 | 4 | 5,
   dislikeMode: 'none' | 'new-hidden' | 'always',
   commentBlockMode: 'hide' | 'placeholder' | 'placeholder-reveal',
   fontSizeLevel: 1 | 2 | 3 | 4 | 5,
@@ -201,7 +202,8 @@ API 설정:
 - 기본 `app_settings_v1.blockMatchMode`: `handle`.
 - `app_settings_v1.pairUpdateUidCheck`/`pairUpdateHandleLookup` 중 하나 항상 켬. 기본은 handle 재조회.
 - `handleLookupMethod` 기본 `scraper`; `api`는 명시 선택. `handleLookupFallbackApi` 기본 `false`, `handleLookupOnAdd` 기본 `true`.
-- 기존 동작 유지 위해 키워드 자동 처리 기본 켬. 꺼도 대소문자 무시 규칙/검사 대상/동작 설정 보존. 기본 검사 대상은 댓글 본문, 동작은 모두 꺼짐.
+- `handleLookupInterval`의 빈 문자열은 조회 방식별 기본값을 뜻합니다. 채널 페이지는 10분, API는 1주입니다.
+- 키워드 자동 처리는 기본 켜짐이고 규칙 목록은 비어 있습니다. 기본 검사 대상은 댓글 본문이며 선택된 동작은 없습니다. 끄면 규칙과 설정은 보존됩니다.
 - `app_settings_v1.themeMode` 기본 `system`. 기기설정/yt설정은 현재 다크 설정 추종, 반대 모드는 결과 반전. 커스텀 색상 저장 전 여섯 자리 hex 검증.
 - 테마 스타일은 userscript dialog/패널/목록/알림에만 적용. YouTube UI 제외.
 - YouTube 테마 동기화는 YouTube 자체 다크 상태 신호만 관찰.
@@ -408,7 +410,7 @@ Pair 결과:
 
 댓글 관찰:
 
-- 매칭 관련 설정만 cache된 comment matcher를 무효화. 표시·테마·logging·pair 정책·API 설정 UI 변경은 matcher를 재구성하거나 댓글 검사를 예약하지 않고 열린 dialog만 갱신.
+- 현재 탭에서 테마·글자 크기·로깅·페어 정책·API 설정만 바꾸면 열린 창을 갱신합니다. 다른 탭에서 `app_settings_v1` 변경이 오면 매칭 정보를 재구성하고 댓글 재검사를 예약합니다.
 - userscript가 반복 평가되어도 stylesheet와 app은 한 번만 시작. 연속 알림은 하나의 toast live region을 재사용하고 대기 timer를 교체.
 - `watch`: 기존 `ytd-comments#comments, ytd-comments` host 탐색 유지.
 - `shorts`: comment node 중심 host 탐색. `body`, `html`, `ytd-app`보다 좁은 공통 container가 있을 때만 comment observer 연결.

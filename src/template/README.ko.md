@@ -112,7 +112,7 @@
 1. [Tampermonkey](https://www.tampermonkey.net/) 설치.
 2. raw URL로 설치하거나 새 사용자 스크립트에 `ytblockhandlecomments.js` 붙여넣기.
 3. YouTube watch 또는 Shorts 열기.
-4. 댓글 작성자 handle 우클릭해 차단·해제.
+4. 댓글 작성자 핸들을 우클릭하거나 댓글 `⋯` 메뉴에서 차단·해제.
 5. `Tampermonkey -> YouTube Comment Blocker -> Manage block list` 열기.
 6. API 조회·페이지 조회 fallback 필요 시에만 YouTube Data API v3 API 키 저장·테스트.
 7. handle 대소문자·신원 차단 방식·UID 감지·로그·자동 처리·목록 필터·bulk 액션·import/export 설정.
@@ -180,7 +180,7 @@ Pair 메타 저장소:
 	pairUpdateHandleLookup: boolean,
 	handleLookupMethod: 'scraper' | 'api',
 	handleLookupFallbackApi: boolean,
-	handleLookupInterval: 'always' | '60' | '300' | '600' | '3600' | '43200' | '86400' | '604800' | '2592000' | 'custom',
+	handleLookupInterval: '' | 'always' | '60' | '300' | '600' | '3600' | '43200' | '86400' | '604800' | '2592000' | 'custom',
 	handleLookupCustomSeconds: number,
 	handleLookupOnAdd: boolean,
 	keywordAutomationEnabled: boolean,
@@ -230,7 +230,7 @@ API 설정 저장소:
 - 페이지 조회 실패 시 기존 데이터 유지 + 재시도/API fallback 안내. API는 저장 키 필요, 요청당 quota 1 unit.
 - pair 갱신 검사는 하나 이상 항상 활성. 기본은 handle 재조회.
 - pair 없음/unverified면 UID 규칙 생성 전까지 `handle`로 전환.
-- 키워드는 대소문자 무시, 기본 댓글 본문 검사. 직접 활성화 전 동작 없음.
+- 키워드 자동 처리는 기본 켜짐이며 규칙 목록과 실행 동작은 비어 있습니다. 기본 검사 대상은 댓글 본문이며 대소문자를 구분하지 않습니다.
 - 로그 기본 꺼짐. 저장 로그는 Tampermonkey 저장소에 보관·텍스트 다운로드. 위치는 브라우저 설정 따름.
 - console 시간: calendar(`iso`, `iso-date`, `iso-basic-date`), week(`iso-week-date`), ordinal(`iso-ordinal-date`) date 지원. 직접 형식은 `yyyy`, `MM`, `dd`, `DDD`, `ww`, `e`, `HH`, `mm`, `ss`, `SSS`, `X`, `XXX`, `Z`, `T`, `W` 조합으로 ISO basic/extended time·timezone 생성.
 - Tampermonkey가 설정·규칙·pair·API 키·로그 쓰기 거부 시 기존값 유지 + UI 재시도 안내.
@@ -266,7 +266,7 @@ API 설정 저장소:
 - pair 생성·handle 재조회는 선택한 조회 방식을 사용. 기본은 공개 YouTube 채널 페이지이며, API 조회 선택 시 YouTube Data API v3 `channels.list`의 `forHandle` 사용.
 - 선택적 저장 UID 확인은 같은 API의 저장 channel ID 조회.
 - pair 데이터가 있으면 UID 매칭은 로컬. API 호출은 pair 작업 중만.
-- regex 자동 추가 시 일치 handle을 `handle`로 저장, 이후 regex 없이 handle 확인.
+- 정규식 자동 추가는 일치한 핸들을 저장합니다. 핸들 모드에서는 저장된 핸들을 먼저 검사합니다.
 - `Update Pair`는 stale 주기 전 verified pair 건너뜀. 선택 handle bulk update는 강제 조회.
 - watch pair 검토 배너는 `나중에` 또는 최근 검사 후 stale 주기 동안 숨김.
 - pair update에서 UID 변경 시 오래된 `id` 교체, stale UID의 예전 채널 매칭 방지.
@@ -276,7 +276,7 @@ API 설정 저장소:
 - regex 펼침/접힘·매칭 페이지 이동은 해당 행만 갱신.
 - API 키 테스트는 반복 `quota` 실패 추적 + reset window 안내.
 - pair 상세 필터·정렬, 실패 handle 복사·내보내기.
-- UID 조회 실패해도 handle 차단 유지; pair는 `unverified`/`stale`.
+- UID 조회가 실패해도 핸들 모드의 차단 규칙은 유지됩니다. 페어는 `unverified` 또는 `stale` 상태로 표시됩니다.
 - regex는 handle 텍스트만. 키워드는 댓글 본문·작성자 handle·고정 표시 문구 검사 가능.
 - plain-text import/export는 regex literal을 `/pattern/flags`로 왕복.
 - 차단 목록 내보내기는 pair 메타데이터·API 설정 제외. JSON/텍스트 파일 다운로드.

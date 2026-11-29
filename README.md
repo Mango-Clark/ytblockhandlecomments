@@ -174,7 +174,7 @@ App settings:
 	pairUpdateHandleLookup: boolean,
 	handleLookupMethod: 'scraper' | 'api',
 	handleLookupFallbackApi: boolean,
-	handleLookupInterval: 'always' | '60' | '300' | '600' | '3600' | '43200' | '86400' | '604800' | '2592000' | 'custom',
+	handleLookupInterval: '' | 'always' | '60' | '300' | '600' | '3600' | '43200' | '86400' | '604800' | '2592000' | 'custom',
 	handleLookupCustomSeconds: number,
 	handleLookupOnAdd: boolean,
 	keywordAutomationEnabled: boolean,
@@ -226,7 +226,7 @@ Notes:
 - Page lookup failures preserve data; prompt retry or tested API fallback. API lookup needs saved key; costs one quota unit/request.
 - At least one pair update check remains enabled; default re-resolves handles.
 - Missing/unverified pair: use `handle` mode until UID rule created.
-- Keyword matching case-insensitive; checks comment text by default; no actions until enabled.
+- Keyword automation is on by default with an empty rule list and no actions selected. Matching is case-insensitive and checks comment text by default.
 - Logging off by default. Saved logs remain in Tampermonkey storage; downloadable as text. Browser controls download location.
 - Console timestamps support calendar (`iso`, `iso-date`, `iso-basic-date`), week (`iso-week-date`), ordinal (`iso-ordinal-date`) dates. Custom formats combine `yyyy`, `MM`, `dd`, `DDD`, `ww`, `e`, `HH`, `mm`, `ss`, `SSS`, `X`, `XXX`, `Z`, `T`, `W` for ISO basic/extended time/timezone forms.
 - Rejected Tampermonkey settings, rule, pair, API-key, or log writes preserve previous value; UI requests retry.
@@ -257,13 +257,13 @@ The default verification suite intentionally stays dependency-free and determini
 - Different resolved UID replaces old `id` rule, preventing stale-ID matches.
 - API-key test uses same API family with fixed public channel probe.
 - Search manager-only; comment-hide hot path uses cached sets.
-- Regex auto-add stores matched handle as `handle`, avoiding later regex pass.
+- Regex auto-add saves matching handles. In handle mode, saved handles can match before the regex check.
 - Regex selection updates visible checkboxes/counters without full rerender.
 - Regex expand/collapse and pagination update only affected row.
 - API-key tests track repeated `quota` failures; show reset-window guidance.
 - Pair run details filter/sort; failed handles copy/export.
 - Regex targets handles only; keywords target comment text, handles, pinned labels.
-- Plain-text import/export round-trips regex literals as `/pattern/flags`.
+- Plain-text import/export round-trips single-line regex literals as `/pattern/flags` and uses a single JSON record for each multiline regex.
 - Block-list export downloads displayed JSON/text without pair metadata/API config.
 - Comment hiding scoped to watch-page/Shorts comments.
 - Pair review banner scoped to watch pages.
