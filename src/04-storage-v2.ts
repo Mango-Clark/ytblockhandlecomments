@@ -204,7 +204,7 @@ type RuleRevision = { clock: number; writer: string };
 			const localClear = this._clearRevision;
 			const localItems = this._items;
 			const localClock = this._clock;
-			const remoteItems = this._normalizeItems(raw.items);
+			const remoteItems = this._normalizeItems(raw.items, true);
 			this._hydrateSync(raw, remoteItems);
 			const remoteEntries = this._entries;
 			const remoteClear = this._clearRevision;
@@ -243,7 +243,7 @@ type RuleRevision = { clock: number; writer: string };
 			const v2 = this._readGM<any>(this.KEY_V2, null);
 			const raw = v2.value;
 			if (v2.status === 'present' && raw && typeof raw === 'object' && raw.version === 2 && Array.isArray(raw.items)) {
-				const items = this._normalizeItems(this._loadV2(raw));
+				const items = this._normalizeItems(this._loadV2(raw), true);
 				this._hydrateSync(raw, items);
 				this._rebuildItems();
 				return this._items;

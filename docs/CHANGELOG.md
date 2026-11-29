@@ -39,7 +39,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 - Prepare release templates and generated files together before writing either set.
 - Publish the release branch, tag, and optional master update together in one atomic push.
 - Report failed UID-only checks and cancel active lookups while reading the response.
-- Prevent deleted block rules from reappearing across tabs after changing handle case matching.
+- Preserve the original spelling of stored handle variants and prevent deleted rules from reappearing across tabs when case matching changes.
 - Discard pair lookup results after the original handle rule is removed or replaced, checking persistent storage only when applying results.
 - Remove UID rules for all deleted handle case variants while preserving UIDs still used by another pair. Report failed pair metadata writes and restore the block list.
 - Clarify that the Settings reset also resets keyword automation, logging, and channel lookup settings.

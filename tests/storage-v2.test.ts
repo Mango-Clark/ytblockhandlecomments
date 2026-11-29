@@ -117,3 +117,23 @@ test('case variants survive unrelated writes and are removed together by insensi
 	settings.setHandleCaseSensitive(true);
 	assert.deepEqual(Array.from(storage.all(), (item: any) => item.value), ['@keep', '@new']);
 });
+
+test('legacy v2 snapshots preserve handle spelling on reload and remote merge', () => {
+	const legacy = {
+		version: 2,
+		updatedAt: 1,
+		items: [{ type: 'handle', value: '@Mixed' }, { type: 'handle', value: '@mixed' }]
+	};
+	const reloaded = createStorage({ blocked_v2: legacy });
+	const remote = createStorage({});
+	assert.equal(remote.storage.mergeRemote(legacy), true);
+
+	for (const { store, settings, storage } of [reloaded, remote]) {
+		assert.deepEqual(Array.from(storage.all(), (item: any) => item.value), ['@Mixed']);
+		assert.equal(storage.addHandle('@new'), true);
+		settings.setHandleCaseSensitive(true);
+		assert.deepEqual(Array.from(storage.all(), (item: any) => item.value), ['@Mixed', '@mixed', '@new']);
+		const reopened = createStorage({ blocked_v2: snapshot(store), app_settings_v1: { handleCaseSensitive: true } });
+		assert.deepEqual(Array.from(reopened.storage.all(), (item: any) => item.value), ['@Mixed', '@mixed', '@new']);
+	}
+});
