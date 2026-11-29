@@ -422,7 +422,7 @@ pair metadata는 handle별 last-writer revision으로 병합하고 삭제는 tom
 
 ## 9. 가져오기 및 내보내기
 
-import/export 대상: `blocked_v2`만.
+JSON 내보내기는 백업 형식 v3를 사용하며 v1·v2 JSON 백업도 불러올 수 있습니다. 이전 스크립트 버전에서는 v3 JSON을 읽지 못할 수 있습니다.
 
 plain-text 항목:
 

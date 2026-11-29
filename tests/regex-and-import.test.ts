@@ -484,3 +484,13 @@ test('paired backup restores distinct case spellings of the rule and pair', asyn
 		assert.equal(app.pairStore.getPair('@Foo'), null);
 	}
 });
+
+test('unpaired and empty block-list exports use the v3 format', () => {
+	for (const items of [[], [{ type: 'handle' as const, value: '@alpha' }]]) {
+		const exported = createManagerExport(items);
+		const parsed = JSON.parse(exported.json);
+		assert.equal(parsed.version, 3);
+		assert.deepEqual(parsed.pairs, []);
+		assert.deepEqual(parseManagerBackup(exported.json).items, items);
+	}
+});

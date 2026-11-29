@@ -22,7 +22,6 @@ function readTextRegex(value: unknown): BlockItem | null {
 export type BackupPair = { handle: string; ucid: string; handleBlocked?: boolean; idBlocked?: boolean; ruleHandle?: string };
 
 export function createManagerExport(items: BlockItem[], pairs: BackupPair[] = []): { json: string; text: string } {
-	if (!pairs.length) return { json: JSON.stringify({ version: 2, exportedAt: Date.now(), items }, null, 2), text: items.map(formatTextRule).join('\n') };
 	const handles = new Set(items.filter(item => item.type === 'handle').map(item => item.value));
 	const ids = new Set(items.filter(item => item.type === 'id').map(item => item.value));
 	const paired = pairs.filter(pair => isChannelId(pair.ucid) && (handles.has(pair.ruleHandle || pair.handle) || ids.has(pair.ucid))).map(({ handle, ucid, ruleHandle }) => ({ handle, ucid, ...(ruleHandle && ruleHandle !== handle ? { ruleHandle } : {}), ...(handles.has(ruleHandle || handle) ? {} : { handleBlocked: false }), ...(ids.has(ucid) ? {} : { idBlocked: false }) }));

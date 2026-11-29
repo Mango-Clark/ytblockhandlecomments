@@ -423,7 +423,7 @@ Pair metadata uses per-handle last-writer revisions with tombstones for deletes 
 
 ## 9. Import And Export
 
-Import/export supports `blocked_v2` only.
+JSON exports use backup format v3; v1 and v2 JSON backups remain importable. Older script versions may not read v3 JSON.
 
 Supported plain-text entries:
 
