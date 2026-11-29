@@ -42,11 +42,13 @@ const defaultGeneratedFileOps: GeneratedFileOps = {
 
 const normalizeNewlines = (value: unknown): string => String(value || '').replace(/\r\n/g, '\n');
 const readRawSource = (file: string): string => normalizeNewlines(fs.readFileSync(file, 'utf8')).trimEnd();
-export const readVersion = (versionFile = versionPath): string => {
-	const version = normalizeNewlines(fs.readFileSync(versionFile, 'utf8')).trim();
-	if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`Invalid VERSION: ${version}`);
+export const parseVersion = (source: string): string => {
+	const version = source.trim();
+	if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) throw new Error(`Invalid VERSION: ${version}`);
 	return version;
 };
+
+export const readVersion = (versionFile = versionPath): string => parseVersion(fs.readFileSync(versionFile, 'utf8'));
 
 export const replaceVersionTokens = (source: string, version: string): string => {
 	const generated = source.replaceAll('{{version}}', version);

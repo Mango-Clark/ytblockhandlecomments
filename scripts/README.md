@@ -75,9 +75,9 @@ Before normal run:
 
 1. Confirm clean worktree with `git status --short`.
 2. Confirm target tag absent with `git tag --list "v<version>"`.
-3. Confirm requested version is intended release; lower versions fail unless `--force-version` is passed.
+3. Confirm requested version is intended release; versions below the local `dev` branch version fail unless `--force-version` is passed.
 
-Script stops before file changes if worktree dirty or target tag exists. Missing expected version reference also stops run.
+The script stops before changing branches or files if the command has unknown or duplicate arguments, the worktree is dirty, the version would downgrade `dev`, or the target tag exists. Missing expected version reference also stops run.
 
 ### Release Effects
 

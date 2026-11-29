@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertVersionNotDowngraded, compareVersions, getMasterFastForwardInstructions, parseReleaseOptions, releaseChangelog, releaseFiles, releasePushCommands, removeCompletedTodoItems } from '../scripts/bump-version.ts';
+import { assertVersionNotDowngraded, compareVersions, getMasterFastForwardInstructions, parseReleaseArgs, releaseChangelog, releaseFiles, releasePushCommands, removeCompletedTodoItems } from '../scripts/bump-version.ts';
 
 const makeChangelog = (emptyEntry: string) => `# Changelog
 
@@ -59,25 +59,27 @@ test('releaseChangelog resets Korean Unreleased sections with Korean empty text'
 	assert.match(result, /## \[0.2.0\] - 2026-06-24\n\n### Added\n\n- Added feature\n\n### Changed/);
 });
 
-test('release options keep master promotion opt-in', () => {
-	assert.deepEqual(parseReleaseOptions(['node', 'script', '1.3.1']), {
-		fastForwardMaster: false,
-		pushMaster: false
+test('release arguments keep master promotion opt-in and allow the npm separator', () => {
+	assert.deepEqual(parseReleaseArgs(['1.3.1']), {
+		version: '1.3.1', check: false, forceVersion: false, fastForwardMaster: false, pushMaster: false
 	});
-	assert.deepEqual(parseReleaseOptions(['node', 'script', '1.3.1', '--push-master']), {
-		fastForwardMaster: true,
-		pushMaster: true
+	assert.deepEqual(parseReleaseArgs(['1.3.1', '--', '--check', '--force-version']), {
+		version: '1.3.1', check: true, forceVersion: true, fastForwardMaster: false, pushMaster: false
 	});
-	assert.deepEqual(parseReleaseOptions(['node', 'script', '1.3.1', '--ff-master']), {
-		fastForwardMaster: true,
-		pushMaster: false
-	});
-	assert.deepEqual(parseReleaseOptions(['node', 'script', '1.3.1', '--ff-master', '--push-master']), {
-		fastForwardMaster: true,
-		pushMaster: true
-	});
+	assert.equal(parseReleaseArgs(['1.3.1', '--ff-master']).fastForwardMaster, true);
+	assert.equal(parseReleaseArgs(['1.3.1', '--ff-master']).pushMaster, false);
+	assert.equal(parseReleaseArgs(['1.3.1', '--push-master']).fastForwardMaster, true);
+	assert.equal(parseReleaseArgs(['1.3.1', '--push-master']).pushMaster, true);
 	assert.match(getMasterFastForwardInstructions(), /git merge --ff-only dev/);
 	assert.doesNotMatch(getMasterFastForwardInstructions(), /rebase/);
+});
+
+test('release rejects unknown options, duplicate arguments, and invalid versions', () => {
+	assert.throws(() => parseReleaseArgs(['1.3.1', '--chek']), /Unexpected release argument: --chek/);
+	assert.throws(() => parseReleaseArgs(['1.3.1', '--check', '1.3.2']), /Unexpected release argument: 1\.3\.2/);
+	assert.throws(() => parseReleaseArgs(['1.3.1', '--check', '--check']), /Unexpected release argument: --check/);
+	assert.throws(() => parseReleaseArgs(['1.3.01']), /Invalid VERSION/);
+	assert.throws(() => parseReleaseArgs(['--check']), /Usage:/);
 });
 
 test('completed TODO items remove their indented acceptance details', () => {
@@ -99,6 +101,7 @@ test('release stages templates and generated files, then pushes tag', () => {
 test('version downgrade needs explicit force option', () => {
 	assert.ok(compareVersions('1.5.1', '1.5.0') > 0);
 	assert.equal(compareVersions('1.5.0', '1.5.0'), 0);
+	assert.ok(compareVersions('1.5.9007199254740993', '1.5.9007199254740992') > 0);
 	assert.throws(() => assertVersionNotDowngraded('1.4.9', '1.5.0'), /Version downgrade blocked/);
 	assert.doesNotThrow(() => assertVersionNotDowngraded('1.4.9', '1.5.0', true));
 });

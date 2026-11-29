@@ -1,29 +1,46 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { documentOutputs, readVersion } from './build-userscript.ts';
+import { documentOutputs, parseVersion, readVersion } from './build-userscript.ts';
 
 const __dirname = path.dirname(path.resolve(process.argv[1] || 'scripts/bump-version.ts'));
 const root = path.resolve(__dirname, '..');
-const version = process.argv.find(arg => /^\d+\.\d+\.\d+$/.test(arg));
-const check = process.argv.includes('--check');
 const today = new Date().toISOString().slice(0, 10);
 
-export type ReleaseOptions = {
-	fastForwardMaster: boolean;
-	pushMaster: boolean;
+const releaseFlags = ['--check', '--force-version', '--ff-master', '--push-master'];
+const usage = 'Usage: npm run bump:version -- <MAJOR.MINOR.PATCH> [--check] [--force-version] [--ff-master] [--push-master]';
+
+export const parseReleaseArgs = (args: string[]) => {
+	const flags = new Set<string>();
+	let version = '';
+	let hasSeparator = false;
+	for (const arg of args) {
+		if (arg === '--' && version && !hasSeparator) {
+			hasSeparator = true;
+		} else if (releaseFlags.includes(arg) && !flags.has(arg)) {
+			flags.add(arg);
+		} else if (!version && !arg.startsWith('-')) {
+			version = parseVersion(arg);
+		} else {
+			throw new Error(`Unexpected release argument: ${arg}\n${usage}`);
+		}
+	}
+	if (!version) throw new Error(usage);
+	return {
+		version,
+		check: flags.has('--check'),
+		forceVersion: flags.has('--force-version'),
+		fastForwardMaster: flags.has('--ff-master') || flags.has('--push-master'),
+		pushMaster: flags.has('--push-master')
+	};
 };
 
-export const parseReleaseOptions = (args: string[] = process.argv): ReleaseOptions => ({
-	fastForwardMaster: args.includes('--ff-master') || args.includes('--push-master'),
-	pushMaster: args.includes('--push-master')
-});
-
 export const compareVersions = (left: string, right: string): number => {
-	const leftParts = left.split('.').map(Number);
-	const rightParts = right.split('.').map(Number);
+	const leftParts = left.split('.').map(BigInt);
+	const rightParts = right.split('.').map(BigInt);
 	for (let index = 0; index < leftParts.length; index += 1) {
-		if (leftParts[index] !== rightParts[index]) return leftParts[index] - rightParts[index];
+		if (leftParts[index] < rightParts[index]) return -1;
+		if (leftParts[index] > rightParts[index]) return 1;
 	}
 	return 0;
 };
@@ -41,9 +58,6 @@ type VersionFile = {
 };
 
 const CHANGELOG_SECTIONS = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed', 'Security'];
-const versionTag = version ? `v${version}` : '';
-const releaseOptions = parseReleaseOptions();
-const forceVersion = process.argv.includes('--force-version');
 export const releaseFiles = [
 	'VERSION',
 	'src/00-userscript-header.ts',
@@ -93,7 +107,7 @@ const cleanReleaseBody = (body: string): string => CHANGELOG_SECTIONS.reduce((cu
 	});
 }, body);
 
-export const releaseChangelog = (text: string, file: string, releaseVersion = version || '', releaseDate = today): string => {
+export const releaseChangelog = (text: string, file: string, releaseVersion: string, releaseDate = today): string => {
 	const version = releaseVersion;
 	if (text.includes(`## [${version}] - `)) return text;
 	const match = /^## \[Unreleased\]\n([\s\S]*?)(?=\n## \[)/m.exec(text);
@@ -104,18 +118,18 @@ export const releaseChangelog = (text: string, file: string, releaseVersion = ve
 	return text.slice(0, match.index) + freshUnreleased + '\n\n' + releaseSection + text.slice(match.index + match[0].length);
 };
 
-const files: VersionFile[] = [
+const versionFiles = (version: string): VersionFile[] => [
 	{
 		path: 'VERSION',
 		replace: () => `${version}\n`
 	},
 	{
 		path: 'src/template/docs/CHANGELOG.md',
-		replace: (text) => releaseChangelog(text, 'src/template/docs/CHANGELOG.md')
+		replace: (text) => releaseChangelog(text, 'src/template/docs/CHANGELOG.md', version)
 	},
 	{
 		path: 'src/template/docs/CHANGELOG.ko.md',
-		replace: (text) => releaseChangelog(text, 'src/template/docs/CHANGELOG.ko.md')
+		replace: (text) => releaseChangelog(text, 'src/template/docs/CHANGELOG.ko.md', version)
 	},
 	{
 		path: 'src/template/docs/TODO.md',
@@ -142,12 +156,11 @@ export const getMasterFastForwardInstructions = () => [
 const printMasterFastForwardInstructions = () => console.error(getMasterFastForwardInstructions());
 
 const ensureReleaseBranch = () => {
-		const branch = runGit(['branch', '--show-current'], 'pipe').trim();
+	const branch = runGit(['branch', '--show-current'], 'pipe').trim();
 	if (branch !== 'dev') runGit(['switch', 'dev']);
 };
 
 const ensureMasterCanFastForward = () => {
-	if (!releaseOptions.fastForwardMaster) return;
 	try {
 		runGit(['merge-base', '--is-ancestor', 'master', 'dev'], 'pipe');
 	} catch {
@@ -156,8 +169,7 @@ const ensureMasterCanFastForward = () => {
 	}
 };
 
-const fastForwardMaster = () => {
-	if (!releaseOptions.fastForwardMaster) return;
+const fastForwardMaster = (pushMaster: boolean) => {
 	runGit(['switch', 'master']);
 	try {
 		try {
@@ -166,30 +178,31 @@ const fastForwardMaster = () => {
 			printMasterFastForwardInstructions();
 			throw new Error('Aborted because master cannot fast-forward to dev.');
 		}
-		if (releaseOptions.pushMaster) runGit(['push', 'origin', 'master']);
+		if (pushMaster) runGit(['push', 'origin', 'master']);
 	} finally {
 		runGit(['switch', 'dev']);
 	}
 };
 
 const main = () => {
-	if (!version) {
-		console.error('Usage: npm run bump:version -- <MAJOR.MINOR.PATCH> [--check] [--force-version] [--ff-master] [--push-master]');
-		process.exit(1);
-	}
-	assertVersionNotDowngraded(version, readVersion(), forceVersion);
-	if (!check) {
+	const { version, check, forceVersion, fastForwardMaster: promoteMaster, pushMaster } = parseReleaseArgs(process.argv.slice(2));
+	const versionTag = `v${version}`;
+	if (check) {
+		assertVersionNotDowngraded(version, readVersion(), forceVersion);
+	} else {
 		const status = runGit(['status', '--porcelain'], 'pipe').trim();
 		if (status) throw new Error('Working tree must be clean before bumping version.');
-		ensureReleaseBranch();
-		ensureMasterCanFastForward();
+		const devVersion = parseVersion(runGit(['show', 'refs/heads/dev:VERSION'], 'pipe'));
+		assertVersionNotDowngraded(version, devVersion, forceVersion);
 		const existingTag = runGit(['tag', '--list', versionTag], 'pipe').trim();
 		if (existingTag) throw new Error(`Tag already exists: ${versionTag}`);
+		if (promoteMaster) ensureMasterCanFastForward();
+		ensureReleaseBranch();
 	}
 
 	let changed = false;
 
-	for (const item of files) {
+	for (const item of versionFiles(version)) {
 		if (check && item.writeOnly) continue;
 		const fullPath = path.join(root, item.path);
 		const before = fs.readFileSync(fullPath, 'utf8').replace(/\r\n/g, '\n');
@@ -219,11 +232,12 @@ const main = () => {
 		runGit(['commit', '-m', `chore: bump version to ${version}`]);
 		runGit(['tag', versionTag]);
 		for (const command of releasePushCommands(versionTag)) runGit(command);
-		fastForwardMaster();
+		if (promoteMaster) fastForwardMaster(pushMaster);
 		console.log(`Bumped ${version}, committed, tagged ${versionTag}, and pushed origin/dev + tag.`);
 	}
 };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve('scripts/bump-version.ts')) {
-	main();
+	try { main(); }
+	catch (error) { console.error(error instanceof Error ? error.message : String(error)); process.exit(1); }
 }
