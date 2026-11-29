@@ -27,10 +27,14 @@ const COMMENT_AUTHOR_SELECTOR = '#author-text, #author-handle, #author-comment-b
 			return match ? sanitizeHandle('@' + decodeMaybe(match[1])) : null;
 		}
 
+		static _getVisibleBadge(authors: Element[]): Element | undefined {
+			return authors.find(author => author.matches('#author-comment-badge') && author.getAttribute('hidden') === null);
+		}
+
 		static getHandle(root: Element | null | undefined): string | null {
 			if (!root) return null;
 			const authors = Extractor._getAuthorElements(root);
-			const badge = authors.find(author => author.matches('#author-comment-badge') && !author.hasAttribute?.('hidden'));
+			const badge = Extractor._getVisibleBadge(authors);
 			const displayedHandle = badge && Extractor._getAuthorTextHandle(badge);
 			if (displayedHandle) return displayedHandle;
 
@@ -53,23 +57,50 @@ const COMMENT_AUTHOR_SELECTOR = '#author-text, #author-handle, #author-comment-b
 			return Extractor._getAuthorTextHandle(author) || Extractor._getAuthorLinkHandle(author) || Extractor.getHandle(comment);
 		}
 
-		static getChannelId(root: Element | null | undefined): string | null {
-			if (!root) return null;
-			const authors = Extractor._getAuthorElements(root);
-			for (const author of authors) {
-				const link = author.matches('a[href]') ? author : author.querySelector('a[href]');
-				const match = /^(?:https:\/\/(?:www\.)?youtube\.com)?\/channel\/(UC[0-9A-Za-z_-]+)(?:[/?#]|$)/.exec(link?.getAttribute('href') || '');
-				if (match && isChannelId(match[1])) return match[1];
-			}
+		static _getAuthorChannelId(author: Element): string | null {
+			const link = author.matches('a[href]') ? author : author.querySelector('a[href]');
+			const match = /^(?:https:\/\/(?:www\.)?youtube\.com)?\/channel\/(UC[0-9A-Za-z_-]+)(?:[/?#]|$)/.exec(link?.getAttribute('href') || '');
+			return match && isChannelId(match[1]) ? match[1] : null;
+		}
+
+		static _getChannelIdAttributes(root: Element, authors: Element[], includeRoot: boolean): string | null {
 			const metadata = authors.flatMap(author => [author, ...Array.from(author.querySelectorAll('[data-channel-id], [channel-id]'))
 				.filter(element => Extractor.getCommentRoot(element) === root)]);
+			if (includeRoot) metadata.unshift(root);
 			for (const attribute of ['data-channel-id', 'channel-id']) {
-				for (const author of [root, ...metadata]) {
+				for (const author of metadata) {
 					const value = author.getAttribute(attribute);
 					if (isChannelId(value)) return value;
 				}
 			}
 			return null;
+		}
+
+		static getChannelId(root: Element | null | undefined): string | null {
+			if (!root) return null;
+			let authors = Extractor._getAuthorElements(root);
+			const badge = Extractor._getVisibleBadge(authors);
+			let includeRoot = true;
+			if (badge) {
+				const badgeChannel = Extractor._getAuthorChannelId(badge) || Extractor._getChannelIdAttributes(root, [badge], false);
+				if (badgeChannel) return badgeChannel;
+				const visibleHandle = Extractor._getAuthorTextHandle(badge)?.toLowerCase();
+				if (visibleHandle) {
+					const authorHandles = authors.map(author => ({
+						author,
+						handle: (Extractor._getAuthorTextHandle(author) || Extractor._getAuthorLinkHandle(author))?.toLowerCase()
+					}));
+					if (authorHandles.some(({ handle }) => handle && handle !== visibleHandle)) {
+						authors = authorHandles.filter(({ handle }) => handle === visibleHandle).map(({ author }) => author);
+						includeRoot = false;
+					}
+				}
+			}
+			for (const author of authors) {
+				const id = Extractor._getAuthorChannelId(author);
+				if (id) return id;
+			}
+			return Extractor._getChannelIdAttributes(root, authors, includeRoot);
 		}
 
 		static getCommentRoot(node: any): Element | null {

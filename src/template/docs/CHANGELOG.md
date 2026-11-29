@@ -45,7 +45,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 - Restore all saved pair spellings when case-sensitive matching is re-enabled.
 - Keep newer changes from other tabs when recovering from a failed paired-rule deletion.
 - Date release notes using the release operator’s local calendar day.
-- Use YouTube’s visible comment-author badge for right-click blocking and prioritize the displayed author when a comment element is reused.
+- Use YouTube’s visible comment-author badge for right-click blocking and ignore conflicting stale author metadata when a comment element is reused.
 - Pair operations now log their start and in-flight progress instead of only completion. Debug events cover correlated item/request IDs, direction, page/API attempts and fallback, cache/HTTP/metadata outcomes, selection skips, and persistence failures without private identifiers or response text.
 - Enabled debug and test logs remain visible without the browser Verbose filter. Logging settings explain severity versus payload detail; successful comment-observer attachment emits a bounded debug event without comment identifiers.
 - Inactive pagination no longer looks busy; single-page results explain why navigation is unavailable. Pair actions and new per-handle results display lookup directions, including the missing-UCID creation path during updates.

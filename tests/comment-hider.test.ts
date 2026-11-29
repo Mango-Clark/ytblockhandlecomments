@@ -104,6 +104,41 @@ test('a current author badge takes precedence over recycled hidden author text',
 	assert.equal(comment.classList.contains('tm-hidden'), true);
 });
 
+test('pair mode ignores stale UCID metadata when the visible author badge changes', () => {
+	const { api, document } = loadUserscript();
+	const settings = new api.AppSettingsStorage();
+	const storage = new api.StorageV2(settings);
+	const pairStore = new api.PairMetaStorage(settings);
+	settings.setBlockMatchMode('pair');
+	settings.setDislikeMode('always');
+	pairStore.setUcidDetectionEnabled(true);
+	storage.addId('UC1234567890');
+	const hider = new api.CommentHider(storage, pairStore, settings);
+	const { comment, dislike } = createBlockedComment(document, '@previous', 'UC1234567890');
+	comment.querySelector('#author-text').setAttribute('hidden', '');
+	comment.setAttribute('data-channel-id', 'UC1234567890');
+	const badge = document.createElement('span');
+	badge.id = 'author-comment-badge';
+	badge.textContent = '@current';
+	comment.append(badge);
+	let clicks = 0;
+	dislike.addEventListener('click', () => { clicks += 1; });
+
+	hider.applyHide(comment);
+	assert.equal(comment.classList.contains('tm-hidden'), false);
+	assert.equal(clicks, 0);
+
+	badge.setAttribute('data-channel-id', 'UC0987654321');
+	hider.applyHide(comment);
+	assert.equal(comment.classList.contains('tm-hidden'), false);
+	assert.equal(clicks, 0);
+	storage.addId('UC0987654321');
+	hider.rebuildLookup();
+	hider.applyHide(comment);
+	assert.equal(comment.classList.contains('tm-hidden'), true);
+	assert.equal(clicks, 1);
+});
+
 test('pair-mode diagnostics count comments with a handle but no channel ID', () => {
 	const { api, document, context } = loadUserscript();
 	const settings = new api.AppSettingsStorage();
