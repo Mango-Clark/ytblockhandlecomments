@@ -237,6 +237,7 @@ Case sensitivity:
 - Controlled by `app_settings_v1.handleCaseSensitive`
 - `false`: lowercase-normalized comparison
 - `true`: exact handle comparison
+- Changing handle comparison preserves previously stored spellings. Removing a handle with case-insensitive matching enabled also removes any stored case variants.
 - Older lowercase-only handles may require re-saving for strict matching
 
 Optional UID behavior:

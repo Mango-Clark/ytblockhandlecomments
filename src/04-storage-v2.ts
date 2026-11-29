@@ -26,6 +26,7 @@ import {
 		declare _entries: Record<string, any>;
 		declare _clearRevision: any;
 		declare _items: BlockItem[];
+		declare _matchingCaseSensitive: boolean;
 		// v2 schema: { version: 2, updatedAt: number, items: Array<{type:'id'|'handle'|'regex', value:string, flags?:string}> }
 		constructor(settings: SettingsLike) {
 			super();
@@ -39,6 +40,7 @@ import {
 			this._revision = 0;
 			this._entries = {};
 			this._clearRevision = null;
+			this._matchingCaseSensitive = this._isCaseSensitive();
 			this._items = this._init();
 		}
 
@@ -56,11 +58,15 @@ import {
 			if (!v || typeof v !== 'object' || v.version !== 2 || !Array.isArray(v.items)) return [];
 			return v.items.filter((it: any) => it && typeof it.value === 'string' && ['id', 'handle', 'regex'].includes(it.type));
 		}
-		_itemKey(item: BlockItem) {
-			const caseSensitive = this.settings?.isHandleCaseSensitive?.() || false;
-			if (item.type === 'handle') return `h:${getHandleCompareKey(item.value, caseSensitive)}`;
-			if (item.type === 'id') return `i:${item.value}`;
-			return `r:${item.value}/${item.flags || ''}`;
+		_isCaseSensitive() { return !!this.settings?.isHandleCaseSensitive?.(); }
+		_comparisonKey(item: BlockItem, caseSensitive = this._isCaseSensitive()) {
+			return item.type === 'handle' ? `h:${getHandleCompareKey(item.value, caseSensitive)}` : getItemKey(item);
+		}
+		_refreshMatching() {
+			if (this._matchingCaseSensitive === this._isCaseSensitive()) return;
+			const previous = this._items;
+			this._rebuildItems();
+			if (!this._arraysEqual(previous, this._items)) this._revision += 1;
 		}
 		_compareRevision(a: any, b: any) {
 			if (!a) return -1;
@@ -81,12 +87,18 @@ import {
 			this._entries = {};
 			for (const [key, value] of Object.entries(sync.entries || {})) {
 				const entry: any = value;
-				this._entries[key] = { revision: this._normalizeRevision(entry?.revision), deleted: !!entry?.deleted, item: entry?.item };
+				// Older snapshots may key the same stored spelling differently after a settings change.
+				const itemKey = getItemKey(entry?.item) || key;
+				const revision = this._normalizeRevision(entry?.revision);
+				const current = this._entries[itemKey];
+				const order = this._compareRevision(revision, current?.revision);
+				if (order > 0 || (order === 0 && entry?.deleted)) {
+					this._entries[itemKey] = { revision, deleted: !!entry?.deleted, item: entry?.item };
+				}
 			}
 			for (const item of items) {
-				const key = this._itemKey(item);
-				if (!this._entries[key]) this._entries[key] = { revision: this._normalizeRevision(null, Number(raw?.updatedAt) || 0), deleted: false, item };
-				else this._entries[key].item = item;
+				const key = getItemKey(item);
+				if (key && !this._entries[key]) this._entries[key] = { revision: this._normalizeRevision(null, Number(raw?.updatedAt) || 0), deleted: false, item };
 			}
 		}
 		_snapshot() {
@@ -103,11 +115,11 @@ import {
 				if (entry.deleted || !entry.item || this._compareRevision(entry.revision, this._clearRevision) <= 0) continue;
 				values.push(entry.item);
 			}
-			this._items = this._normalizeItems(values);
+			this._matchingCaseSensitive = this._isCaseSensitive();
+			this._items = this._normalizeItems(values, this._matchingCaseSensitive);
 		}
-		_normalizeItems(items: any[]): BlockItem[] {
+		_normalizeItems(items: any[], caseSensitive = this._isCaseSensitive()): BlockItem[] {
 			const normed: BlockItem[] = [];
-			const caseSensitive = this.settings?.isHandleCaseSensitive?.() || false;
 			for (const it of items || []) {
 				if (!it || !it.value) continue;
 				if (it.type === 'handle') {
@@ -125,16 +137,15 @@ import {
 			const unique: BlockItem[] = [];
 			const seen = new Set<string>();
 			for (const it of normed) {
-				const key = it.type === 'handle'
-					? `h:${getHandleCompareKey(it.value, caseSensitive)}`
-					: it.type === 'id'
-						? `i:${it.value}`
-						: `r:${it.value}/${it.flags || ''}`;
-				if (seen.has(key)) continue; seen.add(key); unique.push(it);
+				const key = this._comparisonKey(it, caseSensitive);
+				if (!key || seen.has(key)) continue;
+				seen.add(key);
+				unique.push(it);
 			}
 			return unique;
 		}
 		_saveV2(items: any[]): BlockItem[] {
+			this._refreshMatching();
 			const unique = this._normalizeItems(items);
 			if (this._arraysEqual(this._items, unique)) { this._items = unique; return unique; }
 			const previousItems = Array.isArray(this._items) ? this._items : [];
@@ -142,21 +153,24 @@ import {
 			const previousEntries = new Map<string, any>();
 			const previousClearRevision = this._clearRevision;
 			const previousClock = this._clock;
-			const previous = new Map<string, BlockItem>((this._items || []).map((item: BlockItem) => [this._itemKey(item), item]));
-			const next = new Map<string, BlockItem>(unique.map(item => [this._itemKey(item), item]));
+			const previous = new Set((this._items || []).map(getItemKey));
+			const next = new Map(unique.map(item => [getItemKey(item), item]));
+			const nextComparisonKeys = new Set(unique.map(item => this._comparisonKey(item)));
 			const revision = this._nextRevision();
 			this._clock = revision.clock;
 			if (!unique.length && previous.size) this._clearRevision = revision;
 			for (const [key, item] of next) {
-				if (!previous.has(key)) {
+				if (key && !previous.has(key)) {
 					previousEntries.set(key, this._entries[key]);
 					this._entries[key] = { revision, deleted: false, item };
 				}
 			}
-			for (const key of previous.keys()) {
-				if (!next.has(key) && unique.length) {
-					previousEntries.set(key, this._entries[key]);
-					this._entries[key] = { revision, deleted: true, item: previous.get(key) };
+			if (unique.length) {
+				for (const [key, entry] of Object.entries(this._entries)) {
+					if (!entry.item || entry.deleted || next.has(key) || this._compareRevision(entry.revision, this._clearRevision) <= 0) continue;
+					if (!previous.has(key) && nextComparisonKeys.has(this._comparisonKey(entry.item))) continue;
+					previousEntries.set(key, entry);
+					this._entries[key] = { revision, deleted: true, item: entry.item };
 				}
 			}
 			this._items = unique;
@@ -178,6 +192,7 @@ import {
 		mergeRemote(raw: any) {
 			if (!this.getReadStatus().ok) return false;
 			if (!raw || raw.version !== 2 || !Array.isArray(raw.items)) return false;
+			this._refreshMatching();
 			const localEntries = this._entries;
 			const localClear = this._clearRevision;
 			const localItems = this._items;
@@ -194,7 +209,7 @@ import {
 			}
 			for (const entry of Object.values(this._entries) as any[]) this._clock = Math.max(this._clock, Number(entry.revision?.clock) || 0);
 			this._rebuildItems();
-			const changed = !this._arraysEqual(this._items, remoteItems) || this._compareRevision(localClear, remoteClear) > 0 || Object.keys(localEntries).some(key => !remoteEntries[key] || this._compareRevision(localEntries[key].revision, remoteEntries[key].revision) > 0);
+			const changed = this._compareRevision(localClear, remoteClear) > 0 || Object.keys(localEntries).some(key => !remoteEntries[key] || this._compareRevision(localEntries[key].revision, remoteEntries[key].revision) > 0);
 			if (changed && !this._setGM(this.KEY_V2, this._snapshot())) {
 				this._entries = localEntries;
 				this._clearRevision = localClear;
@@ -223,8 +238,8 @@ import {
 			if (v2.status === 'present' && raw && typeof raw === 'object' && raw.version === 2 && Array.isArray(raw.items)) {
 				const items = this._normalizeItems(this._loadV2(raw));
 				this._hydrateSync(raw, items);
-				this._items = items;
-				return items;
+				this._rebuildItems();
+				return this._items;
 			}
 			if (v2.status === 'present') this._markGMReadInvalid(this.KEY_V2, raw);
 			const v1 = this._readGM<any>(this.KEY_V1, null);
@@ -232,9 +247,10 @@ import {
 			if (v1.status === 'present' && (!v1.value || typeof v1.value !== 'object' || v1.value.version !== 1 || !Array.isArray(v1.value.handles))) this._markGMReadInvalid(this.KEY_V1, v1.value);
 			return this._saveV2([...this._loadV1(v1.value), ...this._loadLegacy(legacy.value)]);
 		}
-		all(): BlockItem[] { return this._items.slice(); }
+		all(): BlockItem[] { this._refreshMatching(); return this._items.slice(); }
 		setAll(items: any[]) { return this._saveV2(items); }
 		setAllResult(items: any[]): PersistenceResult<BlockItem[]> {
+			this._refreshMatching();
 			const normalized = this._normalizeItems(items);
 			const changed = !this._arraysEqual(this._items, normalized);
 			const value = this._saveV2(items);
@@ -247,6 +263,7 @@ import {
 		addHandle(h: any) {
 			const v = sanitizeHandle(h);
 			if (!v) return false;
+			this._refreshMatching();
 			const before = this._items.length;
 			this._saveV2([...this._items, { type: 'handle', value: v }]);
 			return this._items.length > before;
@@ -257,6 +274,7 @@ import {
 		addIdResult(id: any): PersistenceResult<{ items: BlockItem[]; added: boolean }> {
 			id = (id || '').trim();
 			if (!isChannelId(id)) return { ok: false, value: { items: this.all(), added: false }, error: new Error('Invalid channel ID') };
+			this._refreshMatching();
 			const before = this._items.length;
 			const result = this.setAllResult([...this._items, { type: 'id', value: id }]);
 			return { ...result, value: { items: result.value, added: result.value.length > before } };
@@ -264,6 +282,7 @@ import {
 		addRegex(pattern: any, flags = '') {
 			const spec = validateRegexSpec(pattern, flags);
 			if (!spec) return false;
+			this._refreshMatching();
 			const before = this._items.length;
 			this._saveV2([...this._items, { type: 'regex', value: spec.pattern, flags: spec.flags }]);
 			return this._items.length > before;
@@ -273,6 +292,7 @@ import {
 		}
 		removeResult(item: BlockItem): PersistenceResult<{ items: BlockItem[]; removed: boolean }> {
 			const key = getItemKey(item);
+			this._refreshMatching();
 			const before = this._items.length;
 			const result = this.setAllResult(this._items.filter((it: BlockItem) => {
 				const k = getItemKey(it);

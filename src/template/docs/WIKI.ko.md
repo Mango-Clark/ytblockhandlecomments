@@ -236,6 +236,7 @@ API 설정:
 - `app_settings_v1.handleCaseSensitive`로 제어.
 - `false`: 소문자 정규화 비교.
 - `true`: exact handle 비교.
+- handle 비교 설정을 바꿔도 저장한 표기는 유지됩니다. 대소문자를 무시할 때 handle을 삭제하면 대소문자만 다른 저장 규칙도 삭제됩니다.
 - 과거 소문자 저장 handle은 strict exact 비교 위해 재저장 필요 가능.
 
 선택적 UID 동작:

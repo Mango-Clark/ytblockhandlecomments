@@ -38,6 +38,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 - Prepare release templates and generated files together before writing either set.
 - Publish the release branch, tag, and optional master update together in one atomic push.
 - Report failed UID-only checks and cancel active lookups while reading the response.
+- Prevent deleted block rules from reappearing across tabs after changing handle case matching.
 
 ### Security
 

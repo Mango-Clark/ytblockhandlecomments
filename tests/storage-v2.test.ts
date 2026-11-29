@@ -71,3 +71,49 @@ test('concurrent add, delete, and clear operations converge deterministically', 
 	clearer.storage.mergeRemote(snapshot(adder.store));
 	assert.equal(Array.from(clearer.storage.all(), (item: any) => item.value).sort().join(','), Array.from(adder.storage.all(), (item: any) => item.value).sort().join(','));
 });
+
+test('deleting a handle after changing case matching survives stale tab merges and reload', () => {
+	const mixed = { type: 'handle', value: '@Mixed' };
+	const keep = { type: 'handle', value: '@keep' };
+	const revision = { clock: 1, writer: 'legacy' };
+	const staleSnapshot = {
+		version: 2, updatedAt: 1, items: [mixed, keep],
+		sync: { clock: 1, entries: {
+			'h:@mixed': { revision, item: mixed },
+			'h:@keep': { revision, item: keep }
+		} }
+	};
+	const left = createStorage({ blocked_v2: staleSnapshot });
+	const right = createStorage({ blocked_v2: staleSnapshot });
+	left.settings.setHandleCaseSensitive(true);
+	assert.equal(left.storage.remove({ type: 'handle', value: '@Mixed' }), true);
+
+	right.store.set('blocked_v2', snapshot(left.store));
+	right.storage.mergeRemote(snapshot(right.store));
+	left.storage.mergeRemote(staleSnapshot);
+
+	assert.deepEqual(Array.from(left.storage.all(), (item: any) => item.value), ['@keep']);
+	assert.deepEqual(Array.from(right.storage.all(), (item: any) => item.value), ['@keep']);
+	const reopened = createStorage({ blocked_v2: snapshot(right.store) });
+	assert.deepEqual(Array.from(reopened.storage.all(), (item: any) => item.value), ['@keep']);
+});
+
+test('case variants survive unrelated writes and are removed together by insensitive deletion', () => {
+	const { storage, settings } = createStorage({});
+	settings.setHandleCaseSensitive(true);
+	storage.setAll([
+		{ type: 'handle', value: '@Mixed' },
+		{ type: 'handle', value: '@mixed' },
+		{ type: 'handle', value: '@keep' }
+	]);
+	settings.setHandleCaseSensitive(false);
+	assert.deepEqual(Array.from(storage.all(), (item: any) => item.value), ['@Mixed', '@keep']);
+	storage.addHandle('@new');
+	settings.setHandleCaseSensitive(true);
+	assert.deepEqual(Array.from(storage.all(), (item: any) => item.value), ['@Mixed', '@mixed', '@keep', '@new']);
+
+	settings.setHandleCaseSensitive(false);
+	assert.equal(storage.remove({ type: 'handle', value: '@Mixed' }), true);
+	settings.setHandleCaseSensitive(true);
+	assert.deepEqual(Array.from(storage.all(), (item: any) => item.value), ['@keep', '@new']);
+});
