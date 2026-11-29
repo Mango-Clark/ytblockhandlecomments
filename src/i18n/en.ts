@@ -10,6 +10,7 @@ import type { I18nMessages } from '../02-utils-i18n.ts';
 			settingsImportConfirm: "Replace current settings with this file? API key and block list are unchanged.",
 			settingsImportSuccess: "Settings imported.",
 			settingsImportInvalid: "Invalid settings file.",
+			blockListImportInvalid: "Invalid block-list JSON. No entries were imported.",
 			languageLabel: 'Language',
 			languageAutomatic: 'Automatic (browser language)',
 			languageHelp: 'Choose a UI language. Automatic uses browser preferences, then English for unsupported languages.',

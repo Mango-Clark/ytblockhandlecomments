@@ -1979,7 +1979,8 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 					const txt = rawText.trim();
 					if (!txt) return { ok: false, count: 0 };
 
-					const items = parseManagerImport(txt);
+					let items: BlockItem[];
+					try { items = parseManagerImport(txt); } catch { Toast.show(t('blockListImportInvalid')); return { ok: false, count: 0 }; }
 					const persistence = persistManagerImport(this.app.storage, items);
 					if (!persistence.ok) {
 						Toast.show(t('storageSaveFailed'));

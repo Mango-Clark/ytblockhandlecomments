@@ -26,7 +26,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Fixed
 
-- None
+- Reject invalid block-list JSON before applying any entries.
 
 ### Security
 

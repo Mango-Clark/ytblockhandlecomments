@@ -10,6 +10,7 @@ import type { I18nBundle } from '../02-utils-i18n.ts';
 			settingsImportConfirm: "현재 설정을 파일의 설정으로 덮어쓸까요? API 키와 차단 목록은 유지됩니다.",
 			settingsImportSuccess: "설정을 불러왔습니다.",
 			settingsImportInvalid: "올바르지 않은 설정 파일입니다.",
+			blockListImportInvalid: "차단 목록 JSON이 올바르지 않아 가져오지 않았습니다.",
 			languageLabel: '언어',
 			languageAutomatic: '자동 (브라우저 언어)',
 			languageHelp: 'UI 언어를 선택합니다. 자동은 브라우저 언어를 우선하고 미지원 언어는 영어로 표시합니다.',

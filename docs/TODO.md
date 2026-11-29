@@ -12,6 +12,10 @@
   - (1) Verify settings entry points, translated labels, layout, confirmation, navigation and unsaved state.
   - (2) Verify valid, invalid, repeated and failed imports and cross-tab updates.
 
+- [ ] (B) Verify block-list JSON import validation.
+  - (0) Baseline: `01398551877bdc3b9a4c9a922a3470838a4d1c26`.
+  - (1) Check invalid file feedback, translations and unchanged navigation.
+
 ## P3 — Low
 
 ## Blocked

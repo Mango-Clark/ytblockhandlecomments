@@ -539,8 +539,8 @@ test('manager import boundary parses supported formats and reports persistence c
 		{ type: 'regex', value: '^foo', flags: 'i' },
 		{ type: 'id', value: 'UC12345678901234567890' }
 	]));
-	assert.equal(api.parseManagerImport('{"version":2}').length, 0);
-	assert.equal(api.parseManagerImport('"@quoted"').length, 0);
+	assert.throws(() => api.parseManagerImport('{"version":2}'));
+	assert.throws(() => api.parseManagerImport('"@quoted"'));
 	const items: any[] = [{ type: 'handle', value: '@existing' }];
 	const result = api.persistManagerImport({
 		all: () => items.slice(),

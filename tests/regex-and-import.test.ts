@@ -82,7 +82,7 @@ test('unsafe regex rules are rejected on add, load, import normalization, and re
 	assertSafeOnly();
 });
 
-test('JSON and text imports skip unsafe regex while retaining valid rules', async () => {
+test('invalid JSON is rejected while text imports skip unsafe regex', async () => {
 	for (const json of [false, true]) {
 		const { api, document } = loadUserscript();
 		const storage = new api.StorageV2(new api.AppSettingsStorage());
@@ -97,7 +97,7 @@ test('JSON and text imports skip unsafe regex while retaining valid rules', asyn
 			: items.map(item => api.exportRegexLiteral(item)).join('\n');
 		document.querySelectorAll('button').find((button: any) => button.textContent === api.t('importBtn')).click();
 		await Promise.resolve();
-		assert.deepEqual(Array.from(storage.all(), (item: any) => ({ ...item })), [items[1]]);
+		assert.deepEqual(Array.from(storage.all(), (item: any) => ({ ...item })), json ? [] : [items[1]]);
 	}
 });
 
@@ -281,4 +281,22 @@ test('text backups round-trip multiline regex with exact pattern and flags', () 
 	storage.clear();
 	storage.setAll(api.parseManagerImport(mixed));
 	assert.deepEqual(Array.from(storage.all(), (item: any) => ({ ...item })), all);
+});
+
+test('rejects malformed or invalid JSON before applying any block-list rules', () => {
+	const { api } = loadUserscript();
+	for (const input of [
+		'{"version":2,"items":[',
+		'{"version":3,"items":[]}',
+		'{"version":2,"items":[{"type":"handle","value":"@valid"},{"type":"id","value":"bad"}]}',
+		'{"version":2,"items":[{"type":"regex","value":"(","flags":"i"}]}',
+		'{"version":2,"items":[{"type":"regex","value":"ok","flags":1}]}',
+		'{"handles":["@valid",null]}',
+		'{"version":2,"items":[{"type":"handle","value":"@"}]}',
+		'{"version":2,"items":[{"type":"handle","value":"@bad\\nvalue"}]}',
+		'null', '[]'
+	]) assert.throws(() => api.parseManagerImport(input));
+	assert.equal(api.parseManagerImport('{"version":2,"items":[{"type":"handle","value":"@valid"}]}').length, 1);
+	assert.equal(api.parseManagerImport('{"version":1,"handles":["@legacy"]}').length, 1);
+	assert.equal(api.parseManagerImport('{"items":[{"type":"handle","value":"@legacy"}]}').length, 1);
 });

@@ -1,5 +1,7 @@
 # 📚 YouTube Comment Blocker Wiki — v{{version}}
 
+Block-list JSON imports reject malformed files, unsupported versions, and invalid rules without applying any entries; supported legacy `handles` exports remain accepted.
+
 Settings can be exported to JSON and imported to replace the current app settings. The API key, language, block list and pairing metadata are not included. Invalid files and failed writes leave settings unchanged.
 
 [English](WIKI.md) | [한국어](ko-kr/WIKI.md)

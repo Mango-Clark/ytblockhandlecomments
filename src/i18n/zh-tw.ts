@@ -6,6 +6,7 @@ export const I18N_ZH_TW: I18nBundle = {
 	"settingsImportConfirm": "取代目前設定？API 金鑰和封鎖清單不會變更。",
 	"settingsImportSuccess": "設定已匯入。",
 	"settingsImportInvalid": "設定檔案無效。",
+			blockListImportInvalid: "封鎖清單 JSON 無效，未匯入任何項目。",
 	"languageLabel": "語言",
 	"languageAutomatic": "自動（瀏覽器語言）",
 	"languageHelp": "選擇介面語言。自動模式優先使用瀏覽器語言，不支援的語言使用英語。",

@@ -1,6 +1,8 @@
 <!-- Generated from src/template templates by npm run build. Edit the templates instead. -->
 # 📚 YouTube Comment Blocker 위키 — v1.6.0+
 
+차단 목록 JSON이 손상되었거나 지원하지 않는 버전 또는 잘못된 규칙을 포함하면 항목 전체를 적용하지 않습니다. 기존 `handles` 형식은 계속 지원합니다.
+
 설정을 JSON으로 내보내고 불러와 현재 앱 설정을 덮어쓸 수 있습니다. API 키, 언어, 차단 목록과 페어 메타데이터는 포함되지 않습니다. 파일이 잘못되었거나 저장에 실패하면 기존 설정이 유지됩니다.
 
 [English](../WIKI.md) | [한국어](WIKI.md)

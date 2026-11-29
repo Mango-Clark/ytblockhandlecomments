@@ -6,6 +6,7 @@ export const I18N_ID_ID: I18nBundle = {
 	"settingsImportConfirm": "Ganti pengaturan? Kunci API dan daftar blokir tidak berubah.",
 	"settingsImportSuccess": "Pengaturan diimpor.",
 	"settingsImportInvalid": "Berkas pengaturan tidak valid.",
+			blockListImportInvalid: "JSON daftar blokir tidak valid. Tidak ada entri yang diimpor.",
 	"languageLabel": "Bahasa",
 	"languageAutomatic": "Otomatis (bahasa browser)",
 	"languageHelp": "Pilih bahasa antarmuka. Mode otomatis mengikuti browser, lalu memakai bahasa Inggris jika bahasa tidak didukung.",
