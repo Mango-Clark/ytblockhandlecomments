@@ -270,6 +270,8 @@ channel ID 조회:
 4. 페이지/API 조회 제한 시간은 요청 전송부터 응답 본문 읽기까지 적용됩니다. UID 단독 검사 실패는 페어 결과에 표시됩니다. 시간 초과는 일반 네트워크 실패와 별도 category로 기록하고, 명시적 작업 취소는 `cancelled`로 구분합니다.
 5. 명시적 API 방식: `GET https://www.googleapis.com/youtube/v3/channels`에 `part=id`, `forHandle=@handle`, `key=<apiKey>` 전송.
 
+설정과 차단 목록의 pair 작업은 선택한 handle에 대한 일괄 작업을 포함해 키 없이 페이지 조회를 사용할 수 있습니다. API 조회와 기존 저장 UID 확인에는 키가 필요합니다.
+
 저장 UID 확인:
 
 1. 같은 endpoint에 `part=id`, `id=<저장 UID>` 전송.

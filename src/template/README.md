@@ -249,7 +249,7 @@ The default verification suite intentionally stays dependency-free and determini
 
 - `handle` default identity method; `pair` matches `id` rules only with `UID Detection` enabled.
 - Pair creation/handle re-checks use the selected lookup method: the public YouTube channel page by default, or YouTube Data API v3 `channels.list` with `forHandle` when API lookup is selected.
-- Optional stored-UID verification uses `channels.list` with saved channel ID.
+- Public-page pair actions can run without a key. API lookup, API fallback, and optional stored-UID verification require a saved API key.
 - UID matching local after pair data exists; API calls only during pair actions.
 - `Update Pair` skips fresh verified pairs until stale; selected-handle bulk updates force lookup.
 - Watch-page pair review banner stays quiet during stale interval after `Later` or recent pair check.

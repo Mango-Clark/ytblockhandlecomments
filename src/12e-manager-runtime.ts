@@ -134,6 +134,12 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				createMetaLine: (text: any) => this._createMetaLine(text)
 			};
 		}
+		_canRunPairAction(mode: string, items?: BlockItem[]) {
+			if (this.app.apiConfig.hasApiKey()) return true;
+			if (this.app.settings.getHandleLookupMethod() === 'api') return false;
+			if (mode !== 'update' || !this.app.settings.isPairUpdateUidCheckEnabled()) return true;
+			return !(items ?? this.app.storage.all()).some((item: BlockItem) => item.type === 'handle' && this.app.pairStore.getPair(item.value)?.uid);
+		}
 		_promptForApiKey() {
 			const key = window.prompt(t('apiKeyPrompt'));
 			if (!key?.trim()) return;
@@ -796,8 +802,8 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				this._renderApiTestStatus(apiTestStatus, this.app.apiConfig.getLastTestResult(), apiTestBusy);
 				testApiBtn.disabled = apiTestBusy || !hasKey;
 				testApiBtn.textContent = apiTestBusy ? t('apiKeyTestRunning') : t('apiKeyTest');
-				createBtn.disabled = pairBusy || !hasKey;
-				updateBtn.disabled = pairBusy || !hasKey;
+				createBtn.disabled = pairBusy || !this._canRunPairAction('create');
+				updateBtn.disabled = pairBusy || !this._canRunPairAction('update');
 			};
 			const renderPairSummary = () => {
 				const summary = this.app.pairService.getSummary();
@@ -1173,7 +1179,11 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				this._refreshUiOnly();
 				renderAll();
 			});
-			handleLookupMethodSelect.addEventListener('change', () => { this.app.settings.setHandleLookupMethod(handleLookupMethodSelect.value); renderAll(); });
+			handleLookupMethodSelect.addEventListener('change', () => {
+				this.app.settings.setHandleLookupMethod(handleLookupMethodSelect.value);
+				this._refreshUiOnly();
+				renderAll();
+			});
 			handleLookupIntervalSelect.addEventListener('change', () => { handleLookupCustomInput.hidden = handleLookupIntervalSelect.value !== 'custom'; this.app.settings.setHandleLookupInterval(handleLookupIntervalSelect.value, handleLookupCustomInput.value); renderAll(); });
 			handleLookupCustomInput.addEventListener('change', () => { if (Number(handleLookupCustomInput.value) < 1) { Toast.show(t('handleLookupInvalidInterval')); return; } this.app.settings.setHandleLookupInterval('custom', handleLookupCustomInput.value); renderAll(); });
 			handleLookupOnAddToggle.addEventListener('change', () => { this.app.settings.setHandleLookupOnAddEnabled(handleLookupOnAddToggle.checked); renderAll(); });
@@ -1221,7 +1231,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				body,
 				buttons: [{ label: t('close'), value: false, primary: true }],
 					onRefresh: (ctx: DialogRefreshContext) => {
-					if (ctx.reason === 'storage') { renderPairSummary(); return; }
+					if (ctx.reason === 'storage') { renderApiStatus(); renderPairSummary(); return; }
 					ctx.setTitle(t('settingsTitle'));
 					ctx.buttons[0].textContent = t('close');
 					applyLanguage();
@@ -1649,8 +1659,8 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			const syncActionState = (viewState = computeViewState()) => {
 				const hasKey = this.app.apiConfig.hasApiKey();
 				const pairBulk = bulkSelect.value === 'create' || bulkSelect.value === 'update';
-				createBtn.disabled = pairState.busy || !hasKey;
-				updateBtn.disabled = pairState.busy || !hasKey;
+				createBtn.disabled = pairState.busy || !this._canRunPairAction('create');
+				updateBtn.disabled = pairState.busy || !this._canRunPairAction('update');
 				createBtn.textContent = pairState.busy ? t('pairWorking') : t('pairCreate');
 				updateBtn.textContent = pairState.busy ? t('pairWorking') : t('pairUpdate');
 				pairProgress.hidden = !pairState.busy;
@@ -1659,7 +1669,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				masterToggle.disabled = pairState.busy || !viewState.visibleKeys.length;
 				masterToggle.checked = !!viewState.visibleKeys.length && viewState.selectedVisibleCount === viewState.visibleKeys.length;
 				masterToggle.indeterminate = viewState.selectedVisibleCount > 0 && viewState.selectedVisibleCount < viewState.visibleKeys.length;
-				executeBtn.disabled = pairState.busy || !listState.selection.size || (pairBulk && (!hasKey || !viewState.selectedHandleCount));
+				executeBtn.disabled = pairState.busy || !listState.selection.size || (pairBulk && (!viewState.selectedHandleCount || !this._canRunPairAction(bulkSelect.value, viewState.selectedItems)));
 				clearSelectionBtn.disabled = pairState.busy || !listState.selection.size;
 				bulkSelect.disabled = pairState.busy;
 				counter.textContent = t('pairResultSummary', {

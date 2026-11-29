@@ -1258,6 +1258,75 @@ test('settings and block list keep saved and entered API keys outside the page D
 	}
 });
 
+test('manual pair actions require a key only for API lookup or stored UID verification', async () => {
+	const { api, document } = loadUserscript();
+	const app = new api.App();
+	app.storage.addHandle('@alpha');
+	app.settings.setHandleLookupFallbackApiEnabled(true);
+	const calls: [string, string[] | undefined][] = [];
+	app.runPairUpdate = async (mode: string, handles?: string[]) => {
+		calls.push([mode, handles && Array.from(handles)]);
+		return { created: 0, refreshed: 0, failed: 0, mismatches: 0, skipped: 0, addedIds: 0, items: [] };
+	};
+	const button = (label: string) => document.querySelectorAll('button').find((item: any) => item.textContent === api.t(label));
+
+	app.manager.openSettings();
+	assert.equal(button('apiKeyTest').disabled, true);
+	assert.equal(button('pairCreate').disabled, false);
+	assert.equal(button('pairUpdate').disabled, false);
+	button('pairCreate').click();
+	await Promise.resolve();
+	await Promise.resolve();
+	await Promise.resolve();
+	assert.deepEqual(calls, [['create', undefined]]);
+	const lookup = document.querySelectorAll('select').find((item: any) => item.options.some((option: any) => option.value === 'scraper'));
+	lookup.value = 'api';
+	lookup.dispatchEvent({ type: 'change' });
+	assert.equal(button('pairCreate').disabled, true);
+	assert.equal(button('pairUpdate').disabled, true);
+	lookup.value = 'scraper';
+	lookup.dispatchEvent({ type: 'change' });
+	assert.equal(button('pairCreate').disabled, false);
+	assert.equal(button('pairUpdate').disabled, false);
+	api.Dialog.closeAll();
+
+	app.manager.openList();
+	const bulk = document.querySelectorAll('select').find((item: any) => item.options.some((option: any) => option.value === 'update'));
+	const selectHandle = () => {
+		const item = document.querySelector('.tm-item-check');
+		item.checked = true;
+		item.dispatchEvent({ type: 'change' });
+	};
+	assert.equal(button('pairCreate').disabled, false);
+	assert.equal(button('pairUpdate').disabled, false);
+	selectHandle();
+	bulk.value = 'update';
+	bulk.dispatchEvent({ type: 'change' });
+	assert.equal(button('execute').disabled, false);
+	button('execute').click();
+	await Promise.resolve();
+	await Promise.resolve();
+	await Promise.resolve();
+	assert.deepEqual(calls.at(-1), ['update', ['@alpha']]);
+
+	app.settings.setPairUpdateUidCheckEnabled(true);
+	app.refreshUiOnly();
+	assert.equal(button('execute').disabled, false);
+	app.pairStore.upsertPair({ handle: '@alpha', uid: 'UC1234567890', status: 'verified' });
+	app.refreshAfterStorageChange();
+	assert.equal(button('pairUpdate').disabled, true);
+	assert.equal(button('execute').disabled, true);
+	bulk.value = 'create';
+	bulk.dispatchEvent({ type: 'change' });
+	assert.equal(button('pairCreate').disabled, false);
+	assert.equal(button('execute').disabled, false);
+	app.settings.setHandleLookupMethod('api');
+	app.refreshUiOnly();
+	assert.equal(button('pairCreate').disabled, true);
+	assert.equal(button('execute').disabled, true);
+	api.Dialog.closeAll();
+});
+
 test('api busy state shows a loading bar', () => {
 	const { api, document } = loadUserscript({
 		gmStore: {

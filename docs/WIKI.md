@@ -271,6 +271,8 @@ Channel ID lookup:
 4. Page and API lookups have a bounded timeout covering the request and response body. Failed UID-only checks appear in the pair results. Timeout results are classified separately from ordinary network failures, and explicit run cancellation is reported separately as cancelled.
 5. Explicit API mode calls `GET https://www.googleapis.com/youtube/v3/channels` with `part=id`, `forHandle=@handle`, and `key=<apiKey>`.
 
+Pair actions in Settings and the block list, including selected-handle actions, can use public-page lookup without a key. API lookup and verification of existing stored UIDs require a key.
+
 Stored UID verification:
 
 1. Call same endpoint with `part=id` and `id=<stored UID>`

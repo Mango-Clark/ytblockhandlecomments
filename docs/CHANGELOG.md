@@ -43,6 +43,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 - Discard pair lookup results after the original handle rule is removed or replaced, checking persistent storage only when applying results.
 - Remove UID rules for all deleted handle case variants while preserving UIDs still used by another pair. Report failed pair metadata writes and restore the block list.
 - Clarify that the Settings reset also resets keyword automation, logging, and channel lookup settings.
+- Enable pair actions without an API key when using public channel pages without stored UID verification.
 
 ### Security
 

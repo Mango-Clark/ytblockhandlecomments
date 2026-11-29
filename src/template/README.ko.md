@@ -270,7 +270,7 @@ API 설정 저장소:
 - `Update Pair`는 stale 주기 전 verified pair 건너뜀. 선택 handle bulk update는 강제 조회.
 - watch pair 검토 배너는 `나중에` 또는 최근 검사 후 stale 주기 동안 숨김.
 - pair update에서 UID 변경 시 오래된 `id` 교체, stale UID의 예전 채널 매칭 방지.
-- API 조회 또는 페이지 조회 실패 후 API fallback을 사용할 때만 관리자 대화상자에 저장한 API 키 필요.
+- 페이지 조회로 pair 작업을 할 때는 키가 필요 없습니다. API 조회, API fallback, 선택 사항인 저장 UID 확인에는 저장한 API 키가 필요합니다.
 - bulk pair 액션은 선택된 `handle`만.
 - regex 선택은 보이는 checkbox·counter만 즉시 갱신; 전체 목록 재생성 안 함.
 - regex 펼침/접힘·매칭 페이지 이동은 해당 행만 갱신.
