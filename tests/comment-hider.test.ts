@@ -399,6 +399,37 @@ test('pair match mode uses UID rules instead of handle rules', () => {
 	assert.equal(handleOnlyComment.classList.contains('tm-hidden'), false);
 });
 
+test('regex auto-add saves precise matches as one work-batch update and retries failed writes', () => {
+	const { api, context, document } = loadUserscript();
+	context.IntersectionObserver = undefined;
+	context.performance = { now: () => 0 };
+	const settings = new api.AppSettingsStorage();
+	settings.setAutoAddRegexHandlesEnabled(true);
+	settings.setBlockMatchMode('pair');
+	const storage = new api.StorageV2(settings);
+	storage.addRegex('^@promo');
+	const originalSet = storage._setGM.bind(storage);
+	let writes = 0;
+	storage._setGM = (...args: any[]) => ++writes > 1 && originalSet(...args);
+	const hider = new api.CommentHider(storage, new api.PairMetaStorage(settings), settings);
+	const host = document.createElement('div');
+	for (let i = 0; i < 12; i++) host.append(createBlockedComment(document, '@promo' + i).comment);
+	host.append(createBlockedComment(document, '@PROMO0').comment);
+	document.body.append(host);
+
+	hider.doRefresh(host);
+	assert.equal(writes, 1);
+	assert.equal(storage.all().length, 1);
+	assert.equal(hider._metrics.autoAddedRegexHandles, 0);
+	hider.doRefresh(host);
+	assert.equal(writes, 2);
+	assert.equal(storage.all().length, 13);
+	assert.equal(hider._metrics.autoAddedRegexHandles, 12);
+	hider.doRefresh(host);
+	assert.equal(writes, 2);
+	assert.equal(host.children[12].classList.contains('tm-hidden'), false);
+});
+
 test('keyword automation dislikes once and registers the matching handle', () => {
 	const { api, document } = loadUserscript();
 	const settings = new api.AppSettingsStorage();

@@ -242,7 +242,7 @@ API 설정:
 - `id` 규칙은 `pair` 방식과 UID 감지 모두 켤 때만 매칭.
 - UID 감지를 꺼도 저장된 `id` 규칙/pair 메타데이터 유지.
 - 런타임 UID 매칭은 저장된 `id` 규칙과 댓글 DOM channel ID를 로컬 비교. YouTube Data API 호출 없음.
-- regex 자동 추가 시 매칭 handle을 `handle` 규칙으로 저장. 같은 채널 다음 댓글은 regex 전 handle 확인.
+- 정규식 자동 추가는 일치한 핸들을 댓글 배치마다 한 번에 저장합니다. 핸들 모드에서는 이후 댓글을 저장된 핸들로 먼저 검사합니다. 페어 모드에서는 UID와 정규식 규칙을 적용합니다.
 - 채널 ID는 작성자 링크에서 먼저 읽고, 댓글 자체 또는 작성자 요소의 `data-channel-id`나 `channel-id` 속성을 확인한다. 댓글 본문 링크와 다른 댓글의 작성자 정보는 무시한다. pair mode에서 handle은 있으나 channel ID 없으면 `window.__ytCommentBlockerPerf.missingChannelIds` counter 증가.
 
 댓글별 매칭 순서:

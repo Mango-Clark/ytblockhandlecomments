@@ -5,6 +5,7 @@ import {
 	safeRegexTest,
 	t,
 	validateRegexSpec,
+	type BlockItem,
 	type CommentBlockMode,
 	type PairStoreLike,
 	type SettingsLike,
@@ -17,6 +18,7 @@ import { Extractor } from './09-extractor.ts';
 	 * ---------------------------------------------------------- */
 	export class CommentHider {
 		[key: string]: any;
+		private readonly _pendingRegexHandles = new Map<string, string>();
 		constructor(storage: StorageLike, pairStore: PairStoreLike, settings: SettingsLike, onKeywordMatch: any = null) {
 			this.storage = storage;
 			this.pairStore = pairStore;
@@ -69,7 +71,6 @@ import { Extractor } from './09-extractor.ts';
 			const blockMatchMode = this.settings?.getBlockMatchMode?.() || 'handle';
 			this._blockMatchMode = blockMatchMode;
 			const useUidDetection = blockMatchMode === 'pair' && this.pairStore.isUidDetectionEnabled();
-			const useHandleMatching = blockMatchMode === 'handle';
 			const caseSensitive = this.settings?.isHandleCaseSensitive?.() || false;
 			this._caseSensitive = caseSensitive;
 			this._autoAddRegexHandlesEnabled = !!this.settings?.isAutoAddRegexHandlesEnabled?.();
@@ -87,7 +88,6 @@ import { Extractor } from './09-extractor.ts';
 					if (useUidDetection) this._idSet.add(it.value);
 				}
 				else if (it.type === 'handle') {
-					if (!useHandleMatching) continue;
 					const key = getHandleCompareKey(it.value, caseSensitive);
 					if (key) this._handleSet.add(key);
 				}
@@ -97,13 +97,23 @@ import { Extractor } from './09-extractor.ts';
 				}
 			}
 		}
-		_autoAddRegexHandle(handle: string | null, handleKey: string | null) {
-			if (!this._autoAddRegexHandlesEnabled || !handle || !handleKey) return;
-			if (this._handleSet.has(handleKey)) return;
-			if (this.storage.addHandle(handle)) {
-				this._handleSet.add(handleKey);
-				this._metrics.autoAddedRegexHandles += 1;
+		_queueRegexHandle(handle: string, handleKey: string | null) {
+			if (!this._autoAddRegexHandlesEnabled || !handleKey || this._handleSet.has(handleKey)) return;
+			if (!this._pendingRegexHandles.has(handleKey)) this._pendingRegexHandles.set(handleKey, handle);
+		}
+		_flushRegexHandles() {
+			if (!this._pendingRegexHandles.size) return;
+			const items: BlockItem[] = this.storage.all();
+			const existing = new Set(items.filter(item => item.type === 'handle').map(item => getHandleCompareKey(item.value, this._caseSensitive)));
+			const additions: BlockItem[] = [];
+			for (const [key, handle] of this._pendingRegexHandles) {
+				if (!existing.has(key)) additions.push({ type: 'handle', value: handle });
 			}
+			if (!additions.length || this.storage.setAllResult([...items, ...additions]).ok) {
+				for (const key of this._pendingRegexHandles.keys()) this._handleSet.add(key);
+				this._metrics.autoAddedRegexHandles += additions.length;
+			}
+			this._pendingRegexHandles.clear();
 		}
 		_getKeywordMatch(node: Element, meta: any) {
 			const config = this._keywordConfig;
@@ -194,11 +204,11 @@ import { Extractor } from './09-extractor.ts';
 			if (meta.id && this._idSet.has(meta.id)) return true;
 			const h = meta.handle;
 			const handleKey = getHandleCompareKey(h, this._caseSensitive);
-			if (handleKey && this._handleSet.has(handleKey)) return true;
+			if (this._blockMatchMode === 'handle' && handleKey && this._handleSet.has(handleKey)) return true;
 			if (h) {
 				for (const rx of this._regexes) {
 					if (safeRegexTest(rx, h)) {
-						this._autoAddRegexHandle(h, handleKey);
+						this._queueRegexHandle(h, handleKey);
 						return true;
 					}
 				}
@@ -299,6 +309,7 @@ import { Extractor } from './09-extractor.ts';
 			this._applyBlockMode(node, shouldHide);
 			if (shouldHide) this._blockIdentities.set(node, identity);
 			else this._blockIdentities.delete(node);
+			if (!this._draining) this._flushRegexHandles();
 		}
 		_connectIO() {
 			if (this._io) return this._io;
@@ -386,6 +397,7 @@ import { Extractor } from './09-extractor.ts';
 				}
 			} finally {
 				this._draining = false;
+				this._flushRegexHandles();
 				if (applied) this._recordRefresh('incrementalRefreshes', applied, startedAt);
 				this._metrics.workBatches = (this._metrics.workBatches || 0) + (processed ? 1 : 0);
 				this._metrics.maxBatchNodes = Math.max(this._metrics.maxBatchNodes || 0, processed);
