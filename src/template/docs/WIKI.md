@@ -284,7 +284,7 @@ API-key test:
 
 1. Use saved API key
 2. Call same API family with `part=id&id=UC_x5XG1OV2P6uZZ5FSM9Ttw`
-3. Save latest result in `lastTestResult`
+3. Save the latest result and update quota guidance only if the tested key is still current.
 4. Show categorized manager diagnostics
 
 Fallback behavior:

@@ -11,6 +11,7 @@ import {
 	export class ApiConfigStorage extends GMBackedStore {
 		declare KEY: string;
 		declare _state: any;
+		private _keyRevision = 0;
 		constructor() {
 			super();
 			this.KEY = 'youtube_data_api_v3_config';
@@ -64,7 +65,11 @@ import {
 			return { ...this._state };
 		}
 		setAllLocal(state: any) {
-			this._state = this._normalizeState(state);
+			return this._applyState(this._normalizeState(state));
+		}
+		private _applyState(next: ReturnType<ApiConfigStorage['_normalizeState']>) {
+			if (this._state.apiKey !== next.apiKey) this._keyRevision += 1;
+			this._state = next;
 			return this.getState();
 		}
 		_saveState(nextState: any): PersistenceResult<any> {
@@ -80,8 +85,10 @@ import {
 				return { ok: true, value: this.getState() };
 			}
 			if (!this._setGM(this.KEY, normalized)) return { ok: false, value: this.getState(), error: this.getLastSaveError() };
-			this._state = normalized;
-			return { ok: true, value: this.getState() };
+			return { ok: true, value: this._applyState(normalized) };
+		}
+		getKeyRevision() {
+			return this._keyRevision;
 		}
 		hasApiKey() {
 			return !!this._state.apiKey;
@@ -113,7 +120,16 @@ import {
 		clearApiKey() {
 			return this._saveState({ ...this._state, apiKey: '', lastTestResult: null, quotaFailureCount: 0, lastQuotaFailureAt: null });
 		}
-		setLastTestResult(result: any) {
+		setLastTestResult(result: any, keyRevision?: number): PersistenceResult<any> & { discarded?: boolean } {
+			if (keyRevision !== undefined) {
+				if (keyRevision === this._keyRevision) {
+					// A remote write can reach storage before its listener runs.
+					const current = this._readGM(this.KEY, null);
+					if (current.status === 'failed') return { ok: false, value: this.getState(), error: current.error };
+					this.setAllLocal(current.value);
+				}
+				if (keyRevision !== this._keyRevision) return { ok: true, discarded: true, value: this.getState() };
+			}
 			const normalized = this._normalizeTestResult(result);
 			const quotaFailureCount = normalized?.category === 'quota'
 				? this._state.quotaFailureCount + 1

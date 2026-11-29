@@ -1365,6 +1365,49 @@ test('api busy state shows a loading bar', () => {
 	resolveTest({ category: 'ok', message: 'ok', httpStatus: 200 });
 });
 
+test('settings tracks overlapping API tests and pair work to completion independently', async () => {
+	for (const first of ['api', 'pair']) {
+		const { api, document } = loadUserscript();
+		const app = new api.App();
+		app.apiConfig.setApiKey('test-key');
+		let finishApi: () => void = () => {};
+		let finishPair: () => void = () => {};
+		app.pairService.testApiKey = () => new Promise(resolve => {
+			finishApi = () => resolve({ checkedAt: 100, ok: true, category: 'ok', httpStatus: 200, message: 'OK' });
+		});
+		app.runPairUpdate = () => new Promise(resolve => {
+			finishPair = () => resolve({ created: 0, refreshed: 0, failed: 0, mismatches: 0, skipped: 0, addedIds: 0, items: [] });
+		});
+		app.manager.openSettings();
+		const buttons = document.querySelectorAll('button');
+		const testButton = buttons.find((button: any) => button.textContent === api.t('apiKeyTest'));
+		const createButton = buttons.find((button: any) => button.textContent === api.t('pairCreate'));
+		const [apiProgress, pairProgress] = document.querySelectorAll('.tm-progress');
+
+		testButton.click();
+		createButton.click();
+		assert.equal(apiProgress.hidden, false);
+		assert.equal(pairProgress.hidden, false);
+		if (first === 'api') finishApi();
+		else finishPair();
+		await new Promise(resolve => setTimeout(resolve, 0));
+		assert.equal(apiProgress.hidden, first === 'api');
+		assert.equal(pairProgress.hidden, first === 'pair');
+		assert.equal(testButton.disabled, first === 'pair');
+		assert.equal(createButton.disabled, first === 'api');
+
+		if (first === 'api') finishPair();
+		else finishApi();
+		await new Promise(resolve => setTimeout(resolve, 0));
+		assert.equal(apiProgress.hidden, true);
+		assert.equal(pairProgress.hidden, true);
+		assert.equal(testButton.disabled, false);
+		assert.equal(createButton.disabled, false);
+		assert.equal(app.apiConfig.getLastTestResult().category, 'ok');
+		api.Dialog.closeAll();
+	}
+});
+
 test('closing the list invalidates a pending API result before reopening', async () => {
 	const { api, document } = loadUserscript();
 	const settings = new api.AppSettingsStorage();

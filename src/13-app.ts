@@ -164,10 +164,12 @@ import { Logger } from './15-logger.ts';
 		}
 
 		async testApiKey() {
+			const keyRevision = this.apiConfig.getKeyRevision();
 			const result = await this.pairService.testApiKey();
-			const persistence = this.apiConfig.setLastTestResult(result);
+			const persistence = this.apiConfig.setLastTestResult(result, keyRevision);
 			if (!persistence.ok) return { ok: false, result, error: persistence.error };
 			this.refreshUiOnly();
+			if (persistence.discarded) return { ok: true, discarded: true };
 			this.logger[result.ok ? 'info' : 'warn']('API key test completed', { category: result.category, ok: result.ok });
 			return { ok: true, result };
 		}

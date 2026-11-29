@@ -30,3 +30,7 @@
 - [x] (D) Enable manual pairing without a key when public-page lookup can run.
   - (0) `d904911c928630333a3ccf7724bf379077975de5`.
   - (1) Verify Settings, the block list, and selected-handle actions distinguish page lookup from API lookup, UID checks, and API testing.
+
+- [x] (E) Isolate API test progress from pairing and bind results to the tested key.
+  - (0) `090ad03e809e9aa9e4ae04f1531875ecc50e1895`.
+  - (1) Verify overlapping operations can finish in either order and key changes prevent stale results and quota guidance from being saved.

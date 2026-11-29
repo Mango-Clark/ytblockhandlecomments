@@ -284,7 +284,7 @@ API 키 테스트:
 
 1. 저장 API 키 사용.
 2. 같은 API 계열에 `part=id&id=UC_x5XG1OV2P6uZZ5FSM9Ttw` probe 전송.
-3. 최신 결과를 `lastTestResult`에 저장.
+3. 테스트한 키가 여전히 사용 중일 때만 최신 결과와 할당량 안내를 갱신.
 4. 관리자에 category/메시지 표시.
 
 Fallback 동작:

@@ -790,20 +790,18 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			debugSection.append(debugTitle, debugList);
 			body.append(settingsSection, apiSection, pairSection, debugSection);
 
-			let apiTestBusy = false;
-			let pairBusy = false;
-			let disposed = false;
-			let operationGeneration = 0;
+			const apiState = createManagerApiController();
+			const pairState = createManagerPairController();
 			const renderApiStatus = () => {
 				const hasKey = this.app.apiConfig.hasApiKey();
 				apiStatus.textContent = hasKey
 					? t('apiKeyStatusSaved')
 					: t('apiKeyStatusMissing');
-				this._renderApiTestStatus(apiTestStatus, this.app.apiConfig.getLastTestResult(), apiTestBusy);
-				testApiBtn.disabled = apiTestBusy || !hasKey;
-				testApiBtn.textContent = apiTestBusy ? t('apiKeyTestRunning') : t('apiKeyTest');
-				createBtn.disabled = pairBusy || !this._canRunPairAction('create');
-				updateBtn.disabled = pairBusy || !this._canRunPairAction('update');
+				this._renderApiTestStatus(apiTestStatus, this.app.apiConfig.getLastTestResult(), apiState.busy);
+				testApiBtn.disabled = apiState.busy || !hasKey;
+				testApiBtn.textContent = apiState.busy ? t('apiKeyTestRunning') : t('apiKeyTest');
+				createBtn.disabled = pairState.busy || !this._canRunPairAction('create');
+				updateBtn.disabled = pairState.busy || !this._canRunPairAction('update');
 			};
 			const renderPairSummary = () => {
 				const summary = this.app.pairService.getSummary();
@@ -895,8 +893,8 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				handleLookupOnAddToggle.checked = this.app.settings.isHandleLookupOnAddEnabled();
 				handleLookupOnAddToggle.disabled = this.app.settings.isLowPerformanceMode();
 				handleLookupFallbackToggle.checked = this.app.settings.isHandleLookupFallbackApiEnabled();
-				apiProgress.hidden = !apiTestBusy;
-				pairProgress.hidden = !pairBusy;
+				apiProgress.hidden = !apiState.busy;
+				pairProgress.hidden = !pairState.busy;
 				renderApiStatus();
 				renderPairSummary();
 				renderDebug();
@@ -1011,8 +1009,8 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				};
 				Array.from(handleLookupIntervalSelect.options).forEach(option => { option.textContent = defaultOptionText(option, intervalLabels[option.value]); });
 				handleLookupOnAddText.textContent = t('handleLookupOnAddLabel'); handleLookupFallbackText.textContent = t('handleLookupFallbackLabel'); handleLookupCustomInput.placeholder = t('handleLookupCustomLabel'); handleLookupHelp.textContent = t('handleLookupHelp');
-				createBtn.textContent = pairBusy ? t('pairWorking') : t('pairCreate');
-				updateBtn.textContent = pairBusy ? t('pairWorking') : t('pairUpdate');
+				createBtn.textContent = pairState.busy ? t('pairWorking') : t('pairCreate');
+				updateBtn.textContent = pairState.busy ? t('pairWorking') : t('pairUpdate');
 				debugTitle.textContent = t('debugTitle');
 			};
 			lowModeToggle.addEventListener('change', () => {
@@ -1190,19 +1188,19 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			handleLookupFallbackToggle.addEventListener('change', () => { this.app.settings.setHandleLookupFallbackApiEnabled(handleLookupFallbackToggle.checked); renderAll(); });
 			saveApiBtn.addEventListener('click', () => { this._promptForApiKey(); renderAll(); });
 			testApiBtn.addEventListener('click', async () => {
-				const operationId = ++operationGeneration;
-				apiTestBusy = true;
+				const operationId = apiState.begin();
+				apiState.busy = true;
 				renderAll();
 				try {
 					const result = await this.app.testApiKey();
-					if (!disposed && operationGeneration === operationId) {
+					if (apiState.isCurrent(operationId) && !result.discarded) {
 						if (!result.ok) Toast.show(t('storageSaveFailed'), 3200);
 						else Toast.show(t('apiKeyTestResult', getApiTestCategoryLabel(result.result.category), result.result.message, result.result.httpStatus ? String(result.result.httpStatus) : ''), 3200);
 					}
 				} catch (error) {
-					if (!disposed && operationGeneration === operationId) Toast.show(t('operationFailed', error instanceof Error ? error.message : String(error)), 3200);
+					if (apiState.isCurrent(operationId)) Toast.show(t('operationFailed', error instanceof Error ? error.message : String(error)), 3200);
 				} finally {
-					if (!disposed && operationGeneration === operationId) { apiTestBusy = false; renderAll(); }
+					if (apiState.isCurrent(operationId)) { apiState.busy = false; renderAll(); }
 				}
 			});
 			clearApiBtn.addEventListener('click', () => {
@@ -1212,16 +1210,16 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				Toast.show(result.ok ? t('apiKeyCleared') : t('storageSaveFailed'));
 			});
 			const runPair = async (mode: string) => {
-				const operationId = ++operationGeneration;
-				pairBusy = true;
+				const operationId = pairState.begin();
+				pairState.busy = true;
 				applyLanguage();
 				try {
 					const stats = await this.app.runPairUpdate(mode);
-					if (!disposed && operationGeneration === operationId) Toast.show(t('pairResult', stats), 3200);
+					if (pairState.isCurrent(operationId)) Toast.show(t('pairResult', stats), 3200);
 				} catch (error) {
-					if (!disposed && operationGeneration === operationId) Toast.show(t('operationFailed', error instanceof Error ? error.message : String(error)), 3200);
+					if (pairState.isCurrent(operationId)) Toast.show(t('operationFailed', error instanceof Error ? error.message : String(error)), 3200);
 				} finally {
-					if (!disposed && operationGeneration === operationId) { pairBusy = false; applyLanguage(); }
+					if (pairState.isCurrent(operationId)) { pairState.busy = false; applyLanguage(); }
 				}
 			};
 			createBtn.addEventListener('click', () => runPair('create'));
@@ -1237,8 +1235,8 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 					applyLanguage();
 				},
 				onBeforeClose: (value: any) => {
-					disposed = true;
-					operationGeneration += 1;
+					apiState.dispose();
+					pairState.dispose();
 					return value;
 				}
 			});
@@ -1890,7 +1888,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				renderSummary();
 				try {
 					const result = await this.app.testApiKey();
-					if (apiState.isCurrent(operation)) Toast.show(result.ok
+					if (apiState.isCurrent(operation) && !result.discarded) Toast.show(result.ok
 						? t('apiKeyTestResult', getApiTestCategoryLabel(result.result.category), result.result.message, result.result.httpStatus ? String(result.result.httpStatus) : '')
 						: t('storageSaveFailed'), 3200);
 				} catch (error) {

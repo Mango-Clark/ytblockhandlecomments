@@ -152,6 +152,51 @@ test('reports failed API-test result persistence explicitly', async () => {
 	assert.equal(app.apiConfig.getLastTestResult(), null);
 });
 
+test('API test results and quota counters stay with the key in use when the test began', async () => {
+	const configKey = 'youtube_data_api_v3_config';
+	const quota = { checkedAt: 100, ok: false, category: 'quota', httpStatus: 403, message: 'Quota' };
+	for (const change of ['replace', 'clear', 'replace-and-restore', 'remote-notification', 'remote-before-notification']) {
+		const { api, gmStore, dispatchGMValueChange } = loadUserscript({
+			gmStore: { [configKey]: { apiKey: 'old-key', quotaFailureCount: 1 } }
+		});
+		const app = new api.App();
+		let finish: () => void = () => {};
+		app.pairService.testApiKey = () => new Promise(resolve => {
+			finish = () => resolve(quota);
+		});
+		const operation = app.testApiKey();
+		let expectedKey = 'new-key';
+
+		if (change === 'remote-notification' || change === 'remote-before-notification') {
+			const remoteState = { version: 2, apiKey: expectedKey, quotaFailureCount: 0 };
+			gmStore.set(configKey, remoteState);
+			if (change === 'remote-notification') dispatchGMValueChange(configKey, remoteState);
+		} else if (change === 'clear') {
+			app.apiConfig.clearApiKey();
+			expectedKey = '';
+		} else {
+			app.apiConfig.setApiKey(expectedKey);
+			if (change === 'replace-and-restore') {
+				expectedKey = 'old-key';
+				app.apiConfig.setApiKey(expectedKey);
+			}
+		}
+		finish();
+		assert.equal((await operation).discarded, true, change);
+		assert.equal(app.apiConfig.getApiKey(), expectedKey, change);
+		assert.equal(app.apiConfig.getLastTestResult(), null, change);
+		assert.equal(app.apiConfig.getState().quotaFailureCount, 0, change);
+		assert.equal((gmStore.get(configKey) as { apiKey: string }).apiKey, expectedKey, change);
+	}
+
+	const { api } = loadUserscript({ gmStore: { [configKey]: { apiKey: 'test-key', quotaFailureCount: 1 } } });
+	const app = new api.App();
+	app.pairService.testApiKey = async () => quota;
+	assert.equal((await app.testApiKey()).ok, true);
+	assert.equal(app.apiConfig.getLastTestResult().category, 'quota');
+	assert.equal(app.apiConfig.getQuotaGuidance().count, 2);
+});
+
 test('preserves API keys when Tampermonkey rejects a write', () => {
 	const { api } = loadWithWriteFailure();
 	const config = new api.ApiConfigStorage();
