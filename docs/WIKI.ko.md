@@ -442,7 +442,7 @@ plain-text 항목:
 - `/regex/`
 - `/regex/flags`
 
-Regex literal export 시 `/`를 `\/`로 escape. import는 escaped 형태 허용.
+줄바꿈이 포함된 정규식은 텍스트 내보내기에서 한 줄짜리 JSON 규칙으로 기록하며, 가져올 때 원래 패턴과 플래그를 복원합니다. 일반 Regex literal export 시 `/`를 `\/`로 escape. import는 escaped 형태 허용.
 
 내보내기 dialog에서 차단 목록 복귀 또는 규칙 데이터를 `youtube-comment-blocker-export.json`/`youtube-comment-blocker-export.txt`로 다운로드.
 

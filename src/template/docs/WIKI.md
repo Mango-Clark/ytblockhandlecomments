@@ -441,7 +441,7 @@ Supported plain-text entries:
 - `/regex/`
 - `/regex/flags`
 
-Regex export escapes `/` as `\/`; import accepts escaped form.
+Text exports write patterns containing line breaks as a single JSON rule per line, with the original pattern and flags restored on import. Regex export otherwise escapes `/` as `\/`; import accepts escaped form.
 
 Export dialog returns to block list or downloads same rule-only data as `youtube-comment-blocker-export.json` or `youtube-comment-blocker-export.txt`.
 

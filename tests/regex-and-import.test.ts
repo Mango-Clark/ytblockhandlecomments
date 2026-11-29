@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { createManagerExport } from '../src/12c-manager-export.ts';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { loadUserscript } from './helpers/load-userscript.ts';
@@ -249,4 +250,25 @@ test('regex literal parser handles commas inside patterns', () => {
 
 	assert.equal(parsed.pattern, '^@foo,bar$');
 	assert.equal(parsed.flags, 'i');
+});
+
+test('text backups round-trip multiline regex with exact pattern and flags', () => {
+	const { api } = loadUserscript();
+	const storage = new api.StorageV2(new api.AppSettingsStorage());
+	const rules = [
+		{ type: 'regex' as const, value: 'first\r\nsecond/\u2028end\u2029', flags: 'i' },
+		{ type: 'regex' as const, value: 'a'.repeat(255) + '\n', flags: '' },
+		{ type: 'regex' as const, value: 'a\\\nb', flags: '' }
+	];
+	for (const rule of rules) assert.equal(storage.addRegex(rule.value, rule.flags), true);
+
+	const lone = createManagerExport([rules[0]]).text;
+	assert.equal(/[\r\n\u2028\u2029]/.test(lone), false);
+	assert.deepEqual(Array.from(api.parseManagerImport(lone), (item: any) => ({ ...item })), [rules[0]]);
+	const all = [{ type: 'handle' as const, value: '@alpha' }, ...rules, { type: 'regex' as const, value: '^@safe', flags: 'i' }];
+	const mixed = createManagerExport(all).text;
+	assert.equal(mixed.split('\n').length, all.length);
+	storage.clear();
+	storage.setAll(api.parseManagerImport(mixed));
+	assert.deepEqual(Array.from(storage.all(), (item: any) => ({ ...item })), all);
 });

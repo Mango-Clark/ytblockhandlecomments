@@ -29,6 +29,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 - Restart comment host discovery when the video or its page root changes.
 - Keep a revealed blocked comment from revealing another comment in a reused element.
+- Preserve multiline regular expressions in text exports and imports.
 
 ### Security
 

@@ -1,9 +1,22 @@
 import { exportRegexLiteral, isChannelId, parseRegexLiteral, type BlockItem } from './02-utils-i18n.ts';
 
+function formatTextRule(item: BlockItem): string {
+	if (item.type !== 'regex') return item.value;
+	if (!/[\n\r\u2028\u2029]/.test(item.value)) return exportRegexLiteral(item);
+	return JSON.stringify(item).replace(/[\u2028\u2029]/g, char => char === '\u2028' ? '\\u2028' : '\\u2029');
+}
+
+function readTextRegex(value: unknown): BlockItem | null {
+	if (!value || typeof value !== 'object' || !('type' in value) || value.type !== 'regex') return null;
+	if (!('value' in value) || typeof value.value !== 'string') return null;
+	const flags = 'flags' in value && typeof value.flags === 'string' ? value.flags : '';
+	return { type: 'regex', value: value.value, flags };
+}
+
 export function createManagerExport(items: BlockItem[]): { json: string; text: string } {
 	return {
 		json: JSON.stringify({ version: 2, exportedAt: Date.now(), items }, null, 2),
-		text: items.map(item => item.type === 'regex' ? exportRegexLiteral(item) : item.value).join('\n')
+		text: items.map(formatTextRule).join('\n')
 	};
 }
 
@@ -24,19 +37,23 @@ export function parseManagerImport(text: string): BlockItem[] {
 		const value = JSON.parse(rawText);
 		if (value && Array.isArray(value.items)) return value.items;
 		if (value && Array.isArray(value.handles)) return value.handles.map((handle: any) => ({ type: 'handle', value: handle }));
-		return [];
+		const regex = readTextRegex(value);
+		return regex ? [regex] : [];
 	} catch { }
-	const parts = rawText.split(/\n+/).flatMap(line => {
+	return rawText.split(/\n+/).flatMap<BlockItem>(line => {
 		const trimmed = line.trim();
+		if (trimmed.startsWith('{')) {
+			try {
+				const regex = readTextRegex(JSON.parse(trimmed));
+				if (regex) return [regex];
+			} catch { }
+		}
 		const literal = parseRegexLiteral(trimmed);
-		return literal ? [trimmed] : trimmed.split(',');
-	});
-	return parts.map(value => value.trim()).filter(Boolean).map(value => {
-		if (value.startsWith('@')) return { type: 'handle', value };
-		const literal = parseRegexLiteral(value);
-		if (literal) return { type: 'regex', value: literal.pattern, flags: literal.flags };
-		if (isChannelId(value)) return { type: 'id', value };
-		return { type: 'handle', value };
+		if (literal) return [{ type: 'regex', value: literal.pattern, flags: literal.flags }];
+		return trimmed.split(',').map(value => value.trim()).filter(Boolean).map(value => ({
+			type: isChannelId(value) ? 'id' : 'handle',
+			value
+		}));
 	});
 }
 
