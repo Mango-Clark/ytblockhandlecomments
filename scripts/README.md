@@ -22,7 +22,7 @@ npm run bump:version -- 1.2.1 -- --check
 npm run typecheck
 ```
 
-`npm run build` stages generated userscript + Markdown files and publishes them as one recoverable transaction. A write or rename failure restores the previous complete set. One process at a time can publish generated files. A separate release lock serializes release runs while allowing Git hooks to run the build after publication. If an interrupted operation leaves `.ytblock-output-lock` or `.ytblock-release-lock`, remove the empty lock directory after confirming no corresponding process is active. `npm run check:build` builds in memory and never writes; it fails when any generated output is outdated. `npm run typecheck` checks main source + script/test TypeScript configs. `npm run verify` checks for generated-file drift before running tests or writing build outputs. Build first after intentional source changes.
+`npm run build` stages generated userscript + Markdown files and publishes them as one recoverable transaction. A write or rename failure restores the previous complete set. One process at a time can publish generated files. A separate release lock keeps standalone builds out while allowing release Git hooks to verify and build. If an interrupted operation leaves `.ytblock-output-lock` or `.ytblock-release-lock`, remove the empty lock directory after confirming no corresponding process is active. `npm run check:build` builds in memory and never writes; it fails when any generated output is outdated. `npm run typecheck` checks main source + script/test TypeScript configs. `npm run verify` checks for generated-file drift before running tests or writing build outputs. Build first after intentional source changes.
 
 ## Build Workflow
 
@@ -45,7 +45,7 @@ Pass exactly one semantic version in `MAJOR.MINOR.PATCH` format:
 npm run bump:version -- 1.3.0
 ```
 
-No leading `v`; use `1.3.0`, not `v1.3.0`. With an option after version, npm 12 requires a second `--` before that option so npm forwards it to `scripts/bump-version.ts`.
+No leading `v`; use `1.3.0`, not `v1.3.0`. The examples with options use a second `--` for PowerShell compatibility.
 
 The normal run checks out `dev`, updates and commits the release files, then atomically pushes the branch and matching tag to `origin`. Run the pre-release checks before invoking the command.
 
@@ -90,7 +90,7 @@ On success, script:
 4. Builds the userscript and Markdown in memory from the proposed version and templates, then publishes all file changes together.
 5. Stages explicit version, templates, generated documentation, TODO, + userscript files.
 6. Creates release commit + `v<version>` tag.
-7. With `--ff-master` or `--push-master`, fast-forwards local `master` from `dev`.
+7. With `--ff-master` or `--push-master`, fast-forwards local `master` from `dev` without switching the checkout.
 8. Pushes `dev`, the tag, and `master` if requested with `--push-master`, in one atomic operation. A rejected atomic push leaves the local commit and tag available for recovery.
 
 To intentionally allow a lower target version, pass `--force-version` after the second separator: `npm run bump:version -- 1.4.9 -- --force-version`. Local `master` promotion uses fast-forward only.

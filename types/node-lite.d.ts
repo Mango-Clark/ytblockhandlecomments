@@ -11,6 +11,7 @@ declare const module: {
 
 declare const process: {
 	argv: string[];
+	env: Record<string, string | undefined>;
 	execPath: string;
 	pid: number;
 	exit(code?: number): never;
@@ -20,7 +21,7 @@ declare module 'node:child_process' {
 	export function execFileSync(
 	file: string,
 	args: string[],
-	options?: { cwd?: string; encoding?: string; stdio?: string }
+	options?: { cwd?: string; encoding?: string; stdio?: string; env?: Record<string, string | undefined> }
 	): string;
 }
 

@@ -1,11 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { buildGeneratedFiles, documentOutputs, parseVersion, publishGeneratedFiles, readVersion, withGeneratedOutputLock } from './build-userscript.ts';
+import { buildGeneratedFiles, documentOutputs, parseVersion, publishGeneratedFiles, readVersion, releaseHookLockEnv, releaseLockPath, withGeneratedOutputLock } from './build-userscript.ts';
 
 const __dirname = path.dirname(path.resolve(process.argv[1] || 'scripts/bump-version.ts'));
 const root = path.resolve(__dirname, '..');
-const releaseLockPath = path.join(root, '.ytblock-release-lock');
 const today = new Date().toISOString().slice(0, 10);
 
 const releaseFlags = ['--check', '--force-version', '--ff-master', '--push-master'];
@@ -141,6 +140,7 @@ const versionFiles = (version: string): VersionFile[] => [
 
 const runGit = (args: string[], stdio: 'inherit' | 'pipe' = 'inherit') => execFileSync('git', args, {
 	cwd: root,
+	env: { ...process.env, [releaseHookLockEnv]: releaseLockPath },
 	stdio,
 	encoding: 'utf8'
 });
@@ -181,17 +181,17 @@ const ensureMasterCanFastForward = () => {
 };
 
 const fastForwardMaster = () => {
-	runGit(['switch', 'master']);
 	try {
-		try {
-			runGit(['merge', '--ff-only', 'dev']);
-		} catch {
-			printMasterFastForwardInstructions();
-			throw new Error('Aborted because master cannot fast-forward to dev.');
-		}
-	} finally {
-		runGit(['switch', 'dev']);
+		runGit(['fetch', '--no-tags', '--no-write-fetch-head', '--no-recurse-submodules', '.', 'refs/heads/dev:refs/heads/master']);
+	} catch {
+		printMasterFastForwardInstructions();
+		throw new Error('Aborted because master cannot fast-forward to dev.');
 	}
+};
+
+const ensureCleanWorktree = () => {
+	const status = runGit(['status', '--porcelain'], 'pipe').trim();
+	if (status) throw new Error('Working tree must be clean before bumping version.');
 };
 
 const collectVersionChanges = (version: string, check = false) => versionFiles(version).flatMap(item => {
@@ -204,25 +204,27 @@ const collectVersionChanges = (version: string, check = false) => versionFiles(v
 
 const release = async ({ version, forceVersion, fastForwardMaster: promoteMaster, pushMaster }: ReturnType<typeof parseReleaseArgs>) => {
 	const versionTag = `v${version}`;
-	await withGeneratedOutputLock(async () => {
-		const status = runGit(['status', '--porcelain'], 'pipe').trim();
-		if (status) throw new Error('Working tree must be clean before bumping version.');
+	await withGeneratedOutputLock(() => {
+		ensureCleanWorktree();
 		const devVersion = parseVersion(runGit(['show', 'refs/heads/dev:VERSION'], 'pipe'));
 		assertVersionNotDowngraded(version, devVersion, forceVersion);
 		const existingTag = runGit(['tag', '--list', versionTag], 'pipe').trim();
 		if (existingTag) throw new Error(`Tag already exists: ${versionTag}`);
 		if (promoteMaster) ensureMasterCanFastForward();
-		ensureReleaseBranch();
+	});
+	ensureReleaseBranch();
 
+	await withGeneratedOutputLock(async () => {
+		ensureCleanWorktree();
 		const changes = collectVersionChanges(version);
 		const sources = new Map(changes.map(file => [file.path, file.content]));
 		publishGeneratedFiles([...changes, ...await buildGeneratedFiles(version, sources)]);
+		runGit(['add', ...releaseFiles]);
 	});
 
-	runGit(['add', ...releaseFiles]);
 	runGit(['commit', '-m', `chore: bump version to ${version}`]);
 	runGit(['tag', versionTag]);
-	if (promoteMaster) await withGeneratedOutputLock(fastForwardMaster);
+	if (promoteMaster) fastForwardMaster();
 	runGit(releasePushCommand(versionTag, pushMaster));
 	const refs = pushMaster ? 'origin/dev, origin/master, and tag' : 'origin/dev and tag';
 	console.log(`Bumped ${version}, committed, tagged ${versionTag}, and pushed ${refs}.`);

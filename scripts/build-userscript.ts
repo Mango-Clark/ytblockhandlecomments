@@ -6,6 +6,8 @@ const __dirname = path.dirname(path.resolve(process.argv[1] || 'scripts/build-us
 export const root = path.resolve(__dirname, '..');
 const outputPath = path.join(root, 'ytblockhandlecomments.js');
 const outputLockPath = path.join(root, '.ytblock-output-lock');
+export const releaseLockPath = path.join(root, '.ytblock-release-lock');
+export const releaseHookLockEnv = 'YTCB_RELEASE_HOOK_LOCK_PATH';
 const headerPath = path.join(root, 'src', '00-userscript-header.ts');
 const entryPoint = path.join(root, 'src', '14-bootstrap.ts');
 const versionPath = path.join(root, 'VERSION');
@@ -191,6 +193,12 @@ export const withGeneratedOutputLock = async (run: () => void | Promise<void>, l
 	finally { fs.rmdirSync(lockPath); }
 };
 
+export const assertReleaseAllowsBuild = (lockPath = releaseLockPath, hookPath = process.env[releaseHookLockEnv]): void => {
+	if (fs.existsSync(lockPath) && hookPath !== lockPath) {
+		throw new Error('A release holds the lock: ' + lockPath);
+	}
+};
+
 const main = async (): Promise<void> => {
 	if (process.argv.includes('--check')) {
 		const outdated = findOutdatedGeneratedFiles(await buildGeneratedFiles());
@@ -200,7 +208,11 @@ const main = async (): Promise<void> => {
 		}
 		return;
 	}
-	await withGeneratedOutputLock(async () => publishGeneratedFiles(await buildGeneratedFiles()));
+	assertReleaseAllowsBuild();
+	await withGeneratedOutputLock(async () => {
+		assertReleaseAllowsBuild();
+		publishGeneratedFiles(await buildGeneratedFiles());
+	});
 };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve('scripts/build-userscript.ts')) {

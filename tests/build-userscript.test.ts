@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildGeneratedFiles, documentOutputs, findOutdatedGeneratedFiles, publishGeneratedFiles, readVersion, replaceVersionTokens, root, withGeneratedOutputLock, type GeneratedFileOps } from '../scripts/build-userscript.ts';
+import { assertReleaseAllowsBuild, buildGeneratedFiles, documentOutputs, findOutdatedGeneratedFiles, publishGeneratedFiles, readVersion, replaceVersionTokens, root, withGeneratedOutputLock, type GeneratedFileOps } from '../scripts/build-userscript.ts';
 
 test('build reads VERSION and resolves version placeholders', () => {
 	const version = readVersion();
@@ -221,4 +221,15 @@ test('a release lock allows a commit hook to acquire the output lock', async () 
 		assert.equal(fs.existsSync(outputLock), false);
 	}, releaseLock);
 	assert.equal(fs.existsSync(releaseLock), false);
+});
+
+test('only a Git hook in the active release worktree can build during release', async () => {
+	const releaseLock = path.resolve('tests', '.release-build-gate-' + process.pid);
+	const wrongLock = path.resolve('tests', '.unrelated-release-' + process.pid);
+	await withGeneratedOutputLock(() => {
+		assert.throws(() => assertReleaseAllowsBuild(releaseLock, ''), /A release holds the lock/);
+		assert.throws(() => assertReleaseAllowsBuild(releaseLock, wrongLock), /A release holds the lock/);
+		assert.doesNotThrow(() => assertReleaseAllowsBuild(releaseLock, releaseLock));
+	}, releaseLock);
+	assert.doesNotThrow(() => assertReleaseAllowsBuild(releaseLock, ''));
 });
