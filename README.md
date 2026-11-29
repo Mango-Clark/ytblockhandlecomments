@@ -61,7 +61,7 @@ Source layout:
 - Separate settings dialog for API, UID, regex auto-add, display sizing, debug counters.
 - Settings grouped by matching, comment display, keyword automation, logging, display size, maintenance.
 - Auto-save; mark defaults with `(Default)`.
-- Reset display/matching settings after confirmation.
+- Reset all app settings after confirmation.
 - Five text/UI scales; level 2 matches previous size, level 3 default.
 - Light, dark, system, inverted system, YouTube, inverted YouTube, custom themes.
 - YouTube-theme sync uses only native YouTube dark-state signals.

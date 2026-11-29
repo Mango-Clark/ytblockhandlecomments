@@ -42,6 +42,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 - Prevent deleted block rules from reappearing across tabs after changing handle case matching.
 - Discard pair lookup results after the original handle rule is removed or replaced, checking persistent storage only when applying results.
 - Remove UID rules for all deleted handle case variants while preserving UIDs still used by another pair. Report failed pair metadata writes and restore the block list.
+- Clarify that the Settings reset also resets keyword automation, logging, and channel lookup settings.
 
 ### Security
 

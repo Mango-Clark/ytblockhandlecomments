@@ -22,3 +22,7 @@
 - [x] (B) Keep saved and newly entered API keys outside the YouTube document.
   - (0) `750cb8ec0862ed5a200486f8a88a07592fd502d3`.
   - (1) Verify both dialogs show saved status only and can save, cancel, test, and clear without adding a credential input to the page.
+
+- [x] (C) Describe the full settings reset before confirmation.
+  - (0) `44c6317ef320b77e191345c70c93fe59c6111fd5`.
+  - (1) Verify cancellation preserves settings and confirmation resets keyword rules, logging options, and lookup settings.

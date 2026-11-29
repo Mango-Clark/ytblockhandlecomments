@@ -973,6 +973,10 @@ test('settings dialog confirms and resets app settings', async () => {
 	settings.setDislikeMode('always');
 	settings.setCommentBlockMode('placeholder-reveal');
 	settings.setFontSizeLevel(5);
+	settings.setLogging({ level: 'info' });
+	settings.setHandleLookupMethod('api');
+	storage.addHandle('@preserved');
+	apiConfig.setApiKey('test-key');
 	settings.setUiScaleLevel(1);
 
 	manager.openSettings();
@@ -980,10 +984,18 @@ test('settings dialog confirms and resets app settings', async () => {
 	const resetButton = buttons.find((button: any) => button.textContent === '설정 초기화');
 	assert.ok(resetButton.className.includes('danger'));
 	resetButton.click();
-	const dialogs = document.querySelectorAll('.tm-dialog');
-	const confirmButtons = dialogs[dialogs.length - 1].querySelectorAll('button');
+	const confirmation = document.querySelectorAll('.tm-dialog').at(-1);
+	assert.match(confirmation.textContent, /키워드 규칙과 동작, 로깅, 채널 조회/);
+	const confirmButtons = confirmation.querySelectorAll('button');
 	assert.ok(confirmButtons[1].className.includes('danger'));
-	confirmButtons[1].click();
+	confirmButtons[0].click();
+	await Promise.resolve();
+	assert.deepEqual(Array.from(settings.getKeywordAutomation().keywords), ['spam']);
+	assert.equal(settings.getLogging().level, 'info');
+	assert.equal(settings.getHandleLookupMethod(), 'api');
+
+	resetButton.click();
+	document.querySelectorAll('.tm-dialog').at(-1).querySelectorAll('button')[1].click();
 	await Promise.resolve();
 
 	assert.equal(settings.isHandleCaseSensitive(), false);
@@ -996,6 +1008,10 @@ test('settings dialog confirms and resets app settings', async () => {
 	assert.equal(settings.getCommentBlockMode(), 'hide');
 	assert.equal(settings.getFontSizeLevel(), 3);
 	assert.equal(settings.getUiScaleLevel(), 3);
+	assert.equal(settings.getLogging().level, 'warn');
+	assert.equal(settings.getHandleLookupMethod(), 'scraper');
+	assert.equal(storage.all()[0].value, '@preserved');
+	assert.equal(apiConfig.getApiKey(), 'test-key');
 });
 
 test('settings and block list dialogs can open each other', () => {

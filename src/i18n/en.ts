@@ -35,7 +35,7 @@ import type { I18nBundle } from '../02-utils-i18n.ts';
 			settingsThemeTitle: 'Theme',
 			settingsMaintenanceTitle: 'Maintenance',
 			resetSettings: 'Reset settings',
-			confirmResetSettings: 'Reset display size, comment display, auto-dislike, regex auto-add, and handle case settings?',
+			confirmResetSettings: 'Reset all app settings to defaults, including display, matching, keyword rules and actions, logging, and channel lookup? The block list, UID pairs, saved API key, and saved logs are kept.',
 			settingsReset: 'Settings reset',
 			storageSaveFailed: 'Could not save the change. Check Tampermonkey storage permissions or quota, then retry.',
 			storageReadFailed: 'Could not read saved data. Reload the page after checking Tampermonkey storage permissions; changes are blocked until the data can be read.',

@@ -387,7 +387,7 @@ Settings dialog:
 - Five-level text/UI scale; level 2 previous size, level 3 default
 - Settings-to-block-list and block-list-to-settings buttons
 - Navigation among block list, settings, block/keyword automation dialog
-- Red destructive reset + confirmation for display/matching settings
+- Red reset button and confirmation for all app settings, including keyword rules and actions, logging, and channel lookup. The block list, UID pairs, saved API key, and saved logs are kept.
 - YouTube Data API v3 key/test controls
 - UID detection, pair summary/actions
 - Pair checks: stored UID verification + handle re-resolution
