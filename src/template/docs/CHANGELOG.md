@@ -32,6 +32,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 - Save automatically added handles once per comment batch and keep UID pair matching consistent.
 - Align matching and keyword help with the selected mode and default settings.
 - Check committed generated files against current sources before verification runs tests or writes build outputs.
+- Preserve whitespace in API status messages, pair results, and downloaded logs when bundling the userscript.
 
 ### Security
 

@@ -23,6 +23,12 @@ test('build generates userscript and all document outputs', async () => {
 	assert.match(userscript, /^\/\/ @exclude\s+https:\/\/www\.youtube\.com\/embed\*$/m);
 });
 
+test('build preserves spaces in nested message and log templates', async () => {
+	const [userscript] = await buildGeneratedFiles();
+	assert.match(userscript.content, /` \/ Save failures \$\{/);
+	assert.match(userscript.content, /detail\?` \$\{/);
+});
+
 const withOutputFiles = (run: (files: Array<{ path: string; content: string }>) => void): void => {
 	const root = path.resolve('tests');
 	const files = [0, 1, 2].map(index => ({ path: path.join(root, `.build-transaction-${process.pid}-${index}.txt`), content: `new-${index}` }));
