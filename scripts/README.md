@@ -22,7 +22,7 @@ npm run bump:version -- 1.2.1 -- --check
 npm run typecheck
 ```
 
-`npm run build` stages generated userscript + Markdown files and publishes them as one recoverable transaction. A write or rename failure restores the previous complete set. Only one build can publish at a time. If an interrupted build leaves `.ytblock-output-lock`, remove that empty directory after confirming no build is active. `npm run check:build` builds in memory and never writes; it fails when any generated output is outdated. `npm run typecheck` checks main source + script/test TypeScript configs. `npm run verify` checks for generated-file drift before running tests or writing build outputs. Build first after intentional source changes.
+`npm run build` stages generated userscript + Markdown files and publishes them as one recoverable transaction. A write or rename failure restores the previous complete set. Only one build or release can write outputs at a time. If an interrupted operation leaves `.ytblock-output-lock`, remove that empty directory after confirming no build or release is active. `npm run check:build` builds in memory and never writes; it fails when any generated output is outdated. `npm run typecheck` checks main source + script/test TypeScript configs. `npm run verify` checks for generated-file drift before running tests or writing build outputs. Build first after intentional source changes.
 
 ## Build Workflow
 
@@ -86,7 +86,7 @@ On success, script:
 1. Updates `VERSION`.
 2. Moves current `src/template/docs/CHANGELOG*.md` `Unreleased` entries into new release section; creates fresh empty `Unreleased` section.
 3. Removes completed entries from `src/template/docs/TODO.md`.
-4. Builds userscript + generated Markdown files.
+4. Builds the userscript and Markdown in memory from the proposed version and templates, then publishes all file changes together.
 5. Stages explicit version, templates, generated documentation, TODO, + userscript files.
 6. Creates release commit + `v<version>` tag.
 7. Pushes release commit to `origin/dev` and tag to `origin`.

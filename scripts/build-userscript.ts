@@ -158,24 +158,23 @@ export const publishGeneratedFiles = (
 	const cleanupErrors = cleanupTransactionFiles(files, ops);
 	if (cleanupErrors.length) throw new AggregateError(cleanupErrors, 'Generated output transaction published but cleanup was incomplete.');
 };
-export const readDocumentTemplates = (version: string): GeneratedFile[] => {
+const readDocumentTemplates = (version: string, sources: ReadonlyMap<string, string>): GeneratedFile[] => {
 	ensureDocumentTemplates();
 	return documentOutputs.map(output => {
-	const template = templatePathFor(output);
-	if (!fs.existsSync(template)) throw new Error(`Missing document template: src/template/${output}`);
-	return { path: path.join(root, output), content: `${generatedDocumentNotice}${replaceVersionTokens(readRawSource(template), version)}\n` };
+		const template = templatePathFor(output);
+		const source = sources.get(template)?.trimEnd() ?? readRawSource(template);
+		return { path: path.join(root, output), content: `${generatedDocumentNotice}${replaceVersionTokens(source, version)}\n` };
 	});
 };
 
-export const buildGeneratedFiles = async (): Promise<GeneratedFile[]> => {
-	const version = readVersion();
+export const buildGeneratedFiles = async (version = readVersion(), sources: ReadonlyMap<string, string> = new Map()): Promise<GeneratedFile[]> => {
 	const header = replaceVersionTokens(readRawSource(headerPath), version);
 	const result = await esbuild.build({
 		bundle: true, entryPoints: [entryPoint], format: 'iife', globalName: 'YTBlockHandleComments', legalComments: 'none',
 		minify: true, platform: 'browser', target: 'es2022', treeShaking: true, write: false
 	});
 	const body = replaceVersionTokens(result.outputFiles[0].text.trimEnd(), version);
-	return [{ path: outputPath, content: `${header}\n${body}\n` }, ...readDocumentTemplates(version)];
+	return [{ path: outputPath, content: `${header}\n${body}\n` }, ...readDocumentTemplates(version, sources)];
 };
 
 export const findOutdatedGeneratedFiles = (generatedFiles: GeneratedFile[], ops: GeneratedFileOps = defaultGeneratedFileOps): GeneratedFile[] => generatedFiles

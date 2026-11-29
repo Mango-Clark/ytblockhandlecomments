@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildGeneratedFiles, documentOutputs, findOutdatedGeneratedFiles, publishGeneratedFiles, readVersion, replaceVersionTokens, withGeneratedOutputLock, type GeneratedFileOps } from '../scripts/build-userscript.ts';
+import { buildGeneratedFiles, documentOutputs, findOutdatedGeneratedFiles, publishGeneratedFiles, readVersion, replaceVersionTokens, root, withGeneratedOutputLock, type GeneratedFileOps } from '../scripts/build-userscript.ts';
 
 test('build reads VERSION and resolves version placeholders', () => {
 	const version = readVersion();
@@ -27,6 +27,18 @@ test('build preserves spaces in nested message and log templates', async () => {
 	const [userscript] = await buildGeneratedFiles();
 	assert.match(userscript.content, /` \/ Save failures \$\{/);
 	assert.match(userscript.content, /detail\?` \$\{/);
+});
+
+test('generates release files from proposed sources without writing them', async () => {
+	const template = path.join(root, 'src/template/docs/CHANGELOG.md');
+	const before = fs.readFileSync(template, 'utf8');
+	const version = readVersion();
+	const files = await buildGeneratedFiles('2.3.4', new Map([[template, '# Proposed release {{version}}\n']]));
+	assert.match(files[0].content, /^\/\/ @version\s+2\.3\.4$/m);
+	const changelog = files.find(file => file.path === path.join(root, 'docs/CHANGELOG.md'));
+	assert.match(changelog?.content || '', /^# Proposed release 2\.3\.4$/m);
+	assert.equal(readVersion(), version);
+	assert.equal(fs.readFileSync(template, 'utf8'), before);
 });
 
 const withOutputFiles = (run: (files: Array<{ path: string; content: string }>) => void): void => {

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { documentOutputs, parseVersion, readVersion } from './build-userscript.ts';
+import { buildGeneratedFiles, documentOutputs, parseVersion, publishGeneratedFiles, readVersion, withGeneratedOutputLock } from './build-userscript.ts';
 
 const __dirname = path.dirname(path.resolve(process.argv[1] || 'scripts/bump-version.ts'));
 const root = path.resolve(__dirname, '..');
@@ -184,60 +184,50 @@ const fastForwardMaster = (pushMaster: boolean) => {
 	}
 };
 
-const main = () => {
-	const { version, check, forceVersion, fastForwardMaster: promoteMaster, pushMaster } = parseReleaseArgs(process.argv.slice(2));
+const collectVersionChanges = (version: string, check = false) => versionFiles(version).flatMap(item => {
+	if (check && item.writeOnly) return [];
+	const fullPath = path.join(root, item.path);
+	const before = fs.readFileSync(fullPath, 'utf8').replace(/\r\n/g, '\n');
+	const after = item.replace(before);
+	return after === before ? [] : [{ path: fullPath, content: after }];
+});
+
+const release = async ({ version, forceVersion, fastForwardMaster: promoteMaster, pushMaster }: ReturnType<typeof parseReleaseArgs>) => {
+	const status = runGit(['status', '--porcelain'], 'pipe').trim();
+	if (status) throw new Error('Working tree must be clean before bumping version.');
+	const devVersion = parseVersion(runGit(['show', 'refs/heads/dev:VERSION'], 'pipe'));
+	assertVersionNotDowngraded(version, devVersion, forceVersion);
 	const versionTag = `v${version}`;
-	if (check) {
-		assertVersionNotDowngraded(version, readVersion(), forceVersion);
-	} else {
-		const status = runGit(['status', '--porcelain'], 'pipe').trim();
-		if (status) throw new Error('Working tree must be clean before bumping version.');
-		const devVersion = parseVersion(runGit(['show', 'refs/heads/dev:VERSION'], 'pipe'));
-		assertVersionNotDowngraded(version, devVersion, forceVersion);
-		const existingTag = runGit(['tag', '--list', versionTag], 'pipe').trim();
-		if (existingTag) throw new Error(`Tag already exists: ${versionTag}`);
-		if (promoteMaster) ensureMasterCanFastForward();
-		ensureReleaseBranch();
+	const existingTag = runGit(['tag', '--list', versionTag], 'pipe').trim();
+	if (existingTag) throw new Error(`Tag already exists: ${versionTag}`);
+	if (promoteMaster) ensureMasterCanFastForward();
+	ensureReleaseBranch();
+
+	const changes = collectVersionChanges(version);
+	const sources = new Map(changes.map(file => [file.path, file.content]));
+	publishGeneratedFiles([...changes, ...await buildGeneratedFiles(version, sources)]);
+
+	runGit(['add', ...releaseFiles]);
+	runGit(['commit', '-m', `chore: bump version to ${version}`]);
+	runGit(['tag', versionTag]);
+	for (const command of releasePushCommands(versionTag)) runGit(command);
+	if (promoteMaster) fastForwardMaster(pushMaster);
+	console.log(`Bumped ${version}, committed, tagged ${versionTag}, and pushed origin/dev + tag.`);
+};
+
+const main = async () => {
+	const options = parseReleaseArgs(process.argv.slice(2));
+	if (!options.check) {
+		await withGeneratedOutputLock(() => release(options));
+		return;
 	}
-
-	let changed = false;
-
-	for (const item of versionFiles(version)) {
-		if (check && item.writeOnly) continue;
-		const fullPath = path.join(root, item.path);
-		const before = fs.readFileSync(fullPath, 'utf8').replace(/\r\n/g, '\n');
-		let after: string;
-		try {
-			after = item.replace(before);
-		} catch (error) {
-			console.error(error instanceof Error ? error.message : String(error));
-			process.exit(1);
-		}
-		if (after === before) continue;
-		changed = true;
-		if (!check) fs.writeFileSync(fullPath, after, 'utf8');
-	}
-
-	if (check && changed) {
-		console.error(`Version docs are not bumped to ${version}. Run npm run bump:version -- ${version}`);
-		process.exit(1);
-	}
-
-	if (!check) {
-		execFileSync(process.execPath, [path.join(root, 'scripts', 'build-userscript.ts')], {
-			cwd: root,
-			stdio: 'inherit'
-		});
-		runGit(['add', ...releaseFiles]);
-		runGit(['commit', '-m', `chore: bump version to ${version}`]);
-		runGit(['tag', versionTag]);
-		for (const command of releasePushCommands(versionTag)) runGit(command);
-		if (promoteMaster) fastForwardMaster(pushMaster);
-		console.log(`Bumped ${version}, committed, tagged ${versionTag}, and pushed origin/dev + tag.`);
+	const { version, forceVersion } = options;
+	assertVersionNotDowngraded(version, readVersion(), forceVersion);
+	if (collectVersionChanges(version, true).length) {
+		throw new Error(`Version docs are not bumped to ${version}. Run npm run bump:version -- ${version}`);
 	}
 };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve('scripts/bump-version.ts')) {
-	try { main(); }
-	catch (error) { console.error(error instanceof Error ? error.message : String(error)); process.exit(1); }
+	main().catch(error => { console.error(error instanceof Error ? error.message : String(error)); process.exit(1); });
 }
