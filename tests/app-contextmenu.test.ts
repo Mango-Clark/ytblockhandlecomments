@@ -37,7 +37,10 @@ test('the visible author badge supports right-click when the legacy author link 
 	const legacyAuthor = document.createElement('a');
 	legacyAuthor.id = 'author-text';
 	legacyAuthor.hidden = true;
-	legacyAuthor.setAttribute('href', '/@comment-author');
+	legacyAuthor.setAttribute('href', '/@old-author');
+	const legacyText = document.createElement('span');
+	legacyText.textContent = '@old-author';
+	legacyAuthor.append(legacyText);
 	const badge = document.createElement('span');
 	badge.id = 'author-comment-badge';
 	const text = document.createElement('span');

@@ -16,26 +16,41 @@ const COMMENT_AUTHOR_SELECTOR = '#author-text, #author-handle, #author-comment-b
 				.filter(author => Extractor.getCommentRoot(author) === root);
 		}
 
+		static _getAuthorTextHandle(author: Element): string | null {
+			const text = author.matches('#author-handle, #author-comment-badge') ? author.textContent : author.querySelector('span')?.textContent;
+			return sanitizeHandle(text);
+		}
+
+		static _getAuthorLinkHandle(author: Element): string | null {
+			const link = author.matches('a[href]') ? author : author.querySelector('a[href]');
+			const match = /^(?:https:\/\/(?:www\.)?youtube\.com)?\/@([^/?#]+)/.exec(link?.getAttribute('href') || '');
+			return match ? sanitizeHandle('@' + decodeMaybe(match[1])) : null;
+		}
+
 		static getHandle(root: Element | null | undefined): string | null {
 			if (!root) return null;
 			const authors = Extractor._getAuthorElements(root);
+			const badge = authors.find(author => author.matches('#author-comment-badge') && !author.hasAttribute?.('hidden'));
+			const displayedHandle = badge && Extractor._getAuthorTextHandle(badge);
+			if (displayedHandle) return displayedHandle;
+
 			for (const author of authors) {
-				const text = author.matches('#author-handle, #author-comment-badge') ? author.textContent : author.querySelector('span')?.textContent;
-				const handle = sanitizeHandle(text);
+				const handle = Extractor._getAuthorTextHandle(author);
 				if (handle) return handle;
 			}
 
 			for (const author of authors) {
-				const link = author.matches('a[href]') ? author : author.querySelector('a[href]');
-				const match = /^(?:https:\/\/(?:www\.)?youtube\.com)?\/@([^/?#]+)/.exec(link?.getAttribute('href') || '');
-				if (match) return sanitizeHandle('@' + decodeMaybe(match[1]));
+				const handle = Extractor._getAuthorLinkHandle(author);
+				if (handle) return handle;
 			}
 			return null;
 		}
 
 		static getHandleFromAuthorTarget(target: Element | null): string | null {
 			const author = target?.closest?.(COMMENT_AUTHOR_SELECTOR);
-			return Extractor.getHandle(Extractor.getCommentRoot(author));
+			const comment = Extractor.getCommentRoot(author);
+			if (!author || !comment) return null;
+			return Extractor._getAuthorTextHandle(author) || Extractor._getAuthorLinkHandle(author) || Extractor.getHandle(comment);
 		}
 
 		static getChannelId(root: Element | null | undefined): string | null {

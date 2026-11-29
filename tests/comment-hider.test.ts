@@ -82,6 +82,28 @@ test('comment body and reply identities cannot trigger a block or dislike for th
 	assert.equal(clicks, 0);
 });
 
+test('a current author badge takes precedence over recycled hidden author text', () => {
+	const { api, document } = loadUserscript();
+	const settings = new api.AppSettingsStorage();
+	const storage = new api.StorageV2(settings);
+	const hider = new api.CommentHider(storage, new api.PairMetaStorage(settings), settings);
+	const { comment } = createBlockedComment(document, '@previous');
+	comment.querySelector('#author-text').setAttribute('hidden', '');
+	const badge = document.createElement('span');
+	badge.id = 'author-comment-badge';
+	badge.textContent = '@current';
+	comment.append(badge);
+
+	storage.addHandle('@previous');
+	hider.rebuildLookup();
+	hider.applyHide(comment);
+	assert.equal(comment.classList.contains('tm-hidden'), false);
+	storage.addHandle('@current');
+	hider.rebuildLookup();
+	hider.applyHide(comment);
+	assert.equal(comment.classList.contains('tm-hidden'), true);
+});
+
 test('pair-mode diagnostics count comments with a handle but no channel ID', () => {
 	const { api, document, context } = loadUserscript();
 	const settings = new api.AppSettingsStorage();
