@@ -39,8 +39,10 @@ import {
 				const match = /^(?:https:\/\/(?:www\.)?youtube\.com)?\/channel\/(UC[0-9A-Za-z_-]+)(?:[/?#]|$)/.exec(link?.getAttribute('href') || '');
 				if (match && isChannelId(match[1])) return match[1];
 			}
+			const metadata = authors.flatMap(author => [author, ...Array.from(author.querySelectorAll('[data-channel-id], [channel-id]'))
+				.filter(element => Extractor.getCommentRoot(element) === root)]);
 			for (const attribute of ['data-channel-id', 'channel-id']) {
-				for (const author of [root, ...authors]) {
+				for (const author of [root, ...metadata]) {
 					const value = author.getAttribute(attribute);
 					if (isChannelId(value)) return value;
 				}

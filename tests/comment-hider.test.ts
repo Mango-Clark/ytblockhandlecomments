@@ -45,6 +45,10 @@ test('channel ID extraction supports links and stable attribute fallbacks', () =
 	const author = attributeComment.querySelector('#author-text');
 	author.setAttribute('data-channel-id', 'UC0987654321');
 	assert.equal(hider._getMeta(attributeComment).id, 'UC0987654321');
+
+	const nestedComment = createBlockedComment(document, '@nested').comment;
+	nestedComment.querySelector('#author-text > span').setAttribute('channel-id', 'UC1122334455');
+	assert.equal(hider._getMeta(nestedComment).id, 'UC1122334455');
 });
 
 test('comment body and reply identities cannot trigger a block or dislike for the parent', () => {

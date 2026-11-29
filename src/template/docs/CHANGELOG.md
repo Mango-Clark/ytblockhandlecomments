@@ -40,7 +40,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Security
 
-- Restrict comment identity to its author so mentions and replies cannot trigger blocking or auto-dislike.
+- Read identity from the comment and its author area so mentions and replies cannot trigger blocking or auto-dislike.
 - Update Markdown lint dependencies to versions that resolve the minimatch, smol-toml, and KaTeX advisories.
 
 ## [1.5.4] - 2026-09-19
