@@ -252,6 +252,16 @@ test('regex literal parser handles commas inside patterns', () => {
 	assert.equal(parsed.flags, 'i');
 });
 
+test('text imports still accept a regex after a comma-separated handle', () => {
+	const { api } = loadUserscript();
+	const storage = new api.StorageV2(new api.AppSettingsStorage());
+	storage.setAll(api.parseManagerImport('@alpha,/^@foo/i'));
+	assert.deepEqual(Array.from(storage.all(), (item: any) => ({ ...item })), [
+		{ type: 'handle', value: '@alpha' },
+		{ type: 'regex', value: '^@foo', flags: 'i' }
+	]);
+});
+
 test('text backups round-trip multiline regex with exact pattern and flags', () => {
 	const { api } = loadUserscript();
 	const storage = new api.StorageV2(new api.AppSettingsStorage());

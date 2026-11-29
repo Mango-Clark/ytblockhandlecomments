@@ -6,6 +6,11 @@ function formatTextRule(item: BlockItem): string {
 	return JSON.stringify(item).replace(/[\u2028\u2029]/g, char => char === '\u2028' ? '\\u2028' : '\\u2029');
 }
 
+function readRegexLiteral(text: string): BlockItem | null {
+	const literal = parseRegexLiteral(text);
+	return literal ? { type: 'regex', value: literal.pattern, flags: literal.flags } : null;
+}
+
 function readTextRegex(value: unknown): BlockItem | null {
 	if (!value || typeof value !== 'object' || !('type' in value) || value.type !== 'regex') return null;
 	if (!('value' in value) || typeof value.value !== 'string') return null;
@@ -48,9 +53,9 @@ export function parseManagerImport(text: string): BlockItem[] {
 				if (regex) return [regex];
 			} catch { }
 		}
-		const literal = parseRegexLiteral(trimmed);
-		if (literal) return [{ type: 'regex', value: literal.pattern, flags: literal.flags }];
-		return trimmed.split(',').map(value => value.trim()).filter(Boolean).map(value => ({
+		const literal = readRegexLiteral(trimmed);
+		if (literal) return [literal];
+		return trimmed.split(',').map(value => value.trim()).filter(Boolean).map(value => readRegexLiteral(value) ?? ({
 			type: isChannelId(value) ? 'id' : 'handle',
 			value
 		}));
