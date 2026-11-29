@@ -313,14 +313,14 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 						// Running requests finish, but only worker zero may start another in low mode.
 						if ((worker > 0 || automatic) && this.settings?.isLowPerformanceMode?.()) return;
 						const { handle, rule, revision } = uniqueHandles[nextHandleIndex++];
-						const skipIfStale = () => {
-							if (this.storage.isHandleRuleCurrent(rule, revision)) return false;
+						const skipIfStale = (isCurrent: boolean) => {
+							if (isCurrent) return false;
 							this._handleLookupCache.delete(getHandleCompareKey(handle, caseSensitive));
 							stats.skipped += 1;
 							stats.items.push({ handle, outcome: 'skipped', message: t('pairSkippedChangedRule') });
 							return true;
 						};
-						if (skipIfStale()) continue;
+						if (skipIfStale(this.storage.hasHandleRuleRevision(rule, revision))) continue;
 					const existing = this.pairStore.getPair(handle);
 					const checkStoredUid = update && !!existing?.uid && !!this.settings?.isPairUpdateUidCheckEnabled?.();
 					const lookupHandle = !update || !existing?.uid || this.settings?.isPairUpdateHandleLookupEnabled?.() !== false;
@@ -343,7 +343,7 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 						try {
 						const resolved = await this._withLookupSlot<any>(() => this.resolveHandle(handle, { force: update, signal }), signal);
 						if (signal?.aborted) throw this._lookupError('cancelled');
-						if (skipIfStale()) continue;
+						if (skipIfStale(this.storage.isHandleRuleCurrent(rule, revision))) continue;
 						if (existing?.uid && existing.uid !== resolved.uid) {
 							const previousItems = this.storage.all();
 							const pairWrite = this._asPersistenceResult(this.pairStore.upsertPair({
@@ -437,7 +437,7 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 						stats.items.push({ handle, outcome: 'failed', message, reason: 'cancelled' });
 						return;
 					}
-					if (skipIfStale()) continue;
+					if (skipIfStale(this.storage.isHandleRuleCurrent(rule, revision))) continue;
 					if (uidVerified && existing?.uid) {
 						const pairWrite = this._asPersistenceResult(this.pairStore.upsertPair({
 							...existing,

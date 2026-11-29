@@ -226,6 +226,24 @@ test('late pair results cannot restore handle rules removed or replaced during l
 	}
 });
 
+test('pair lookup reads persistent rules only before applying the result', async () => {
+	const { storage, service, context } = createService();
+	storage.addHandle('@alpha');
+	const read = context.GM_getValue;
+	let blockReads = 0;
+	context.GM_getValue = (key: string, fallback: unknown) => {
+		if (key === 'blocked_v2') blockReads += 1;
+		return read(key, fallback);
+	};
+	service.resolveHandle = async () => {
+		assert.equal(blockReads, 0);
+		return { uid: 'UC1234567890', source: 'test' };
+	};
+
+	assert.equal((await service.createPairsForHandles(['@alpha'])).created, 1);
+	assert.equal(blockReads, 1);
+});
+
 test('pair creation always resolves handle to UID', async () => {
 	const { storage, service } = createService();
 	storage.addHandle('@alpha');

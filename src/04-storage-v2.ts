@@ -258,8 +258,11 @@ type RuleRevision = { clock: number; writer: string };
 			const entry = this._entries[`h:${handle}`];
 			return entry && !entry.deleted && this._compareRevision(entry.revision, this._clearRevision) > 0 ? entry.revision : null;
 		}
+		hasHandleRuleRevision(handle: string, revision: RuleRevision): boolean {
+			return this._compareRevision(this.getHandleRuleRevision(handle), revision) === 0;
+		}
 		isHandleRuleCurrent(handle: string, revision: RuleRevision) {
-			if (this._compareRevision(this.getHandleRuleRevision(handle), revision) !== 0 || !this.getReadStatus().ok) return false;
+			if (!this.hasHandleRuleRevision(handle, revision) || !this.getReadStatus().ok) return false;
 			// A remote removal can be stored before this tab receives its change listener event.
 			const raw = this._getGM<any>(this.KEY_V2, null);
 			if (raw?.version !== 2 || !Array.isArray(raw.items)) return false;
