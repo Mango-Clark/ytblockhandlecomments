@@ -24,7 +24,7 @@ Repository centers on single-file Tampermonkey userscript + docs. Review focus: 
 
 ## Expected Review Output
 
-- Confirmed vulnerability or worthwhile improvement may add concise follow-up to `docs/TODO.md` before final review.
+- Confirmed vulnerability or worthwhile improvement may add concise follow-up to the source template `src/template/docs/TODO.md` before final review.
 - Findings first, severity order.
 - Each finding: risk, importance, concrete file or behavior reference.
 - Brief overall summary after findings.
@@ -33,6 +33,6 @@ Repository centers on single-file Tampermonkey userscript + docs. Review focus: 
 ## Boundaries
 
 - Never rewrite code, patch files, or expand into implementation.
-- `docs/TODO.md` updates only for confirmed vulnerabilities or concrete improvement items, not speculation or duplicates.
+- `src/template/docs/TODO.md` updates only for confirmed vulnerabilities or concrete improvement items, not speculation or duplicates.
 - Skip style-only feedback unless clearly affecting security, performance, or risky-change reviewability.
 - Keep review specific to repository userscript architecture, not generic web advice.
