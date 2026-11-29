@@ -134,10 +134,10 @@ import { Logger } from './15-logger.ts';
 		}
 
 		_finishPairDeletion(previousRules: BlockItem[], deletePairs: () => PersistenceResult<unknown>) {
-			const { entries, clearRevision } = this.storage.captureRemovedRules(previousRules);
+			const changes = this.storage.captureRuleChanges(previousRules);
 			if (deletePairs().ok) return true;
-			if (entries.size) {
-				const rollback = this.storage.restoreTouchedItems(previousRules, entries, clearRevision);
+			if (changes.entries.size) {
+				const rollback = this.storage.restoreTouchedItems(previousRules, changes);
 				if (!rollback.ok) this.logger.warn('Block list rollback failed', { error: String(rollback.error) });
 			}
 			return false;

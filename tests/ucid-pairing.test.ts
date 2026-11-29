@@ -353,6 +353,38 @@ test('failed pair rename rolls back only its rules and can retry', async () => {
 	assert.equal((await service.updatePairsForHandles(['@alpha'])).refreshed, 1);
 });
 
+test('failed pair rename respects a newer clear and a new rule from another tab', async () => {
+	const shared = new Map<string, unknown>();
+	const access = {
+		gmGetValue: (key: string, fallback: unknown) => shared.has(key) ? structuredClone(shared.get(key)) : fallback,
+		gmSetValue: (key: string, value: unknown) => shared.set(key, structuredClone(value))
+	};
+	const { context, service, storage, pairs } = setup(access);
+	storage.addHandle('@alpha');
+	storage.addId(UCID);
+	pairs.upsertPair(storedPair());
+	service.resolveUcidToHandle = async () => ({ ucid: UCID, handle: '@latest', source: 'page' });
+	const { storage: peer } = setup(access);
+	let rejected = false;
+	context.GM_setValue = (key: string, value: unknown) => {
+		if (key !== 'pair_meta_v1' || rejected) return access.gmSetValue(key, value);
+		rejected = true;
+		peer.refreshFromStorage();
+		peer.clear();
+		peer.addHandle('@new');
+		throw new Error('pair metadata rejected');
+	};
+
+	const stats = await service.updatePairsForHandles(['@alpha']);
+
+	assert.equal(rejected, true);
+	assert.equal(stats.refreshed, 0);
+	assert.equal(stats.persistenceFailures, 1);
+	assert.deepEqual(Array.from(storage.all(), (item: any) => item.value), ['@new']);
+	const { storage: reloaded } = setup(access);
+	assert.deepEqual(Array.from(reloaded.all(), (item: any) => item.value), ['@new']);
+});
+
 test('update without a stored UCID reports its creation direction on failure', async () => {
 	const { service, storage } = setup();
 	storage.addHandle('@alpha');

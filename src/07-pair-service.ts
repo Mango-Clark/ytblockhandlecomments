@@ -1,7 +1,6 @@
 import {
 	PAIR_NOTICE_COOLDOWN_MS,
 	getHandleCompareKey,
-	getItemKey,
 	getLang,
 	isChannelId,
 	sanitizeHandle,
@@ -293,15 +292,10 @@ const logFailureReason = (error: unknown) => {
 				this._recordPersistenceFailure(stats, handle, blockWrite.error || 'Block list could not be saved.', direction, trace);
 				return false;
 			}
-			const before = new Set(previousItems.map(getItemKey));
-			const after = new Set<string | null>((this.storage.allStoredRules() as BlockItem[]).map(getItemKey));
-			const expected = new Map<string, string>();
-			for (const itemKey of new Set([...before, ...after])) {
-				if (itemKey && before.has(itemKey) !== after.has(itemKey)) expected.set(itemKey, JSON.stringify(this.storage._entries[itemKey]));
-			}
+			const changes = this.storage.captureRuleChanges(previousItems);
 			const pairWrite = this.pairStore.replacePair(handle, next);
 			if (!pairWrite.ok) {
-				if (expected.size && !this.storage.restoreTouchedItems(previousItems, expected).ok) this._recordRollbackFailure(stats);
+				if (changes.entries.size && !this.storage.restoreTouchedItems(previousItems, changes).ok) this._recordRollbackFailure(stats);
 				this._recordPersistenceFailure(stats, handle, pairWrite.error || 'Pair metadata could not be saved.', direction, trace);
 				return false;
 			}

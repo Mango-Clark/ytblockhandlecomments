@@ -42,6 +42,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Fixed
 
+- Honor a newer block-list clear from another tab when recovering from a failed paired-handle rename.
 - Restore all saved pair spellings when case-sensitive matching is re-enabled.
 - Keep newer changes from other tabs when recovering from a failed paired-rule deletion.
 - Date release notes using the release operator’s local calendar day.
