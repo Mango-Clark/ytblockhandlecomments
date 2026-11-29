@@ -443,6 +443,24 @@ import {
 				pairs: this._state.pairs.filter((item: PairRecord) => !keys.has(this._pairKey(item.handle))).concat(normalized)
 			}, { pairChanges: [...changes.filter(change => change.key !== writeKey), { key: writeKey, item: normalized }] });
 		}
+		replacePairs(handles: string[], pairs: PairRecord[]) {
+			this._refreshMatching();
+			const normalized = pairs.map(pair => this._normalizePair(pair));
+			if (normalized.some(pair => !pair || !pair.ucid)) return this._result(false, new Error('Invalid pair metadata'));
+			const targets = new Set([...handles, ...pairs.map(pair => pair.handle)]);
+			const changes: Array<{ key: string; item?: PairRecord; deleted?: boolean }> = [];
+			for (const [key, entry] of Object.entries(this._pairEntries) as Array<[string, any]>) {
+				if (entry.item && targets.has(entry.item.handle)) changes.push({ key, item: entry.item, deleted: true });
+			}
+			const updates = (normalized as PairRecord[]).map(item => {
+				let key = 'h:' + item.handle;
+				while (this._pairEntries[key]?.item && this._pairEntries[key].item.handle !== item.handle) key += '#';
+				return { key, item };
+			});
+			const updateKeys = new Set(updates.map(item => item.key));
+			return this._saveState({ ...this._state, pairs: this._state.pairs.filter((item: PairRecord) => !targets.has(item.handle)).concat(normalized) }, { pairChanges: [...changes.filter(change => !updateKeys.has(change.key)), ...updates] });
+		}
+
 		upsertPair(pair: any) {
 			return this.replacePair(pair?.handle, pair);
 		}

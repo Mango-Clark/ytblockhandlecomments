@@ -1,5 +1,19 @@
 import { getItemKey, PAIR_STALE_MS, REGEX_MATCH_INITIAL_LIMIT, REGEX_MATCH_PAGE_SIZE, t, type BlockItem } from './02-utils-i18n.ts';
 
+export function groupPairedRules(items: BlockItem[], getPair: (handle: string) => { ucid?: string } | null) {
+	const blockedIds = new Set(items.filter(item => item.type === 'id').map(item => item.value));
+	const byId = new Map<string, BlockItem[]>();
+	for (const item of items) {
+		if (item.type !== 'handle') continue;
+		const id = getPair(item.value)?.ucid;
+		if (id && blockedIds.has(id)) {
+			if (!byId.has(id)) byId.set(id, []);
+			byId.get(id)!.push(item);
+		}
+	}
+	return { items: items.filter(item => item.type !== 'id' || !byId.has(item.value)), byId };
+}
+
 export type ManagerListState = {
 	selection: Set<string>;
 	tagFilters: Set<string>;

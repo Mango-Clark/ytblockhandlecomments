@@ -49,7 +49,7 @@ Les variantes régionales suivent la langue disponible (`en-GB` → `en-us`, `pt
 
 - `blocked_v2` : règles `handle`, `id` (UCID), `regex`. Les sauvegardes texte utilisent `/pattern/flags` pour les expressions sur une seule ligne et une entrée JSON par expression multiligne.
 - `pair_meta_v1` : liens UCID et vérifications ; `app_settings_v1` : paramètres ; `youtube_data_api_v3_config` : clé, tests et quota ; `lang` : langue.
-- Les paires et clés API sont exclues des imports/exports. Les clés restent locales et sont envoyées uniquement à l’API officielle. Les journaux téléchargés utilisent UTC ISO ; le navigateur choisit leur destination.
+- Les sauvegardes contiennent les pseudos et UCID associés ; les clés API sont exclues. Les clés restent locales et sont envoyées uniquement à l’API officielle. Les journaux téléchargés utilisent UTC ISO ; le navigateur choisit leur destination.
 - La synchronisation utilise révisions et marqueurs de suppression pour fusionner les ajouts sans restaurer les suppressions. Un échec de lecture bloque les écritures ; une écriture refusée préserve les données.
 - Les anciennes listes migrent seulement en l’absence de données actuelles valides. UID devient UCID sans modifier clés, révisions, suppressions ni dates. Rechargez les onglets utilisant l’ancien script.
 - Les schémas, jetons de date et détails d’implémentation sont dans le Wiki ci-dessous.

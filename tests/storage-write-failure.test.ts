@@ -488,9 +488,9 @@ test('imports can retry after a failed persistence attempt', async () => {
 	const { api, document } = loadUserscript();
 	const storage = new api.StorageV2(new api.AppSettingsStorage());
 	const manager = new api.BlockListManager({ storage, refreshAfterStorageChange: () => {} });
-	const setAllResult = storage.setAllResult.bind(storage);
+	const setAllResult = storage.setAllPreservingVariantsResult.bind(storage);
 	let failed = true;
-	storage.setAllResult = (items: any[]) => {
+	storage.setAllPreservingVariantsResult = (items: any[]) => {
 		if (failed) { failed = false; return { ok: false, value: storage.all(), error: new Error('quota exceeded') }; }
 		return setAllResult(items);
 	};

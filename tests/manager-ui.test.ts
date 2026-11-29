@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadUserscript } from './helpers/load-userscript.ts';
+import { groupPairedRules } from '../src/12a-manager-list.ts';
 
 test('manager search index filters handles and regex labels', () => {
 	const { api } = loadUserscript();
@@ -1519,4 +1520,62 @@ test('closing settings invalidates a pending API result before reopening', async
 	assert.equal(progress.hidden, true);
 	assert.equal(document.querySelectorAll('.tm-dialog').length, 1);
 	api.Dialog.closeAll();
+});
+
+test('paired blocked IDs share their handle row and remain searchable', () => {
+	const id = 'UC12345678901234567890';
+	const items: any[] = [{ type: 'handle', value: '@one' }, { type: 'id', value: id }, { type: 'id', value: 'UC09876543210987654321' }];
+	const view = groupPairedRules(items, (handle: string) => handle === '@one' ? { ucid: id } : null);
+	assert.deepEqual(Array.from(view.items, (item: any) => item.value), ['@one', 'UC09876543210987654321']);
+	assert.equal(view.byId.get(id)![0].value, '@one');
+});
+
+test('paired row can be found by UCID and ID filter', () => {
+	const { api, document, flushAnimationFrames } = loadUserscript({ deferAnimationFrames: true });
+	const app = new api.App();
+	const id = 'UC12345678901234567890';
+	app.storage.addHandle('@paired');
+	app.storage.addId(id);
+	app.pairStore.upsertPair({ handle: '@paired', ucid: id });
+	app.manager.openList();
+	assert.equal(document.querySelector('.tm-block-list').children.length, 1);
+	const search = document.querySelector('[data-manager-filter="search"]');
+	search.value = id;
+	search.dispatchEvent({ type: 'input' });
+	flushAnimationFrames();
+	assert.ok(document.querySelector('.tm-block-list').textContent.includes('@paired'));
+	const type = document.querySelector('[data-manager-filter="type"]');
+	type.value = 'id';
+	type.dispatchEvent({ type: 'change' });
+	assert.equal(document.querySelector('.tm-block-list').children.length, 1);
+	assert.ok(document.querySelector('.tm-block-list').textContent.includes('@paired'));
+});
+
+test('export does not attach a pair to a different stored case variant', () => {
+	const { api } = loadUserscript();
+	const app = new api.App();
+	const id = 'UC12345678901234567890';
+	app.settings.setHandleCaseSensitive(true);
+	app.storage.addHandle('@Foo');
+	app.storage.addHandle('@foo');
+	app.storage.addId(id);
+	app.pairStore.upsertPair({ handle: '@foo', ucid: id });
+	app.settings.setHandleCaseSensitive(false);
+	const backup = JSON.parse(app.manager._getExportPayload().json);
+	assert.equal(backup.pairs.length, 1);
+	assert.equal(backup.pairs[0].handle, '@foo');
+	assert.equal(backup.items.some((item: any) => item.value === '@Foo'), true);
+});
+
+test('backup preserves distinct case spellings of paired rule and metadata', () => {
+	const { api } = loadUserscript();
+	const app = new api.App();
+	const id = 'UC12345678901234567890';
+	app.storage.addHandle('@Foo');
+	app.storage.addId(id);
+	app.pairStore.upsertPair({ handle: '@foo', ucid: id });
+	const backup = JSON.parse(app.manager._getExportPayload().json);
+	assert.equal(backup.pairs.length, 1);
+	assert.equal(backup.pairs[0].handle, '@foo');
+	assert.equal(backup.pairs[0].ruleHandle, '@Foo');
 });

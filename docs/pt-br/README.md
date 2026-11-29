@@ -49,7 +49,7 @@ Variantes regionais usam o idioma disponível (`en-GB` → `en-us`, `pt-PT` → 
 
 - `blocked_v2`: regras `handle`, `id` (UCID), `regex`. Os backups em texto usam `/pattern/flags` para expressões de uma linha e um registro JSON por expressão de várias linhas.
 - `pair_meta_v1`: vínculos UCID e verificações; `app_settings_v1`: configurações; `youtube_data_api_v3_config`: chave, testes e cota; `lang`: idioma.
-- Pares e chaves não entram na importação/exportação. Chaves ficam locais e são enviadas apenas em solicitações à API oficial. Logs baixados usam UTC ISO; o navegador controla o destino.
+- Backups incluem handles e UCIDs pareados; chaves de API são excluídas. Chaves ficam locais e são enviadas apenas em solicitações à API oficial. Logs baixados usam UTC ISO; o navegador controla o destino.
 - A sincronização usa revisões e marcas de exclusão para unir inclusões sem restaurar regras/logs apagados. Falhas de leitura bloqueiam gravações; rejeições preservam dados anteriores.
 - Listas antigas migram somente sem dados atuais válidos. UID vira UCID preservando chaves, revisões, exclusões e horários. Recarregue abas com versões antigas após atualizar.
 - Esquemas, tokens de horário e detalhes estão na Wiki abaixo.

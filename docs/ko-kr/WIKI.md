@@ -70,7 +70,6 @@ page 동기화: `yt-navigate-finish`, `yt-page-data-updated`, `popstate`, `histo
 
 범위 밖:
 
-- pair 메타데이터 import/export
 - 백그라운드 polling 기반 pair 자동 갱신
 
 ## 2. 메타데이터와 런타임
@@ -220,7 +219,7 @@ API 설정:
 - console 로그 기본 prefix `[YTCB]`; 시간 표시 꺼짐. preset은 확장·basic calendar date, week date, ordinal date, time 지원. 직접 ISO 형식은 `yyyy`, `yy`, `MM`, `dd`, `DDD`, `ww`, `e`, `HH`, `mm`, `ss`, `SSS`, `X`, `XXX`, `Z`, `T`, `W` 조합. basic/extended time과 timezone token 동시 사용 가능. timezone: system, `-12`~`+14` UTC offset, 목록 IANA 도시, 검증된 직접 IANA/KST식 약어.
 - `app_settings_v1.verboseLevel` 기본 `3`. V0/V1 진단 payload 생략; V2 1필드, V3 3필드, V4 6필드, V5 10필드. 이벤트 수가 아닌 payload 범위만 변경. 콘솔/저장 전 API 키·token·account·comment·handle·사용자 식별자를 나타내는 필드는 생략. Bearer token, JWT, Google 또는 혼합 문자 API 키, URL, handle, channel ID, email처럼 식별 가능한 자격 증명·식별자 값은 제거하고 circular/대형 payload를 안전 절단.
 - 기본 `app_settings_v1.fontSizeLevel`/`app_settings_v1.uiScaleLevel`: `3`; `2`는 이전 시각 크기.
-- pair 메타데이터/API 설정은 import/export 제외.
+- 차단 목록 JSON과 텍스트 백업에 연결된 핸들과 UCID를 포함합니다. 충돌 시 UCID로 현재 핸들을 확인하며, 확인 실패나 취소 시 목록을 유지합니다. API 설정과 페어 검증 이력은 제외합니다.
 
 ## 4. 매칭 모델
 

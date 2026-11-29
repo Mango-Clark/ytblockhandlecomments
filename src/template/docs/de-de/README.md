@@ -48,7 +48,7 @@ Regionale Varianten werden zugeordnet (`en-GB` → `en-us`, `pt-PT` → `pt-br`)
 
 - `blocked_v2`: Regeln für `handle`, `id` (UCID), `regex`. Text-Backups verwenden `/pattern/flags` für einzeilige und einen JSON-Datensatz pro mehrzeiligem regulärem Ausdruck.
 - `pair_meta_v1`: UCID-Verknüpfungen und Prüfungen; `app_settings_v1`: Einstellungen; `youtube_data_api_v3_config`: Schlüssel und Tests/Kontingent; `lang`: Sprachwahl.
-- Paardaten und API-Schlüssel sind vom Listenimport/-export ausgeschlossen. Schlüssel werden lokal gespeichert und nur für offizielle API-Anfragen gesendet. Downloads verwenden UTC-ISO-Zeit; der Browser bestimmt den Zielort.
+- Listen-Backups enthalten verbundene Handles und UCIDs; API-Schlüssel sind ausgeschlossen. Schlüssel werden lokal gespeichert und nur für offizielle API-Anfragen gesendet. Downloads verwenden UTC-ISO-Zeit; der Browser bestimmt den Zielort.
 - Tabs synchronisieren über Revisionen und Löschmarkierungen, damit Ergänzungen zusammengeführt und gelöschte Regeln/Logs nicht wiederhergestellt werden. Lesefehler sperren Schreibzugriffe; abgelehnte Schreibzugriffe erhalten Daten.
 - Alte Listen migrieren nur ohne gültige aktuelle Daten. UID wird zu UCID, während Schlüssel, Revisionen, Löschmarker und Zeiten erhalten bleiben. Tabs mit älteren Versionen nach Updates neu laden.
 - Detaillierte Schemas, Zeitformat-Tokens und Implementierungsverhalten stehen im folgenden Wiki.

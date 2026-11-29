@@ -49,7 +49,7 @@ Regional variants match the same supported language (`en-GB` → `en-us`, `pt-PT
 
 - `blocked_v2`: `handle`, `id` (UCID), and `regex` rules. Text backups store single-line regex as `/pattern/flags` and each multiline regex in a JSON record.
 - `pair_meta_v1`: UCID links and verification metadata; `app_settings_v1`: settings; `youtube_data_api_v3_config`: API key and test/quota metadata; `lang`: language preference.
-- Pair metadata and API keys are excluded from block-list import/export. API keys are stored locally and sent only when making official API requests. Downloaded logs use UTC ISO timestamps; the browser controls their destination.
+- Block-list backups include paired handles and UCIDs; API keys are excluded. API keys are stored locally and sent only when making official API requests. Downloaded logs use UTC ISO timestamps; the browser controls their destination.
 - Cross-tab synchronization uses entry revisions and deletion markers to merge additions and prevent deleted rules/logs returning. Failed reads block unsafe writes; rejected writes preserve previous data.
 - Legacy block lists migrate only when valid current data is absent. UID fields migrate to UCID while retaining storage keys, revisions, deletion markers, and timestamps. Refresh tabs running older script versions after updating.
 - Detailed payload schemas, console timestamp tokens, and implementation behavior are documented in the Wiki linked below.

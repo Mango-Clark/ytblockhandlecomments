@@ -323,6 +323,11 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 			return { ok: restored, value: this.all(), error: this.getLastSaveError() };
 		}
 		setAll(items: any[]) { return this._saveV2(items); }
+		setAllPreservingVariantsResult(items: any[]): PersistenceResult<BlockItem[]> {
+			const normalized = this._normalizeItems(items, true);
+			const saved = this._saveV2(normalized, true);
+			return { ok: this._arraysEqual(saved, normalized), value: this.all(), error: this.getLastSaveError() };
+		}
 		setAllResult(items: any[]): PersistenceResult<BlockItem[]> {
 			this._refreshMatching();
 			const normalized = this._normalizeItems(items);

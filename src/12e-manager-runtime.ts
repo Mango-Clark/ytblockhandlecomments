@@ -2,6 +2,7 @@ import {
 	formatDateTime,
 	getApiTestCategoryLabel,
 	getItemKey,
+	getHandleCompareKey,
 	createLanguageSelect,
 	getLanguagePreference,
 	setLanguagePreference,
@@ -21,9 +22,9 @@ import {
 	type PairRunStats
 } from './02-utils-i18n.ts';
 import { Dialog, Toast } from './08-toast-dialog.ts';
-import { createManagerListCacheController, createManagerListController, getManagerPageSize, renderManagerListRows, renderManagerPagination } from './12a-manager-list.ts';
+import { createManagerListCacheController, createManagerListController, groupPairedRules, getManagerPageSize, renderManagerListRows, renderManagerPagination } from './12a-manager-list.ts';
 import { createManagerApiController, refreshSettingsUi, saveManagerLoggingSettings } from './12b-manager-settings.ts';
-import { createManagerExport, downloadManagerExport, parseManagerImport, persistManagerImport } from './12c-manager-export.ts';
+import { createManagerExport, downloadManagerExport, parseManagerBackup, persistManagerBackup, persistManagerImport } from './12c-manager-export.ts';
 import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel, getPairResultItems, renderManagerPairResultList, showManagerPairResultDialog } from './12d-manager-pairing.ts';
 import { createTimezonePicker } from './16-timezone-picker.ts';
 
@@ -1516,8 +1517,19 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 				const searchIndex = listState.searchIndexCache.index;
 				const searched = searchManagerIndex(searchIndex, listState.searchQuery);
 				const typeValue = typeSelect.value || 'all';
-				const visibleItems = searched.filter((item: BlockItem) => {
-					if (typeValue !== 'all' && item.type !== typeValue) return false;
+				const grouped = groupPairedRules(allItems, (handle: string) => this.app.pairStore.getPair(handle));
+				const matches = new Set(searched.flatMap((item: BlockItem) => item.type === 'id' && grouped.byId.has(item.value) ? grouped.byId.get(item.value)! : [item]).map(getItemKey));
+				for (const [id, handles] of grouped.byId) {
+					const idKey = getItemKey({ type: 'id', value: id });
+					if (idKey && listState.selection.delete(idKey)) {
+						for (const handle of handles) { const key = getItemKey(handle); if (key) listState.selection.add(key); }
+						markSelectionChanged();
+					}
+				}
+				const groupedHandles = new Set(Array.from(grouped.byId.values()).flat());
+				const visibleItems = grouped.items.filter((item: BlockItem) => {
+					if (!matches.has(getItemKey(item))) return false;
+					if (typeValue !== 'all' && item.type !== typeValue && !(typeValue === 'id' && groupedHandles.has(item))) return false;
 					if (!listState.tagFilters.size) return true;
 					if (item.type !== 'handle') return false;
 					return listState.tagFilters.has(getStatusCode(item, blockedIds));
@@ -1533,7 +1545,7 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 						Array.from(listState.tagFilters).sort().join(',')
 					].join('|'),
 					itemsRevision,
-					allItems,
+					allItems: grouped.items,
 					keyedItems,
 					handleItems,
 					blockedIds,
@@ -1880,7 +1892,7 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 			});
 
 			const dialogResult = Dialog.show({
-				title: t('manageTitle', this.app.storage.all().length),
+				title: t('manageTitle', groupPairedRules(this.app.storage.all(), (handle: string) => this.app.pairStore.getPair(handle)).items.length),
 				body: wrap,
 				buttons: [
 					{ label: t('import'), value: 'import' },
@@ -1888,7 +1900,7 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 					{ label: t('close'), value: false, primary: true }
 				],
 				onRefresh: (ctx: DialogRefreshContext) => {
-					ctx.setTitle(t('manageTitle', this.app.storage.all().length));
+					ctx.setTitle(t('manageTitle', groupPairedRules(this.app.storage.all(), (handle: string) => this.app.pairStore.getPair(handle)).items.length));
 					ctx.buttons[0].textContent = t('import');
 					ctx.buttons[1].textContent = t('export');
 					ctx.buttons[2].textContent = t('close');
@@ -1948,7 +1960,16 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 		}
 
 		_getExportPayload() {
-			return createManagerExport(this.app.storage.all());
+			const items: BlockItem[] = this.app.storage.allStoredRules?.() || this.app.storage.all();
+			const storedPairs = this.app.pairStore?.allStoredPairs?.() || [];
+			const exactPairs = new Map(storedPairs.map((entry: any) => [entry.handle, entry]));
+			const counts = new Map<string, number>();
+			for (const item of items) if (item.type === 'handle') { const key = getHandleCompareKey(item.value, this.app.settings?.isHandleCaseSensitive?.()); if (key) counts.set(key, (counts.get(key) || 0) + 1); }
+			const pairs = items.filter(item => item.type === 'handle').flatMap(item => { const key = getHandleCompareKey(item.value, this.app.settings?.isHandleCaseSensitive?.()); const pair: any = exactPairs.get(item.value) || (key && counts.get(key) === 1 ? this.app.pairStore?.getPair?.(item.value) : null); return pair ? [{ handle: pair.handle, ucid: pair.ucid, ...(pair.handle !== item.value ? { ruleHandle: item.value } : {}) }] : []; });
+			const represented = new Set(pairs.map((pair: any) => pair.handle));
+			const activeIds = new Set(items.filter(item => item.type === 'id').map(item => item.value));
+			for (const pair of storedPairs) if (!represented.has(pair.handle) && activeIds.has(pair.ucid)) pairs.push({ handle: pair.handle, ucid: pair.ucid });
+			return createManagerExport(items, pairs);
 		}
 
 		_downloadExport(filename: string, content: string, type: string) {
@@ -1958,6 +1979,9 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 		importList() {
 			const ta = document.createElement('textarea');
 			ta.placeholder = t('importPlaceholder');
+			let importing = false;
+			let generation = 0;
+			let importController: AbortController | null = null;
 
 			Dialog.show({
 				title: t('importTitle'),
@@ -1969,8 +1993,9 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 					ctx.buttons[0].textContent = t('close');
 					ctx.buttons[1].textContent = t('importBtn');
 				},
-				onBeforeClose: (val: any) => {
-					if (val !== 'import') return null;
+				onBeforeClose: (val: any, dialog: HTMLElement) => {
+					if (val !== 'import') { generation++; importController?.abort(); return null; }
+					if (importing) return { ok: false, count: 0 };
 					const rawText = ta.value || '';
 					if (rawText.length > 1024 * 1024) {
 						Toast.show(t('importTooLarge'));
@@ -1979,9 +2004,23 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 					const txt = rawText.trim();
 					if (!txt) return { ok: false, count: 0 };
 
-					let items: BlockItem[];
-					try { items = parseManagerImport(txt); } catch { Toast.show(t('blockListImportInvalid')); return { ok: false, count: 0 }; }
-					const persistence = persistManagerImport(this.app.storage, items);
+					let backup;
+					try { backup = parseManagerBackup(txt); } catch { Toast.show(t('blockListImportInvalid')); return { ok: false, count: 0 }; }
+					if (backup.pairs.length) {
+						importing = true;
+						const token = ++generation;
+						importController = new AbortController();
+						Toast.show(t('pairWorking'));
+						dialog.setAttribute('aria-busy', 'true');
+						persistManagerBackup(this.app, backup, () => token === generation, importController.signal).then(result => {
+							if (token !== generation) return;
+							this.app.refreshAfterStorageChange();
+							dialog.querySelector<HTMLButtonElement>('button')?.click();
+							Toast.show(t('importedCount', result.count));
+						}).catch(error => { if (token === generation) Toast.show(t('operationFailed', error.message)); }).finally(() => { importing = false; dialog.removeAttribute('aria-busy'); });
+						return { ok: false, count: 0 };
+					}
+					const persistence = persistManagerImport(this.app.storage, backup.items);
 					if (!persistence.ok) {
 						Toast.show(t('storageSaveFailed'));
 						return { ok: false, count: 0 };

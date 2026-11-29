@@ -48,7 +48,7 @@ Varian wilayah memakai bahasa yang tersedia (`en-GB` → `en-us`, `pt-PT` → `p
 
 - `blocked_v2`: aturan `handle`, `id` (UCID), `regex`. Cadangan teks memakai `/pattern/flags` untuk ekspresi satu baris dan satu rekaman JSON untuk setiap ekspresi multibaris.
 - `pair_meta_v1`: tautan dan verifikasi UCID; `app_settings_v1`: pengaturan; `youtube_data_api_v3_config`: kunci, uji, dan kuota; `lang`: bahasa.
-- Metadata pasangan dan kunci tidak termasuk impor/ekspor daftar. Kunci disimpan lokal dan dikirim hanya untuk API resmi. Log unduhan memakai waktu UTC ISO; browser menentukan lokasi.
+- Cadangan daftar menyertakan handle dan UCID berpasangan; kunci API tidak disertakan. Kunci disimpan lokal dan dikirim hanya untuk API resmi. Log unduhan memakai waktu UTC ISO; browser menentukan lokasi.
 - Sinkronisasi memakai revisi dan penanda penghapusan agar tambahan digabung tanpa mengembalikan aturan/log terhapus. Gagal baca mencegah penulisan tidak aman; gagal tulis mempertahankan data lama.
 - Daftar lama dimigrasikan hanya tanpa data saat ini yang valid. UID menjadi UCID dengan kunci, revisi, penanda hapus, dan waktu tetap. Muat ulang tab versi lama setelah pembaruan.
 - Skema data, token waktu konsol, dan detail implementasi dijelaskan di Wiki di bawah.

@@ -14,7 +14,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Changed
 
-- None
+- Group paired block rules and preserve pair links in JSON and text backups, verifying conflicting UCIDs on import.
 
 ### Deprecated
 

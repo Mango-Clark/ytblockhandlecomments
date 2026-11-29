@@ -15,6 +15,11 @@
   - (0) Baseline: `01398551877bdc3b9a4c9a922a3470838a4d1c26`.
   - (1) Check invalid file feedback, translations and unchanged navigation.
 
+- [ ] (C) Group paired block rules and preserve pairs in backups.
+  - (0) Baseline: `4c70a5f6a8a8070140957ecd7db6aa4888f6e868`.
+  - (1) Verify grouping, ID search and filters, selection, deletion, and shared IDs.
+  - (2) Verify JSON and text round trips, conflict lookup, failures and concurrent updates.
+
 ## P3 — Low
 
 ## Blocked
