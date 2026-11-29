@@ -5,7 +5,10 @@ import {
 	decodeMaybe,
 	findHandleItem,
 	getItemKey,
+	createLanguageSelect,
 	getLang,
+	getLanguagePreference,
+	setLanguagePreference,
 	sanitizeHandle,
 	t,
 	type BlockItem,
@@ -61,6 +64,7 @@ import { Logger } from './15-logger.ts';
 			this._registerMenu();
 			this._schedulePageSync();
 			if ([this.settings, this.logger, this.storage, this.pairStore, this.apiConfig].some((store: any) => !store.getReadStatus?.().ok)) Toast.show(t('storageReadFailed'), 6000);
+			if ([this.settings, this.pairStore].some(store => store.getLastSaveError())) Toast.show(t('storageSaveFailed'), 6000);
 			this.logger.info('Application started');
 		}
 
@@ -84,11 +88,11 @@ import { Logger } from './15-logger.ts';
 		_resolveAddedHandle(handle: any) {
 			if (this.settings.isLowPerformanceMode?.()) return;
 			const normalized = sanitizeHandle(handle);
-			if (!normalized || !this.settings.isHandleLookupOnAddEnabled() || this.pairStore.getPair(normalized)) return;
+			if (!normalized || !this.settings.isPairOnBlockEnabled() || this.pairStore.getPair(normalized)) return;
 			const key = this.settings.isHandleCaseSensitive() ? normalized : normalized.toLocaleLowerCase();
 			if (this._keywordPairInFlight.has(key)) return;
 			this._keywordPairInFlight.add(key);
-			void this.pairService.createPairsForHandles([normalized], { automatic: true })
+			void this.pairService.createPairsForHandles([normalized], { automatic: true, stage: 'onBlock' })
 				.then((stats: PairRunStats) => { this._lastPairRunResult = stats; })
 				.catch(() => { })
 				.finally(() => {
@@ -152,6 +156,15 @@ import { Logger } from './15-logger.ts';
 		refreshLanguageUi() {
 			this._registerMenu();
 			this._syncPairBanner();
+			for (const placeholder of document.querySelectorAll<HTMLElement>('.tm-block-placeholder')) {
+				placeholder.textContent = t(placeholder.tagName.toLowerCase() === 'button' ? 'blockedCommentReveal' : 'blockedCommentPlaceholder');
+				placeholder.lang = getLang();
+			}
+			for (const item of document.querySelectorAll<HTMLElement>('.tm-hide-channel')) {
+				const label = item.querySelector('.tm-menu-script-label');
+				if (label) label.textContent = t(item.getAttribute('data-tm-state') === 'blocked' ? 'menuUnhide' : 'menuHide');
+				item.lang = getLang();
+			}
 			Dialog.refreshAll();
 		}
 
@@ -175,23 +188,34 @@ import { Logger } from './15-logger.ts';
 		}
 
 		runPairUpdate(mode = 'update', handles: string[] | null = null) {
-			if (this._pairRunPromise) return this._pairRunPromise;
+			if (this._pairRunPromise) {
+				this.logger?.debug?.('Pair operation joined existing run', { mode });
+				return this._pairRunPromise;
+			}
 			const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
 			this._pairRunController = controller;
 			const run = async () => {
-				const stats = mode === 'create'
-					? (handles ? await this.pairService.createPairsForHandles(handles, { signal: controller?.signal || null }) : await this.pairService.createMissingPairs({ signal: controller?.signal || null }))
-					: (handles ? await this.pairService.updatePairsForHandles(handles, { signal: controller?.signal || null }) : await this.pairService.updatePairs({ includeMissing: true, signal: controller?.signal || null }));
-				this._lastPairRunResult = stats;
-				this.refreshAfterStorageChange();
-				this.logger[stats.failed ? 'warn' : 'info']('Pair operation completed', {
-					mode,
-					created: stats.created,
-					refreshed: stats.refreshed,
-					failed: stats.failed,
-					persistenceFailures: stats.persistenceFailures || 0
-				});
-				return stats;
+				this.logger?.info?.('Pair operation started', { mode, selection: handles ? 'selected' : 'all', selectedCount: handles?.length || 0 });
+				try {
+					const stats = mode === 'create'
+						? (handles ? await this.pairService.createPairsForHandles(handles, { signal: controller?.signal || null }) : await this.pairService.createMissingPairs({ signal: controller?.signal || null }))
+						: (handles ? await this.pairService.updatePairsForHandles(handles, { signal: controller?.signal || null }) : await this.pairService.updatePairs({ includeMissing: true, signal: controller?.signal || null }));
+					this._lastPairRunResult = stats;
+					this.refreshAfterStorageChange();
+					this.logger[stats.failed ? 'warn' : 'info']('Pair operation completed', {
+						mode,
+						created: stats.created,
+						refreshed: stats.refreshed,
+						failed: stats.failed,
+						skipped: stats.skipped,
+						persistenceFailures: stats.persistenceFailures || 0
+					});
+					return stats;
+				} catch (error) {
+					const code = (error as any)?.code;
+					this.logger?.warn?.('Pair operation failed', { mode, reason: code === 'timeout' || code === 'cancelled' ? code : 'operation-error' });
+					throw error;
+				}
 			};
 			this._pairRunPromise = run().finally(() => {
 				this._pairRunPromise = null;
@@ -201,6 +225,7 @@ import { Logger } from './15-logger.ts';
 		}
 
 		cancelPairUpdate() {
+			if (this._pairRunController) this.logger?.debug?.('Pair operation cancellation requested');
 			this._pairRunController?.abort();
 		}
 
@@ -222,7 +247,7 @@ import { Logger } from './15-logger.ts';
 				this.logger.info('Keyword action added a block rule', { handle, createPair: !!actions.createPair });
 				this.hider.rebuildLookup();
 				this._scheduleKeywordRefresh();
-				this._resolveAddedHandle(handle);
+				if (!actions.createPair) this._resolveAddedHandle(handle);
 			}
 			if (this.settings.isLowPerformanceMode?.() || !actions.createPair || this.pairStore.getPair(handle)) return;
 			const key = this.settings.isHandleCaseSensitive() ? handle : handle.toLocaleLowerCase();
@@ -543,6 +568,7 @@ import { Logger } from './15-logger.ts';
 			if (this._commentsHost !== host || !this._commentObserver) {
 				this._disconnectCommentObserver();
 				this._commentsHost = host;
+				this.logger?.debug?.('Comment observer attached', { mode: this._getPageMode() });
 				this._commentObserver = new MutationObserver(muts => this._handleCommentMutations(muts));
 				this._commentObserver.observe(host, {
 					childList: true,
@@ -597,7 +623,7 @@ import { Logger } from './15-logger.ts';
 				});
 				GM_addValueChangeListener('pair_meta_v1', (_k, _old, val, remote) => {
 					if (!remote) return;
-					if (!val || (val.version != null && val.version !== 1) || !Array.isArray(val.pairs)) return;
+					if (!val || (val.version != null && ![1, 2].includes(val.version)) || !Array.isArray(val.pairs)) return;
 					const changed = this.pairStore.mergeRemote
 						? this.pairStore.mergeRemote(val)
 						: (this.pairStore.setAllLocal(val), true);
@@ -680,6 +706,7 @@ import { Logger } from './15-logger.ts';
 				this._pairBanner = banner;
 			}
 			this._pairBanner.querySelector('strong').textContent = t('pairBannerTitle');
+			this._pairBanner.lang = getLang();
 			this._pairBanner.querySelector('p').textContent = t('pairBannerBody', summary.stale, summary.mismatch);
 			this._pairBanner.querySelector('[data-role="update"]').textContent = t('updateNow');
 			this._pairBanner.querySelector('[data-role="later"]').textContent = t('later');
@@ -710,11 +737,31 @@ import { Logger } from './15-logger.ts';
 					Toast.show(this.clearAllEntries() ? (t('clear') || 'Reset') : t('storageSaveFailed'));
 				});
 				});
-				const langId = GM_registerMenuCommand('🌐 Language: ' + getLang().toUpperCase(), () => {
-					const next = getLang() === 'ko' ? 'en' : 'ko';
-					try { GM_setValue('lang', next); } catch { }
-					Toast.show('Lang: ' + next.toUpperCase());
-					this.refreshLanguageUi();
+				const langId = GM_registerMenuCommand('🌐 ' + t('languageLabel'), () => {
+					const label = document.createElement('label');
+					label.className = 'tm-language-picker';
+					const text = document.createElement('span');
+					const select = createLanguageSelect();
+					label.append(text, select);
+					select.addEventListener('change', () => {
+						if (!setLanguagePreference(select.value)) {
+							select.value = getLanguagePreference();
+							Toast.show(t('storageSaveFailed'));
+							return;
+						}
+						this.refreshLanguageUi();
+						Toast.show(t('languageChanged'));
+					});
+					Dialog.show({ title: t('languageLabel'), body: label,
+						buttons: [{ label: t('close'), value: false, primary: true }],
+						onRefresh: ctx => {
+							ctx.setTitle(t('languageLabel'));
+							text.textContent = t('languageLabel');
+							select.options[0].textContent = t('languageAutomatic');
+							select.value = getLanguagePreference();
+							ctx.buttons[0].textContent = t('close');
+						}
+					});
 				});
 				this._menuCommandIds = [manageId, settingsId, clearId, langId].filter(Boolean);
 			} catch { /* Tampermonkey menu may be unavailable in some envs */ }

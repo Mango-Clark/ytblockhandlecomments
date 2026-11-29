@@ -27,7 +27,7 @@ test('pair result details preserve collapsed state across rerender', () => {
 	const manager = new api.BlockListManager({});
 	const container = document.createElement('div');
 	const stats = {
-		items: [{ handle: '@alpha', outcome: 'created', uid: 'UC1234567890' }]
+		items: [{ handle: '@alpha', outcome: 'created', ucid: 'UC1234567890' }]
 	};
 
 	manager._renderPairResultList(container, stats);
@@ -38,6 +38,48 @@ test('pair result details preserve collapsed state across rerender', () => {
 	manager._renderPairResultList(container, stats);
 
 	assert.equal(container.querySelector('details').open, false);
+});
+
+test('pair result pagination explains a single page and navigates multiple pages', () => {
+	const { api, document } = loadUserscript();
+	const manager = new api.BlockListManager({ settings: { isLowPerformanceMode: () => true } });
+	const container = document.createElement('div');
+	const stats = { items: Array.from({ length: 125 }, (_: unknown, index: number) => ({ handle: `@user${index}`, outcome: index < 2 ? 'failed' : 'created' })) };
+	manager._renderPairResultList(container, stats);
+	assert.equal(container.querySelector('[data-action="previous-page"]').disabled, true);
+	container.querySelector('[data-action="next-page"]').click();
+	assert.match(container.querySelector('.tm-result-list').textContent, /@user50/);
+	container.querySelector('[data-action="next-page"]').click();
+	assert.equal(container.querySelector('.tm-result-list').children.length, 25);
+	assert.equal(container.querySelector('[data-action="next-page"]').disabled, true);
+	container.querySelector('[data-action="previous-page"]').click();
+	assert.match(container.querySelector('.tm-result-list').textContent, /@user50/);
+	const filter = container.querySelector('select');
+	filter.value = 'failed';
+	filter.dispatchEvent({ type: 'change' });
+	assert.equal(container.querySelector('.tm-result-list').children.length, 2);
+	assert.equal(container.querySelector('[data-action="previous-page"]').disabled, true);
+	assert.equal(container.querySelector('[data-action="next-page"]').disabled, true);
+	assert.ok(container.querySelector('.tm-pagination').textContent.includes(api.t('pageSingleHelp')));
+});
+
+test('pair results label attempted lookup directions without guessing old results', () => {
+	const { api, document, setLang } = loadUserscript();
+	const manager = new api.BlockListManager({});
+	const container = document.createElement('div');
+	const stats = { items: [
+		{ handle: '@created', outcome: 'created', direction: 'handle-to-ucid' },
+		{ handle: '@failed', outcome: 'failed', direction: 'ucid-to-handle' },
+		{ handle: '@legacy', outcome: 'failed' }
+	] };
+	for (const language of ['ko', 'en']) {
+		setLang(language);
+		manager._renderPairResultList(container, stats);
+		const rows = container.querySelector('.tm-result-list').children;
+		assert.ok(rows[0].textContent.includes(api.t('pairDirectionCreate')));
+		assert.ok(rows[1].textContent.includes(api.t('pairDirectionUpdate')));
+		assert.equal(rows[2].children.length, 1);
+	}
 });
 
 test('pair result helpers filter, sort, and extract failed handles', () => {
@@ -147,7 +189,7 @@ test('manager list row renderer preserves selection and pair metadata', () => {
 		pageSize: 100,
 		pairBusy: false,
 		isBusy: () => false,
-		getPairStatus: () => ({ code: 'paired', pair: { uid: 'UC1234567890', source: 'manual' } }),
+		getPairStatus: () => ({ code: 'paired', pair: { ucid: 'UC1234567890', source: 'manual' } }),
 		formatDate: () => '2026-01-01',
 		makeBadge: (code: string) => Object.assign(document.createElement('span'), { textContent: code }),
 		createMetaLine: (text: string) => Object.assign(document.createElement('span'), { textContent: text }),
@@ -209,7 +251,7 @@ test('pair result rendering keeps manager wrapper overrides', () => {
 	const { api, document } = loadUserscript();
 	const manager = new api.BlockListManager({});
 	manager._getPairOutcomeLabel = () => 'Overridden outcome';
-	manager._getPairResultItems = () => [{ outcome: 'created', handle: '@wrapped', uid: 'UC1234567890' }];
+	manager._getPairResultItems = () => [{ outcome: 'created', handle: '@wrapped', ucid: 'UC1234567890' }];
 	manager._getFailedPairHandles = () => ['@wrapped-failed'];
 	manager._createMetaLine = (text: string) => Object.assign(document.createElement('div'), { textContent: `Overridden meta: ${text}` });
 	const container = document.createElement('div');
@@ -263,7 +305,7 @@ test('settings dialog groups related controls', () => {
 	manager.openSettings();
 	const titles = document.querySelectorAll('.tm-setting-group h4').map((node: any) => node.textContent);
 
-	assert.deepEqual(titles, ['매칭', '댓글 표시', '키워드 자동 처리', '로그', '표시 크기', '테마', '유지보수']);
+	assert.deepEqual(titles, ['매칭', '댓글 표시', '키워드 자동 처리', '페어링', 'YouTube Data API v3', '표시 / 테마', '로그 / 진단', '설정 초기화']);
 	assert.ok(document.querySelector('.tm-setting-group-matching'));
 	assert.equal(document.querySelectorAll('.tm-setting-group-matching').length, 1);
 	assert.match(document.querySelector('.tm-settings-panel').textContent, /키워드 매칭과 선택한 모든 동작을 한 번에 켜거나 끕니다/);
@@ -293,7 +335,7 @@ test('logging settings show grouped status, preview, and test output controls', 
 	manager.openSettings();
 	assert.deepEqual(
 		document.querySelectorAll('.tm-logging-subgroup h5').map((node: any) => node.textContent),
-		['출력 대상', '기록 상세도', '콘솔 표시 형식', '저장 로그 관리']
+		['출력 대상', '기록 상세도', '콘솔 표시 형식', '저장 로그 관리', 'Debug / Dev']
 	);
 	assert.match(document.querySelector('.tm-log-preview').textContent, /^\[YTCB\] Test log output$/);
 	assert.match(document.querySelector('.tm-settings-panel').textContent, /1\/500개 저장/);
@@ -463,6 +505,28 @@ test('logging settings persist independently and retain the configured level', (
 	assert.equal((gmStore.get('yt_comment_blocker_logs_v1') as any).entries[0].message, 'saved');
 	logger.clear();
 	assert.equal((gmStore.get('yt_comment_blocker_logs_v1') as any).entries.length, 0);
+});
+
+test('console debug and test output remain visible without the browser Verbose filter', () => {
+	const { api, context } = loadUserscript();
+	const calls: any[][] = [];
+	context.console = { log: (...args: any[]) => calls.push(args), debug: () => { throw new Error('Hidden browser debug output'); } };
+	const settings = new api.AppSettingsStorage();
+	const logger = new api.Logger(settings);
+	for (const level of ['error', 'warn', 'info', 'debug']) {
+		settings.setLogging({ consoleEnabled: true, fileEnabled: true, level });
+		assert.equal(logger.testOutput(), true);
+		assert.equal(logger.getEntries().at(-1).level, level);
+	}
+	assert.equal(calls.length, 4);
+	settings.setVerboseLevel(5);
+	logger.debug('Observer ready', { mode: 'watch', token: 'private' });
+	assert.equal(calls.length, 5);
+	assert.ok(calls[4].join(' ').includes('[DEBUG] Observer ready'));
+	assert.equal(calls[4].join(' ').includes('private'), false);
+	settings.setLogging({ level: 'warn' });
+	logger.debug('filtered');
+	assert.equal(calls.length, 5);
 });
 
 test('manager import boundary parses supported formats and reports persistence counts', () => {
@@ -963,8 +1027,6 @@ test('settings dialog confirms and resets app settings', async () => {
 	settings.setHandleCaseSensitive(true);
 	settings.setAutoAddRegexHandlesEnabled(true);
 	settings.setBlockMatchMode('pair');
-	settings.setPairUpdateUidCheckEnabled(true);
-	settings.setPairUpdateHandleLookupEnabled(false);
 	settings.setKeywordAutomation({
 		keywords: ['spam'],
 		fields: { commentText: false, handle: true, pinned: true },
@@ -974,15 +1036,14 @@ test('settings dialog confirms and resets app settings', async () => {
 	settings.setCommentBlockMode('placeholder-reveal');
 	settings.setFontSizeLevel(5);
 	settings.setLogging({ level: 'info' });
-	settings.setHandleLookupMethod('api');
+	settings.setPairLookupMethod('create', 'api');
 	storage.addHandle('@preserved');
 	apiConfig.setApiKey('test-key');
 	settings.setUiScaleLevel(1);
 
 	manager.openSettings();
-	const buttons = document.querySelectorAll('button');
-	const resetButton = buttons.find((button: any) => button.textContent === '설정 초기화');
-	assert.ok(resetButton.className.includes('danger'));
+	const resetButton = document.querySelector('#tm-settings-reset button.danger');
+	assert.equal(resetButton.textContent, api.t('resetSettings'));
 	resetButton.click();
 	const confirmation = document.querySelectorAll('.tm-dialog').at(-1);
 	assert.match(confirmation.textContent, /키워드 규칙과 동작, 로깅, 채널 조회/);
@@ -992,7 +1053,7 @@ test('settings dialog confirms and resets app settings', async () => {
 	await Promise.resolve();
 	assert.deepEqual(Array.from(settings.getKeywordAutomation().keywords), ['spam']);
 	assert.equal(settings.getLogging().level, 'info');
-	assert.equal(settings.getHandleLookupMethod(), 'api');
+	assert.equal(settings.getPairLookupMethod('create'), 'api');
 
 	resetButton.click();
 	document.querySelectorAll('.tm-dialog').at(-1).querySelectorAll('button')[1].click();
@@ -1001,15 +1062,13 @@ test('settings dialog confirms and resets app settings', async () => {
 	assert.equal(settings.isHandleCaseSensitive(), false);
 	assert.equal(settings.isAutoAddRegexHandlesEnabled(), false);
 	assert.equal(settings.getBlockMatchMode(), 'handle');
-	assert.equal(settings.isPairUpdateUidCheckEnabled(), false);
-	assert.equal(settings.isPairUpdateHandleLookupEnabled(), true);
 	assert.deepEqual(Array.from(settings.getKeywordAutomation().keywords), []);
 	assert.equal(settings.getDislikeMode(), 'none');
 	assert.equal(settings.getCommentBlockMode(), 'hide');
 	assert.equal(settings.getFontSizeLevel(), 3);
 	assert.equal(settings.getUiScaleLevel(), 3);
 	assert.equal(settings.getLogging().level, 'warn');
-	assert.equal(settings.getHandleLookupMethod(), 'scraper');
+	assert.equal(settings.getPairLookupMethod('create'), 'page');
 	assert.equal(storage.all()[0].value, '@preserved');
 	assert.equal(apiConfig.getApiKey(), 'test-key');
 });
@@ -1170,8 +1229,8 @@ test('settings dialog uses grouped task list layout', () => {
 
 	assert.ok(document.querySelector('.tm-settings-panel'));
 	assert.ok(document.querySelector('.tm-settings-intro').textContent.includes('자동으로 저장'));
-	assert.equal(document.querySelectorAll('.tm-settings-list > .tm-setting-group').length, 7);
-	assert.equal(document.querySelectorAll('.tm-setting-controls').length, 7);
+	assert.equal(document.querySelectorAll('.tm-settings-list > .tm-setting-group').length, 8);
+	assert.equal(document.querySelectorAll('.tm-setting-controls').length, 8);
 });
 
 test('settings options mark their default values', () => {
@@ -1229,40 +1288,43 @@ test('settings and block list keep saved and entered API keys outside the page D
 	const app = new api.App();
 	const button = (label: string) => document.querySelectorAll('button').find((item: any) => item.textContent === api.t(label));
 
-	for (const open of ['openSettings', 'openList']) {
-		app.manager[open]();
-		assert.equal(document.querySelector('input[type="password"]'), null);
-		assert.ok(document.body.textContent.includes(api.t('apiKeyStatusSaved')));
-		assert.ok(!document.body.textContent.includes(initialKey));
-		assert.equal(button('apiKeyTest').disabled, false);
+	app.manager.openList();
+	assert.equal(document.querySelector('input[type="password"]'), null);
+	assert.ok(!document.body.textContent.includes(initialKey));
+	assert.equal(button('apiKeySave'), undefined);
+	api.Dialog.closeAll();
 
-		context.prompt = (...args: unknown[]) => {
-			assert.deepEqual(args, [api.t('apiKeyPrompt')]);
-			return null;
-		};
-		button('apiKeySave').click();
-		assert.equal(app.apiConfig.getApiKey(), initialKey);
-		context.prompt = () => ' ';
-		button('apiKeySave').click();
-		assert.equal(app.apiConfig.getApiKey(), initialKey);
-		context.prompt = () => replacement;
-		button('apiKeySave').click();
-		assert.equal(app.apiConfig.getApiKey(), replacement);
-		assert.ok(!document.body.textContent.includes(replacement));
-		assert.ok(!document.body.textContent.includes('repl...7890'));
-		button('apiKeyClear').click();
-		assert.equal(app.apiConfig.hasApiKey(), false);
-		assert.equal(button('apiKeyTest').disabled, true);
-		app.apiConfig.setApiKey(initialKey);
-		api.Dialog.closeAll();
-	}
+	app.manager.openSettings();
+	assert.equal(document.querySelector('input[type="password"]'), null);
+	assert.ok(document.body.textContent.includes(api.t('apiKeyStatusSaved')));
+	assert.ok(!document.body.textContent.includes(initialKey));
+	assert.equal(button('apiKeyTest').disabled, false);
+
+	context.prompt = (...args: unknown[]) => {
+		assert.deepEqual(args, [api.t('apiKeyPrompt')]);
+		return null;
+	};
+	button('apiKeySave').click();
+	assert.equal(app.apiConfig.getApiKey(), initialKey);
+	context.prompt = () => ' ';
+	button('apiKeySave').click();
+	assert.equal(app.apiConfig.getApiKey(), initialKey);
+	context.prompt = () => replacement;
+	button('apiKeySave').click();
+	assert.equal(app.apiConfig.getApiKey(), replacement);
+	assert.ok(!document.body.textContent.includes(replacement));
+	assert.ok(!document.body.textContent.includes('repl...7890'));
+	button('apiKeyClear').click();
+	assert.equal(app.apiConfig.hasApiKey(), false);
+	assert.equal(button('apiKeyTest').disabled, true);
+	api.Dialog.closeAll();
 });
 
-test('manual pair actions require a key only for API lookup or stored UID verification', async () => {
+test('manual pair actions require a key only for the API lookup that will run', async () => {
 	const { api, document } = loadUserscript();
 	const app = new api.App();
 	app.storage.addHandle('@alpha');
-	app.settings.setHandleLookupFallbackApiEnabled(true);
+	app.settings.setPairLookupMethod('create', 'page-api');
 	const calls: [string, string[] | undefined][] = [];
 	app.runPairUpdate = async (mode: string, handles?: string[]) => {
 		calls.push([mode, handles && Array.from(handles)]);
@@ -1272,58 +1334,46 @@ test('manual pair actions require a key only for API lookup or stored UID verifi
 
 	app.manager.openSettings();
 	assert.equal(button('apiKeyTest').disabled, true);
-	assert.equal(button('pairCreate').disabled, false);
-	assert.equal(button('pairUpdate').disabled, false);
-	button('pairCreate').click();
-	await Promise.resolve();
-	await Promise.resolve();
-	await Promise.resolve();
-	assert.deepEqual(calls, [['create', undefined]]);
-	const lookup = document.querySelectorAll('select').find((item: any) => item.options.some((option: any) => option.value === 'scraper'));
-	lookup.value = 'api';
-	lookup.dispatchEvent({ type: 'change' });
-	assert.equal(button('pairCreate').disabled, true);
-	assert.equal(button('pairUpdate').disabled, true);
-	lookup.value = 'scraper';
-	lookup.dispatchEvent({ type: 'change' });
-	assert.equal(button('pairCreate').disabled, false);
-	assert.equal(button('pairUpdate').disabled, false);
+	assert.equal(button('pairCreate'), undefined);
 	api.Dialog.closeAll();
 
 	app.manager.openList();
 	const bulk = document.querySelectorAll('select').find((item: any) => item.options.some((option: any) => option.value === 'update'));
-	const selectHandle = () => {
-		const item = document.querySelector('.tm-item-check');
-		item.checked = true;
-		item.dispatchEvent({ type: 'change' });
-	};
 	assert.equal(button('pairCreate').disabled, false);
 	assert.equal(button('pairUpdate').disabled, false);
-	selectHandle();
+	button('pairCreate').click();
+	await new Promise(resolve => setTimeout(resolve, 0));
+	assert.deepEqual(calls, [['create', undefined]]);
+
+	const item = document.querySelector('.tm-item-check');
+	item.checked = true;
+	item.dispatchEvent({ type: 'change' });
 	bulk.value = 'update';
 	bulk.dispatchEvent({ type: 'change' });
 	assert.equal(button('execute').disabled, false);
 	button('execute').click();
-	await Promise.resolve();
-	await Promise.resolve();
-	await Promise.resolve();
+	await new Promise(resolve => setTimeout(resolve, 0));
 	assert.deepEqual(calls.at(-1), ['update', ['@alpha']]);
 
-	app.settings.setPairUpdateUidCheckEnabled(true);
+	app.settings.setPairLookupMethod('update', 'api');
 	app.refreshUiOnly();
+	assert.equal(button('pairUpdate').disabled, false);
 	assert.equal(button('execute').disabled, false);
-	app.pairStore.upsertPair({ handle: '@alpha', uid: 'UC1234567890', status: 'verified' });
+	app.storage.addId('UC1234567890');
+	app.pairStore.upsertPair({ handle: '@alpha', ucid: 'UC1234567890', status: 'verified' });
 	app.refreshAfterStorageChange();
 	assert.equal(button('pairUpdate').disabled, true);
 	assert.equal(button('execute').disabled, true);
-	bulk.value = 'create';
-	bulk.dispatchEvent({ type: 'change' });
-	assert.equal(button('pairCreate').disabled, false);
-	assert.equal(button('execute').disabled, false);
-	app.settings.setHandleLookupMethod('api');
+
+	app.storage.addHandle('@missing');
+	app.settings.setPairLookupMethod('create', 'api');
 	app.refreshUiOnly();
 	assert.equal(button('pairCreate').disabled, true);
-	assert.equal(button('execute').disabled, true);
+	app.apiConfig.setApiKey('test-key');
+	app.refreshUiOnly();
+	assert.equal(button('pairCreate').disabled, false);
+	assert.equal(button('pairUpdate').disabled, false);
+	assert.equal(button('execute').disabled, false);
 	api.Dialog.closeAll();
 });
 
@@ -1332,13 +1382,11 @@ test('a fresh pair does not block keyless refresh of other handles', () => {
 	const app = new api.App();
 	app.storage.addHandle('@fresh');
 	app.storage.addHandle('@missing');
-	app.pairStore.upsertPair({ handle: '@fresh', uid: 'UC1234567890', status: 'verified', verifiedAt: Date.now() });
-	app.settings.setPairUpdateUidCheckEnabled(true);
+	app.storage.addId('UC1234567890');
+	app.pairStore.upsertPair({ handle: '@fresh', ucid: 'UC1234567890', status: 'verified', verifiedAt: Date.now() });
+	app.settings.setPairLookupMethod('update', 'api');
 	const updateButton = () => document.querySelectorAll('button').find((item: any) => item.textContent === api.t('pairUpdate'));
 
-	app.manager.openSettings();
-	assert.equal(updateButton().disabled, false);
-	api.Dialog.closeAll();
 	app.manager.openList();
 	assert.equal(updateButton().disabled, false);
 
@@ -1352,8 +1400,10 @@ test('a fresh pair does not block keyless refresh of other handles', () => {
 	const execute = document.querySelectorAll('button').find((item: any) => item.textContent === api.t('execute'));
 	assert.equal(execute.disabled, true);
 
-	app.settings.setHandleLookupInterval('always');
-	app.refreshUiOnly();
+	app.manager.openSettings('pairing');
+	const interval = document.querySelector('[data-setting="handle-lookup-interval"]');
+	interval.value = 'always';
+	interval.dispatchEvent({ type: 'change' });
 	assert.equal(updateButton().disabled, true);
 	api.Dialog.closeAll();
 });
@@ -1396,7 +1446,7 @@ test('api busy state shows a loading bar', () => {
 	resolveTest({ category: 'ok', message: 'ok', httpStatus: 200 });
 });
 
-test('settings tracks overlapping API tests and pair work to completion independently', async () => {
+test('settings and list track overlapping API tests and pair work independently', async () => {
 	for (const first of ['api', 'pair']) {
 		const { api, document } = loadUserscript();
 		const app = new api.App();
@@ -1410,12 +1460,11 @@ test('settings tracks overlapping API tests and pair work to completion independ
 			finishPair = () => resolve({ created: 0, refreshed: 0, failed: 0, mismatches: 0, skipped: 0, addedIds: 0, items: [] });
 		});
 		app.manager.openSettings();
-		const buttons = document.querySelectorAll('button');
-		const testButton = buttons.find((button: any) => button.textContent === api.t('apiKeyTest'));
-		const createButton = buttons.find((button: any) => button.textContent === api.t('pairCreate'));
-		const [apiProgress, pairProgress] = document.querySelectorAll('.tm-progress');
-
+		const testButton = document.querySelectorAll('button').find((button: any) => button.textContent === api.t('apiKeyTest'));
 		testButton.click();
+		app.manager.openList();
+		const createButton = document.querySelectorAll('button').find((button: any) => button.textContent === api.t('pairCreate'));
+		const [apiProgress, pairProgress] = document.querySelectorAll('.tm-progress');
 		createButton.click();
 		assert.equal(apiProgress.hidden, false);
 		assert.equal(pairProgress.hidden, false);
@@ -1439,12 +1488,13 @@ test('settings tracks overlapping API tests and pair work to completion independ
 	}
 });
 
-test('closing the list invalidates a pending API result before reopening', async () => {
+test('closing settings invalidates a pending API result before reopening', async () => {
 	const { api, document } = loadUserscript();
 	const settings = new api.AppSettingsStorage();
 	const storage = new api.StorageV2(settings);
 	const pairStore = new api.PairMetaStorage(settings);
 	const apiConfig = new api.ApiConfigStorage();
+	apiConfig.setApiKey('test-key');
 	let resolveTest: any = null;
 	const manager = new api.BlockListManager({
 		settings,
@@ -1457,14 +1507,14 @@ test('closing the list invalidates a pending API result before reopening', async
 		testApiKey: () => new Promise(resolve => { resolveTest = resolve; })
 	});
 
-	manager.openList();
+	manager.openSettings();
 	document.querySelectorAll('button').find((button: any) => button.textContent === 'API 키 테스트').click();
 	api.Dialog.closeAll('close');
 	resolveTest({ category: 'ok', message: 'late result', httpStatus: 200 });
 	await Promise.resolve();
 	await Promise.resolve();
 
-	manager.openList();
+	manager.openSettings();
 	const progress = document.querySelector('.tm-progress');
 	assert.equal(progress.hidden, true);
 	assert.equal(document.querySelectorAll('.tm-dialog').length, 1);

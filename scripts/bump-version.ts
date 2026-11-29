@@ -1,14 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { buildGeneratedFiles, documentOutputs, parseVersion, publishGeneratedFiles, readVersion, releaseHookLockEnv, releaseLockPath, withGeneratedOutputLock } from './build-userscript.ts';
+import { buildGeneratedFiles, documentOutputs, findOutdatedGeneratedFiles, parseVersion, publishGeneratedFiles, readVersion, releaseHookLockEnv, releaseLockPath, withGeneratedOutputLock } from './build-userscript.ts';
 
 const __dirname = path.dirname(path.resolve(process.argv[1] || 'scripts/bump-version.ts'));
 const root = path.resolve(__dirname, '..');
 const today = new Date().toISOString().slice(0, 10);
 
-const releaseFlags = ['--check', '--force-version', '--ff-master', '--push-master'];
-const usage = 'Usage: npm run bump:version -- <MAJOR.MINOR.PATCH> [--check] [--force-version] [--ff-master] [--push-master]';
+const releaseFlags = ['--check', '--force-version', '--ff-master', '--push-master', '--resume-dev'];
+const usage = 'Usage: npm run bump:version -- <MAJOR.MINOR.PATCH> [--check] [--force-version] [--ff-master] [--push-master] [--resume-dev]';
 
 export const parseReleaseArgs = (args: string[]) => {
 	const flags = new Set<string>();
@@ -26,9 +26,13 @@ export const parseReleaseArgs = (args: string[]) => {
 		}
 	}
 	if (!version) throw new Error(usage);
+	const check = flags.has('--check');
+	const resumeDevelopment = flags.has('--resume-dev');
+	if (check && resumeDevelopment) throw new Error('--resume-dev cannot be combined with --check.');
 	return {
 		version,
-		check: flags.has('--check'),
+		check,
+		resumeDevelopment,
 		forceVersion: flags.has('--force-version'),
 		fastForwardMaster: flags.has('--ff-master') || flags.has('--push-master'),
 		pushMaster: flags.has('--push-master')
@@ -36,8 +40,8 @@ export const parseReleaseArgs = (args: string[]) => {
 };
 
 export const compareVersions = (left: string, right: string): number => {
-	const leftParts = left.split('.').map(BigInt);
-	const rightParts = right.split('.').map(BigInt);
+	const leftParts = left.replace(/\+$/, '').split('.').map(BigInt);
+	const rightParts = right.replace(/\+$/, '').split('.').map(BigInt);
 	for (let index = 0; index < leftParts.length; index += 1) {
 		if (leftParts[index] < rightParts[index]) return -1;
 		if (leftParts[index] > rightParts[index]) return 1;
@@ -73,7 +77,7 @@ export const releasePushCommand = (tag: string, pushMaster: boolean): string[] =
 ];
 
 export const buildFreshUnreleased = (file: string): string => {
-	const emptyEntry = file.endsWith('.ko.md') ? '없음' : 'None';
+	const emptyEntry = file.replaceAll('\\', '/').includes('/ko-kr/') ? '없음' : 'None';
 	const sections = CHANGELOG_SECTIONS
 		.map(section => `### ${section}\n\n- ${emptyEntry}`)
 		.join('\n\n');
@@ -118,18 +122,18 @@ export const releaseChangelog = (text: string, file: string, releaseVersion: str
 	return text.slice(0, match.index) + freshUnreleased + '\n\n' + releaseSection + text.slice(match.index + match[0].length);
 };
 
-const versionFiles = (version: string): VersionFile[] => [
+const versionFiles = (version: string, check: boolean): VersionFile[] => [
 	{
 		path: 'VERSION',
-		replace: () => `${version}\n`
+		replace: text => check && text.trim() === `${version}+` ? text : `${version}\n`
 	},
 	{
 		path: 'src/template/docs/CHANGELOG.md',
 		replace: (text) => releaseChangelog(text, 'src/template/docs/CHANGELOG.md', version)
 	},
 	{
-		path: 'src/template/docs/CHANGELOG.ko.md',
-		replace: (text) => releaseChangelog(text, 'src/template/docs/CHANGELOG.ko.md', version)
+		path: 'src/template/docs/ko-kr/CHANGELOG.md',
+		replace: (text) => releaseChangelog(text, 'src/template/docs/ko-kr/CHANGELOG.md', version)
 	},
 	{
 		path: 'src/template/docs/TODO.md',
@@ -173,19 +177,19 @@ const ensureMasterCanFastForward = () => {
 	const masterWorktree = findOtherMasterWorktree(runGit(['worktree', 'list', '--porcelain', '-z'], 'pipe'), currentPath);
 	if (masterWorktree) throw new Error('Aborted before release because master is checked out at ' + masterWorktree);
 	try {
-		runGit(['merge-base', '--is-ancestor', 'master', 'dev'], 'pipe');
+		runGit(['merge-base', '--is-ancestor', 'refs/heads/master', 'refs/heads/dev'], 'pipe');
 	} catch {
 		printMasterFastForwardInstructions();
 		throw new Error('Aborted before release because master cannot fast-forward to dev.');
 	}
 };
 
-const fastForwardMaster = () => {
+const fastForwardMaster = (versionTag: string) => {
 	try {
-		runGit(['fetch', '--no-tags', '--no-write-fetch-head', '--no-recurse-submodules', '.', 'refs/heads/dev:refs/heads/master']);
-	} catch {
-		printMasterFastForwardInstructions();
-		throw new Error('Aborted because master cannot fast-forward to dev.');
+		const releaseCommit = runGit(['rev-parse', `refs/tags/${versionTag}^{commit}`], 'pipe').trim();
+		runGit(['fetch', '--no-tags', '--no-write-fetch-head', '--no-recurse-submodules', '.', `${releaseCommit}:refs/heads/master`]);
+	} catch (error) {
+		throw new Error(`Aborted because master cannot fast-forward to ${versionTag}.`, { cause: error });
 	}
 };
 
@@ -194,7 +198,7 @@ const ensureCleanWorktree = () => {
 	if (status) throw new Error('Working tree must be clean before bumping version.');
 };
 
-const collectVersionChanges = (version: string, check = false) => versionFiles(version).flatMap(item => {
+const collectVersionChanges = (version: string, check = false) => versionFiles(version, check).flatMap(item => {
 	if (check && item.writeOnly) return [];
 	const fullPath = path.join(root, item.path);
 	const before = fs.readFileSync(fullPath, 'utf8').replace(/\r\n/g, '\n');
@@ -202,32 +206,57 @@ const collectVersionChanges = (version: string, check = false) => versionFiles(v
 	return after === before ? [] : [{ path: fullPath, content: after }];
 });
 
-const release = async ({ version, forceVersion, fastForwardMaster: promoteMaster, pushMaster }: ReturnType<typeof parseReleaseArgs>) => {
+const release = async ({ version, forceVersion, resumeDevelopment, fastForwardMaster: promoteMaster, pushMaster }: ReturnType<typeof parseReleaseArgs>) => {
 	const versionTag = `v${version}`;
 	await withGeneratedOutputLock(() => {
 		ensureCleanWorktree();
-		const devVersion = parseVersion(runGit(['show', 'refs/heads/dev:VERSION'], 'pipe'));
-		assertVersionNotDowngraded(version, devVersion, forceVersion);
-		const existingTag = runGit(['tag', '--list', versionTag], 'pipe').trim();
-		if (existingTag) throw new Error(`Tag already exists: ${versionTag}`);
+		const devVersion = parseVersion(runGit(['show', 'refs/heads/dev:VERSION'], 'pipe'), true);
+		const tagExists = runGit(['tag', '--list', versionTag], 'pipe').trim();
+		if (resumeDevelopment) {
+			if (!tagExists || devVersion !== version ||
+				runGit(['rev-parse', 'refs/heads/dev'], 'pipe').trim() !== runGit(['rev-parse', `refs/tags/${versionTag}^{commit}`], 'pipe').trim()) {
+				throw new Error('--resume-dev requires a clean dev checkout at the existing release tag and plain release VERSION.');
+			}
+		} else {
+			assertVersionNotDowngraded(version, devVersion, forceVersion);
+			if (tagExists) throw new Error(`Tag already exists: ${versionTag}`);
+		}
 		if (promoteMaster) ensureMasterCanFastForward();
 	});
 	ensureReleaseBranch();
 
+	if (!resumeDevelopment) {
+		await withGeneratedOutputLock(async () => {
+			ensureCleanWorktree();
+			const changes = collectVersionChanges(version);
+			const sources = new Map(changes.map(file => [file.path, file.content]));
+			publishGeneratedFiles([...changes, ...await buildGeneratedFiles(version, sources)]);
+			runGit(['add', ...releaseFiles]);
+		});
+		runGit(['commit', '-m', `chore: bump version to ${version}`]);
+		runGit(['tag', versionTag]);
+	}
+
+	const development = `${version}+`;
 	await withGeneratedOutputLock(async () => {
 		ensureCleanWorktree();
-		const changes = collectVersionChanges(version);
-		const sources = new Map(changes.map(file => [file.path, file.content]));
-		publishGeneratedFiles([...changes, ...await buildGeneratedFiles(version, sources)]);
-		runGit(['add', ...releaseFiles]);
+		if (resumeDevelopment && (
+			collectVersionChanges(version, true).length ||
+			findOutdatedGeneratedFiles(await buildGeneratedFiles(version)).length
+		)) throw new Error('Cannot resume from a release tag with outdated version files or generated output.');
+		try {
+			const generated = await buildGeneratedFiles(development);
+			publishGeneratedFiles([{ path: path.join(root, 'VERSION'), content: development + '\n' }, ...generated]);
+		} catch (error) {
+			throw new Error(`Development build failed after release ${versionTag}. Inspect the worktree; when clean, retry with npm run bump:version -- ${version} -- --resume-dev.`, { cause: error });
+		}
+		runGit(['add', 'VERSION', 'ytblockhandlecomments.js', ...documentOutputs]);
 	});
-
-	runGit(['commit', '-m', `chore: bump version to ${version}`]);
-	runGit(['tag', versionTag]);
-	if (promoteMaster) fastForwardMaster();
+	runGit(['commit', '-m', `chore: resume development after ${version}`]);
+	if (promoteMaster) fastForwardMaster(versionTag);
 	runGit(releasePushCommand(versionTag, pushMaster));
 	const refs = pushMaster ? 'origin/dev, origin/master, and tag' : 'origin/dev and tag';
-	console.log(`Bumped ${version}, committed, tagged ${versionTag}, and pushed ${refs}.`);
+	console.log(`Released ${version}, tagged ${versionTag}, resumed dev at ${development}, and pushed ${refs}.`);
 };
 
 const main = async () => {

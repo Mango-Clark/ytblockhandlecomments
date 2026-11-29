@@ -50,7 +50,7 @@ test('releaseChangelog resets English Unreleased sections without duplicates', (
 });
 
 test('releaseChangelog resets Korean Unreleased sections with Korean empty text', () => {
-	const result = releaseChangelog(makeChangelog('없음'), 'docs/CHANGELOG.ko.md', '0.2.0', '2026-06-24');
+	const result = releaseChangelog(makeChangelog('없음'), 'docs/ko-kr/CHANGELOG.md', '0.2.0', '2026-06-24');
 	const unreleased = result.slice(result.indexOf('## [Unreleased]'), result.indexOf('## [0.2.0]'));
 
 	assert.match(unreleased, /### Added\n\n- 없음\n\n### Changed/);
@@ -61,11 +61,12 @@ test('releaseChangelog resets Korean Unreleased sections with Korean empty text'
 
 test('release arguments keep master promotion opt-in and allow the npm separator', () => {
 	assert.deepEqual(parseReleaseArgs(['1.3.1']), {
-		version: '1.3.1', check: false, forceVersion: false, fastForwardMaster: false, pushMaster: false
+		version: '1.3.1', check: false, resumeDevelopment: false, forceVersion: false, fastForwardMaster: false, pushMaster: false
 	});
 	assert.deepEqual(parseReleaseArgs(['1.3.1', '--', '--check', '--force-version']), {
-		version: '1.3.1', check: true, forceVersion: true, fastForwardMaster: false, pushMaster: false
+		version: '1.3.1', check: true, resumeDevelopment: false, forceVersion: true, fastForwardMaster: false, pushMaster: false
 	});
+	assert.equal(parseReleaseArgs(['1.3.1', '--', '--resume-dev']).resumeDevelopment, true);
 	assert.equal(parseReleaseArgs(['1.3.1', '--ff-master']).fastForwardMaster, true);
 	assert.equal(parseReleaseArgs(['1.3.1', '--ff-master']).pushMaster, false);
 	assert.equal(parseReleaseArgs(['1.3.1', '--push-master']).fastForwardMaster, true);
@@ -79,6 +80,8 @@ test('release rejects unknown options, duplicate arguments, and invalid versions
 	assert.throws(() => parseReleaseArgs(['1.3.1', '--check', '1.3.2']), /Unexpected release argument: 1\.3\.2/);
 	assert.throws(() => parseReleaseArgs(['1.3.1', '--check', '--check']), /Unexpected release argument: --check/);
 	assert.throws(() => parseReleaseArgs(['1.3.01']), /Invalid VERSION/);
+	assert.throws(() => parseReleaseArgs(['1.3.1+']), /Invalid VERSION/);
+	assert.throws(() => parseReleaseArgs(['1.3.1', '--resume-dev', '--check']), /cannot be combined/);
 	assert.throws(() => parseReleaseArgs(['--check']), /Usage:/);
 });
 
@@ -102,6 +105,8 @@ test('release stages explicit files and publishes all requested refs atomically'
 	assert.ok(releaseFiles.includes('VERSION'));
 	assert.ok(releaseFiles.includes('src/template/docs/CHANGELOG.md'));
 	assert.ok(releaseFiles.includes('docs/CHANGELOG.md'));
+	assert.ok(releaseFiles.includes('src/template/docs/ko-kr/CHANGELOG.md'));
+	assert.ok(releaseFiles.includes('docs/ko-kr/CHANGELOG.md'));
 	assert.deepEqual(releasePushCommand('v1.5.1', false), [
 		'push', '--atomic', 'origin', 'refs/heads/dev', 'refs/tags/v1.5.1'
 	]);
@@ -112,7 +117,9 @@ test('release stages explicit files and publishes all requested refs atomically'
 
 test('version downgrade needs explicit force option', () => {
 	assert.ok(compareVersions('1.5.1', '1.5.0') > 0);
-	assert.equal(compareVersions('1.5.0', '1.5.0'), 0);
+	assert.equal(compareVersions('1.5.0', '1.5.0+'), 0);
+	assert.ok(compareVersions('1.5.1', '1.5.0+') > 0);
+	assert.throws(() => assertVersionNotDowngraded('1.4.9', '1.5.0+'), /Version downgrade blocked/);
 	assert.ok(compareVersions('1.5.9007199254740993', '1.5.9007199254740992') > 0);
 	assert.throws(() => assertVersionNotDowngraded('1.4.9', '1.5.0'), /Version downgrade blocked/);
 	assert.doesNotThrow(() => assertVersionNotDowngraded('1.4.9', '1.5.0', true));

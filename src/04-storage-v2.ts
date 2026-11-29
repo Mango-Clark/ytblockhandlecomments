@@ -261,10 +261,7 @@ type RuleRevision = { clock: number; writer: string };
 		hasHandleRuleRevision(handle: string, revision: RuleRevision): boolean {
 			return this._compareRevision(this.getHandleRuleRevision(handle), revision) === 0;
 		}
-		isHandleRuleCurrent(handle: string, revision: RuleRevision) {
-			if (!this.hasHandleRuleRevision(handle, revision) || !this.getReadStatus().ok) return false;
-			// A remote removal can be stored before this tab receives its change listener event.
-			const raw = this._getGM<any>(this.KEY_V2, null);
+		_rawHandleRuleMatches(raw: any, handle: string, revision: RuleRevision): boolean {
 			if (raw?.version !== 2 || !Array.isArray(raw.items)) return false;
 			if (raw.sync?.clear && this._compareRevision(revision, this._normalizeRevision(raw.sync.clear)) <= 0) return false;
 			const key = `h:${handle}`;
@@ -279,9 +276,41 @@ type RuleRevision = { clock: number; writer: string };
 			return this._compareRevision(this._normalizeRevision(null, Number(raw.updatedAt) || 0), revision) === 0
 				&& raw.items.some((item: BlockItem) => getItemKey(item) === key);
 		}
+		refreshForHandleRule(handle: string, revision: RuleRevision): 'current' | 'stale' | 'failed' {
+			if (!this.hasHandleRuleRevision(handle, revision)) return 'stale';
+			let matches = true;
+			// Check the persisted rule before merging a snapshot whose listener may be delayed.
+			const refreshed = this.refreshFromStorage(raw => {
+				matches = this._rawHandleRuleMatches(raw, handle, revision);
+				return matches;
+			});
+			if (!matches) return 'stale';
+			if (!refreshed) return 'failed';
+			return this.hasHandleRuleRevision(handle, revision) ? 'current' : 'stale';
+		}
 		all(): BlockItem[] { this._refreshMatching(); return this._items.slice(); }
 		allStoredRules(): BlockItem[] { return this._normalizeItems(this._activeItems(), true); }
 		restoreRules(items: BlockItem[]): boolean { return this._arraysEqual(this._saveV2(items, true), items); }
+		refreshFromStorage(accept?: (value: any) => boolean): boolean {
+			const result = this._readGM<any>(this.KEY_V2, null);
+			if (result.status === 'failed') return false;
+			this._lastSaveError = null;
+			if (accept && !accept(result.value)) return false;
+			if (result.status === 'present') {
+				if (!result.value || result.value.version !== 2 || !Array.isArray(result.value.items)) return false;
+				this.mergeRemote(result.value);
+			}
+			return !this.getLastSaveError();
+		}
+		restoreTouchedItems(previousItems: BlockItem[], expected: Map<string, string>): PersistenceResult<BlockItem[]> {
+			if (!this.refreshFromStorage()) return { ok: false, value: this.all(), error: new Error('Unable to refresh block rules before rollback') };
+			const keys = new Set(Array.from(expected).filter(([key, entry]) => JSON.stringify(this._entries[key]) === entry).map(([key]) => key));
+			const restored = this.restoreRules([
+				...this.allStoredRules().filter(item => !keys.has(getItemKey(item) || '')),
+				...previousItems.filter(item => keys.has(getItemKey(item) || ''))
+			]);
+			return { ok: restored, value: this.all(), error: this.getLastSaveError() };
+		}
 		setAll(items: any[]) { return this._saveV2(items); }
 		setAllResult(items: any[]): PersistenceResult<BlockItem[]> {
 			this._refreshMatching();

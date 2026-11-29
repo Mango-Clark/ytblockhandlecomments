@@ -1,4 +1,4 @@
-import { getItemKey, REGEX_MATCH_INITIAL_LIMIT, REGEX_MATCH_PAGE_SIZE, t, type BlockItem } from './02-utils-i18n.ts';
+import { getItemKey, PAIR_STALE_MS, REGEX_MATCH_INITIAL_LIMIT, REGEX_MATCH_PAGE_SIZE, t, type BlockItem } from './02-utils-i18n.ts';
 
 export type ManagerListState = {
 	selection: Set<string>;
@@ -71,6 +71,12 @@ export function renderManagerPagination(container: HTMLElement, page: number, to
 	const status = document.createElement('span');
 	status.setAttribute('aria-live', 'polite');
 	status.textContent = t('pageStatus', page + 1, pages, total);
+	if (pages === 1) {
+		const hint = t('pageSingleHelp');
+		status.textContent += ' · ' + hint;
+		previous.title = hint;
+		next.title = hint;
+	}
 	previous.addEventListener('click', () => onChange(page - 1));
 	next.addEventListener('click', () => onChange(page + 1));
 	container.className = 'tm-inline-actions tm-pagination';
@@ -172,13 +178,34 @@ export function renderManagerListRows(items: BlockItem[], context: ManagerListRo
 		if (item.type === 'handle') {
 			const status = context.getPairStatus(item.value, context.viewState.blockedIds);
 			badges.appendChild(context.makeBadge(status.code));
-			if (status.pair?.uid) meta.appendChild(context.createMetaLine(t('metaUid', status.pair.uid)));
+			const pair = status.pair;
+			let reason = '';
+			if (status.code === 'stale') reason = t('pairStateStaleReason', PAIR_STALE_MS / (24 * 60 * 60 * 1000));
+			if (status.code === 'mismatch') {
+				const differingIds = pair?.ucid && pair.lastResolvedUcid && pair.ucid !== pair.lastResolvedUcid;
+				reason = t(differingIds ? 'pairStateMismatchIdsReason' : 'pairStateMismatchStoredReason');
+				if (!differingIds) reason += ' ' + t('pairStateReasonUnavailable');
+			}
+			if (status.code === 'unverified') {
+				if (!pair?.ucid) reason = t('pairStateMissingUcidReason');
+				else if (!Number.isFinite(pair.verifiedAt) || pair.verifiedAt <= 0) reason = t('pairStateMissingTimeReason');
+				else {
+					reason = t('pairStateUnverifiedStoredReason');
+					reason += ' ' + t('pairStateReasonUnavailable');
+				}
+			}
+			if (reason) {
+				const explanation = context.createMetaLine(t('pairStateReasonLabel', reason));
+				explanation.className = 'tm-pair-state-reason';
+				meta.appendChild(explanation);
+			}
+			if (status.pair?.ucid) meta.appendChild(context.createMetaLine(t('metaUcid', status.pair.ucid)));
 			if (status.pair?.verifiedAt) meta.appendChild(context.createMetaLine(t('metaVerifiedAt', context.formatDate(status.pair.verifiedAt))));
-			if (status.pair?.lastResolvedUid && status.pair.lastResolvedUid !== status.pair.uid) meta.appendChild(context.createMetaLine(t('metaResolvedUid', status.pair.lastResolvedUid)));
+			if (status.pair?.lastResolvedUcid && status.pair.lastResolvedUcid !== status.pair.ucid) meta.appendChild(context.createMetaLine(t('metaResolvedUcid', status.pair.lastResolvedUcid)));
 			if (status.pair?.source) meta.appendChild(context.createMetaLine(t('metaSource', status.pair.source)));
 			if (status.pair?.lastError) meta.appendChild(context.createMetaLine(t('metaError', status.pair.lastError)));
 		} else if (item.type === 'id') {
-			badges.appendChild(context.makeBadge('uid'));
+			badges.appendChild(context.makeBadge('ucid'));
 		} else if (item.type === 'regex') {
 			badges.appendChild(context.makeBadge('regex'));
 			const regexSummary = document.createElement('div');

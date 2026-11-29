@@ -2,6 +2,7 @@ import {
 	COMMENTS_HOST_SELECTOR,
 	HIDEABLE_COMMENT_SELECTOR,
 	getHandleCompareKey,
+	getLang,
 	safeRegexTest,
 	t,
 	validateRegexSpec,
@@ -71,7 +72,7 @@ import { Extractor } from './09-extractor.ts';
 			this._idSet.clear(); this._handleSet.clear(); this._regexes = [];
 			const blockMatchMode = this.settings?.getBlockMatchMode?.() || 'handle';
 			this._blockMatchMode = blockMatchMode;
-			const useUidDetection = blockMatchMode === 'pair' && this.pairStore.isUidDetectionEnabled();
+			const useUcidDetection = blockMatchMode === 'pair' && this.pairStore.isUcidDetectionEnabled();
 			const caseSensitive = this.settings?.isHandleCaseSensitive?.() || false;
 			this._caseSensitive = caseSensitive;
 			this._autoAddRegexHandlesEnabled = !!this.settings?.isAutoAddRegexHandlesEnabled?.();
@@ -86,7 +87,7 @@ import { Extractor } from './09-extractor.ts';
 			};
 			for (const it of this.storage.all()) {
 				if (it.type === 'id') {
-					if (useUidDetection) this._idSet.add(it.value);
+					if (useUcidDetection) this._idSet.add(it.value);
 				}
 				else if (it.type === 'handle') {
 					const key = getHandleCompareKey(it.value, caseSensitive);
@@ -279,6 +280,7 @@ import { Extractor } from './09-extractor.ts';
 				node.appendChild(placeholder);
 			}
 			const placeholderText = mode === 'placeholder-reveal' ? t('blockedCommentReveal') : t('blockedCommentPlaceholder');
+			placeholder.lang = getLang();
 			if (placeholder.textContent !== placeholderText) placeholder.textContent = placeholderText;
 			if (mode === 'placeholder-reveal' && !placeholder.__tmRevealBound) {
 				placeholder.__tmRevealBound = true;

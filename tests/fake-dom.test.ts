@@ -26,4 +26,12 @@ test('fake DOM supports class, data, and attribute operators', () => {
 	assert.equal(document.querySelector('a.primary[href^="/@"]'), link);
 	assert.equal(document.querySelector('a[href*="alpha"]'), link);
 	assert.equal(document.querySelector('[data-role="update"]'), link);
+
+	link.removeAttribute('class');
+	link.removeAttribute('data-role');
+	link.removeAttribute('href');
+	assert.equal(link.className, '');
+	assert.equal(link.dataset.role, undefined);
+	assert.equal(link.getAttribute('href'), null);
+	assert.equal(document.querySelector('[data-role="update"]'), null);
 });

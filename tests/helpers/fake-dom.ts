@@ -81,6 +81,7 @@ class FakeNode {
 		evt.target ||= this;
 		evt.currentTarget = this;
 		evt.preventDefault ||= () => { evt.defaultPrevented = true; };
+		evt.stopPropagation ||= () => {};
 		for (const handler of this._listeners.get(evt.type) || []) handler.call(this, evt);
 		return !evt.defaultPrevented;
 	}
@@ -180,6 +181,17 @@ class FakeElement extends FakeNode {
 		if (key.startsWith('data-')) {
 			const dataKey = key.slice(5).replace(/-([a-z])/g, (_m, ch) => ch.toUpperCase());
 			this.dataset[dataKey] = text;
+		}
+	}
+
+	removeAttribute(name: string) {
+		const key = String(name);
+		this.attributes.delete(key);
+		if (key === 'class') this.className = '';
+		if (key === 'id') this.id = '';
+		if (key.startsWith('data-')) {
+			const dataKey = key.slice(5).replace(/-([a-z])/g, (_m, ch) => ch.toUpperCase());
+			delete this.dataset[dataKey];
 		}
 	}
 

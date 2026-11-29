@@ -2,25 +2,55 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { LOCALES } from '../src/i18n/locales.ts';
 import { assertReleaseAllowsBuild, buildGeneratedFiles, documentOutputs, findOutdatedGeneratedFiles, publishGeneratedFiles, readVersion, replaceVersionTokens, root, withGeneratedOutputLock, type GeneratedFileOps } from '../scripts/build-userscript.ts';
 
 test('build reads VERSION and resolves version placeholders', () => {
 	const version = readVersion();
-	assert.match(version, /^\d+\.\d+\.\d+$/);
+	assert.match(version, /^\d+\.\d+\.\d+\+?$/);
 	assert.equal(replaceVersionTokens('v{{version}}', version), `v${version}`);
 });
 
 test('build generates userscript and all document outputs', async () => {
 	const files = await buildGeneratedFiles();
 	const outputPaths = files.map(file => file.path.replace(/\\/g, '/'));
-	const versionPattern = new RegExp(`@version\\s+${readVersion().replaceAll('.', '\\.')}\\b`);
+	const versionPattern = new RegExp(`@version\\s+${readVersion().replaceAll('.', '\\.').replaceAll('+', '\\+')}$`, 'm');
 
 	assert.ok(outputPaths.some(file => file.endsWith('/ytblockhandlecomments.js')));
 	for (const output of documentOutputs) assert.ok(outputPaths.some(file => file.endsWith(`/${output}`)));
 	for (const file of files) assert.doesNotMatch(file.content, /\{\{version\}\}/);
+	for (const locale of LOCALES) {
+		assert.equal(locale.readme, locale.code === 'en-us' ? 'README.md' : `docs/${locale.code}/README.md`);
+		const readme = files.find(file => file.path === path.join(root, locale.readme));
+		assert.ok(readme, locale.code);
+		const content = readme?.content || '';
+		assert.doesNotMatch(content, /\{\{(?:language_links|translation_contributors)\}\}/);
+		for (const language of LOCALES) {
+			const relative = path.posix.relative(path.posix.dirname(locale.readme), language.readme);
+			assert.ok(content.includes(`](${relative})`), `${locale.code}/${language.code}`);
+		}
+		assert.ok(content.includes('- 한국어 - Mango-Clark'));
+		assert.equal((content.match(/ - GPT-6\.1 Sol/g) || []).length, 8);
+		assert.doesNotMatch(content, /- English \(US\) -/);
+	}
 	const userscript = files.find(file => file.path.endsWith('ytblockhandlecomments.js'))?.content || '';
 	assert.match(userscript, versionPattern);
 	assert.match(userscript, /^\/\/ @exclude\s+https:\/\/www\.youtube\.com\/embed\*$/m);
+});
+
+
+test('VERSION accepts stable and development versions', () => {
+	const file = path.resolve('tests', `.version-${process.pid}.txt`);
+	try {
+		for (const version of ['1.5.4', '1.5.4+']) {
+			fs.writeFileSync(file, version, 'utf8');
+			assert.equal(readVersion(file), version);
+		}
+		for (const invalid of ['1.5.4++', '1.5.4+dev', 'v1.5.4', '1.5', '1.05.4+']) {
+			fs.writeFileSync(file, invalid, 'utf8');
+			assert.throws(() => readVersion(file), /Invalid VERSION/);
+		}
+	} finally { fs.rmSync(file, { force: true }); }
 });
 
 test('build preserves spaces in nested message and log templates', async () => {
@@ -39,6 +69,29 @@ test('generates release files from proposed sources without writing them', async
 	assert.match(changelog?.content || '', /^# Proposed release 2\.3\.4$/m);
 	assert.equal(readVersion(), version);
 	assert.equal(fs.readFileSync(template, 'utf8'), before);
+});
+
+
+test('stable and development bundles have separate userscript metadata', async () => {
+	const current = readVersion();
+	for (const [version, name, namespace, branch] of [
+		['2.3.4', 'YouTube Comment Blocker', 'YouTube_Comment_Blocker', 'master'],
+		['2.3.4+', 'YouTube Comment Blocker (Dev)', 'YouTube_Comment_Blocker_Dev', 'dev']
+	]) {
+		const [userscript, readme] = await buildGeneratedFiles(version);
+		const metadata = Object.fromEntries(userscript.content.split('\n').flatMap(line => {
+			const field = /^\/\/ @(\w+)\s+(.*)$/.exec(line);
+			return field ? [[field[1], field[2]]] : [];
+		}));
+		const url = `https://raw.githubusercontent.com/Mango-Clark/ytblockhandlecomments/refs/heads/${branch}/ytblockhandlecomments.js`;
+		assert.equal(metadata.name, name);
+		assert.equal(metadata.namespace, namespace);
+		assert.equal(metadata.version, version);
+		assert.equal(metadata.updateURL, url);
+		assert.equal(metadata.downloadURL, url);
+		assert.ok(readme.content.includes(`v${version}`));
+	}
+	assert.equal(readVersion(), current);
 });
 
 const withOutputFiles = (run: (files: Array<{ path: string; content: string }>) => void): void => {

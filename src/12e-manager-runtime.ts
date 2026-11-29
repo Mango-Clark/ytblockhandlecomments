@@ -2,7 +2,9 @@ import {
 	formatDateTime,
 	getApiTestCategoryLabel,
 	getItemKey,
-	getLang,
+	createLanguageSelect,
+	getLanguagePreference,
+	setLanguagePreference,
 	getScriptVersion,
 	isNonNull,
 	parseRegexLiteral,
@@ -23,6 +25,7 @@ import { createManagerListCacheController, createManagerListController, getManag
 import { createManagerApiController, refreshSettingsUi, saveManagerLoggingSettings } from './12b-manager-settings.ts';
 import { createManagerExport, downloadManagerExport, parseManagerImport, persistManagerImport } from './12c-manager-export.ts';
 import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel, getPairResultItems, renderManagerPairResultList, showManagerPairResultDialog } from './12d-manager-pairing.ts';
+import { createTimezonePicker } from './16-timezone-picker.ts';
 
 	/* ----------------------------------------------------------
 	 * 7. BlockListManager (UI + Import/Export)
@@ -47,8 +50,8 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 		_makeBadge(code: string) {
 			const badge = document.createElement('span');
 			badge.className = `tm-badge ${code}`;
-			const key = code === 'uid'
-				? 'badgeUid'
+			const key = code === 'ucid'
+				? 'badgeUcid'
 				: code === 'regex'
 					? 'badgeRegex'
 					: code === 'paired'
@@ -134,12 +137,10 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				createMetaLine: (text: any) => this._createMetaLine(text)
 			};
 		}
-		_canRunPairAction(mode: string, items?: BlockItem[]) {
+		_canRunPairAction(mode: 'create' | 'update', items?: BlockItem[]) {
 			if (this.app.apiConfig.hasApiKey()) return true;
-			if (this.app.settings.getHandleLookupMethod() === 'api') return false;
-			if (mode !== 'update') return true;
 			const handles = items?.filter(item => item.type === 'handle').map(item => item.value);
-			return !this.app.pairService.updateRequiresStoredUidCheck(handles);
+			return !this.app.pairService.manualRunRequiresApi(mode, handles);
 		}
 		_promptForApiKey() {
 			const key = window.prompt(t('apiKeyPrompt'));
@@ -407,14 +408,22 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				this._refreshUiOnly();
 			});
 		}
-		openSettings() {
+		openSettings(section = 'matching', returnToList = false) {
 			const markDefaultOption = (select: HTMLSelectElement, value: string | number) => {
 				const option = Array.from(select.options).find(item => item.value === String(value));
 				option?.classList.add('tm-default-option');
 			};
 			const defaultOptionText = (option: HTMLOptionElement, label: string) =>
 				option.classList.contains('tm-default-option') ? `${label} ${t('defaultOption')}` : label;
+			const makeSettingField = (label: HTMLElement, ...details: HTMLElement[]) => {
+				const field = document.createElement('div');
+				field.className = 'tm-setting-field';
+				label.className = label.querySelector('input')?.type === 'checkbox' ? 'tm-setting-label tm-setting-checkbox' : 'tm-setting-label';
+				field.append(label, ...details);
+				return field;
+			};
 			const body = document.createElement('div');
+			body.className = 'tm-settings-layout';
 			const settingsSection = document.createElement('section');
 			settingsSection.className = 'tm-section tm-settings-panel';
 			const settingsTitle = document.createElement('h3');
@@ -459,7 +468,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			const autoText = document.createElement('span');
 			autoLabel.append(autoToggle, autoText);
 			const autoHelp = document.createElement('p');
-			matchingControls.append(lowModeLabel, lowModeHelp, matchModeLabel, matchModeHelp, caseLabel, caseHelp, caseLegacy, autoLabel, autoHelp);
+			matchingControls.append(makeSettingField(lowModeLabel, lowModeHelp), makeSettingField(matchModeLabel, matchModeHelp), makeSettingField(caseLabel, caseHelp, caseLegacy), makeSettingField(autoLabel, autoHelp));
 			matchingGroup.append(matchingTitle, matchingControls);
 
 			const commentGroup = document.createElement('li');
@@ -489,7 +498,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			});
 			blockModeLabel.append(blockModeText, blockModeSelect);
 			const blockModeHelp = document.createElement('p');
-			commentControls.append(dislikeLabel, dislikeHelp, blockModeLabel, blockModeHelp);
+			commentControls.append(makeSettingField(dislikeLabel, dislikeHelp), makeSettingField(blockModeLabel, blockModeHelp));
 			commentGroup.append(commentTitle, commentControls);
 
 			const keywordGroup = document.createElement('li');
@@ -505,7 +514,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			keywordEnabledLabel.append(keywordEnabledToggle, keywordEnabledText);
 			const keywordEnabledHelp = document.createElement('p');
 			const openAutomationBtn = Object.assign(document.createElement('button'), { className: 'secondary' });
-			keywordControls.append(keywordEnabledLabel, keywordEnabledHelp, openAutomationBtn);
+			keywordControls.append(makeSettingField(keywordEnabledLabel, keywordEnabledHelp), openAutomationBtn);
 			keywordGroup.append(keywordTitle, keywordControls);
 
 			const loggingGroup = document.createElement('li');
@@ -561,7 +570,8 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			const consoleFormatInput = document.createElement('input');
 			consoleFormatInput.dataset.setting = 'console-log-time-format-custom';
 			consoleFormatInput.maxLength = 80;
-			const consoleTimezoneLabel = document.createElement('label');
+			const consoleTimezoneLabel = document.createElement('div');
+			consoleTimezoneLabel.className = 'tm-timezone-field';
 			const consoleTimezoneText = document.createElement('span');
 			const consoleTimezoneSelect = document.createElement('select');
 			consoleTimezoneSelect.dataset.setting = 'console-log-timezone';
@@ -574,10 +584,17 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			const consoleTimezoneInput = document.createElement('input');
 			consoleTimezoneInput.dataset.setting = 'console-log-timezone-custom';
 			consoleTimezoneInput.maxLength = 64;
+			const timezonePicker = createTimezonePicker(consoleTimezoneSelect, () => {
+				consoleTimezoneInput.hidden = consoleTimezoneSelect.value !== 'userinput';
+				drafts.set(consoleTimezoneSelect, { value: consoleTimezoneSelect.value, hidden: true });
+				saveLogging();
+			});
+			consoleTimezoneLabel.append(timezonePicker.root);
 			const consoleLoggingStatus = document.createElement('p');
 			consoleLoggingStatus.className = 'tm-muted';
 			const logLevelLabel = document.createElement('label');
 			const logLevelText = document.createElement('span');
+			const logLevelHelp = document.createElement('p');
 			const logLevelSelect = document.createElement('select');
 			['error', 'warn', 'info', 'debug'].forEach(value => {
 				const option = document.createElement('option');
@@ -616,18 +633,34 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			const clearLogBtn = Object.assign(document.createElement('button'), { className: 'secondary' });
 			logActions.append(testLogBtn, downloadLogBtn, clearLogBtn);
 			const logHelp = document.createElement('p');
-			loggingOutputGroup.body.append(logFileLabel, logConsoleLabel);
-			loggingScopeGroup.body.append(logLevelLabel, verboseLabel, verboseHelp);
-			loggingConsoleGroup.body.append(consolePrefixLabel, consoleTimestampLabel, consoleFormatLabel, consoleFormatInput, consoleTimezoneLabel, consoleTimezoneInput, consoleLoggingStatus, consolePreview);
-			loggingSavedGroup.body.append(logRetentionLabel, logStatus, logActions);
+			loggingOutputGroup.body.append(makeSettingField(logFileLabel), makeSettingField(logConsoleLabel));
+			loggingScopeGroup.body.append(makeSettingField(logLevelLabel, logLevelHelp), makeSettingField(verboseLabel, verboseHelp));
+			loggingConsoleGroup.body.append(makeSettingField(consolePrefixLabel), makeSettingField(consoleTimestampLabel), makeSettingField(consoleFormatLabel, consoleFormatInput), makeSettingField(consoleTimezoneLabel, consoleTimezoneInput), consoleLoggingStatus, consolePreview);
+			loggingSavedGroup.body.append(makeSettingField(logRetentionLabel, logStatus), logActions);
 			loggingControls.append(loggingOutputGroup.group, loggingScopeGroup.group, loggingConsoleGroup.group, loggingSavedGroup.group, logHelp);
 			loggingGroup.append(loggingTitle, loggingControls);
 
 			const displayGroup = document.createElement('li');
 			displayGroup.className = 'tm-setting-group';
 			const displayTitle = document.createElement('h4');
+			const displaySizeTitle = document.createElement('h5');
 			const displayControls = document.createElement('div');
 			displayControls.className = 'tm-setting-controls';
+			const languageLabel = document.createElement('label');
+			const languageText = document.createElement('span');
+			const languageSelect = createLanguageSelect();
+			const languageHelp = document.createElement('p');
+			languageLabel.append(languageText, languageSelect);
+			displayControls.append(makeSettingField(languageLabel, languageHelp));
+			languageSelect.addEventListener('change', () => {
+				if (!setLanguagePreference(languageSelect.value)) {
+					languageSelect.value = getLanguagePreference();
+					Toast.show(t('storageSaveFailed'));
+					return;
+				}
+				this.app.refreshLanguageUi();
+				Toast.show(t('languageChanged'));
+			});
 			const fontSizeLabel = document.createElement('label');
 			const fontSizeText = document.createElement('span');
 			const fontSizeSelect = document.createElement('select');
@@ -647,14 +680,10 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			fontSizeLabel.append(fontSizeText, fontSizeSelect);
 			uiScaleLabel.append(uiScaleText, uiScaleSelect);
 			const displayHelp = document.createElement('p');
-			displayControls.append(fontSizeLabel, uiScaleLabel, displayHelp);
+			displayControls.append(displaySizeTitle, makeSettingField(fontSizeLabel), makeSettingField(uiScaleLabel, displayHelp));
 			displayGroup.append(displayTitle, displayControls);
 
-			const themeGroup = document.createElement('li');
-			themeGroup.className = 'tm-setting-group';
-			const themeTitle = document.createElement('h4');
-			const themeControls = document.createElement('div');
-			themeControls.className = 'tm-setting-controls';
+			const themeTitle = document.createElement('h5');
 			const themeModeLabel = document.createElement('label');
 			const themeModeText = document.createElement('span');
 			const themeModeSelect = document.createElement('select');
@@ -667,8 +696,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			themeModeLabel.append(themeModeText, themeModeSelect);
 			const themeHelp = document.createElement('p');
 			const customizeThemeBtn = Object.assign(document.createElement('button'), { className: 'secondary' });
-			themeControls.append(themeModeLabel, themeHelp, customizeThemeBtn);
-			themeGroup.append(themeTitle, themeControls);
+			displayControls.append(themeTitle, makeSettingField(themeModeLabel, themeHelp), customizeThemeBtn);
 
 			markDefaultOption(matchModeSelect, 'handle');
 			markDefaultOption(dislikeSelect, 'none');
@@ -694,13 +722,14 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			resetSettingsActions.append(openListBtn, resetSettingsBtn);
 			maintenanceControls.append(resetSettingsActions);
 			maintenanceGroup.append(maintenanceTitle, maintenanceControls);
-			settingsList.append(matchingGroup, commentGroup, keywordGroup, loggingGroup, displayGroup, themeGroup, maintenanceGroup);
 			settingsSection.append(settingsTitle, settingsIntro, settingsList);
 
-			const apiSection = document.createElement('section');
-			apiSection.className = 'tm-section';
-			const apiTitle = document.createElement('h3');
-			const apiHelp = document.createElement('p');
+			const apiSection = document.createElement('li');
+			apiSection.className = 'tm-setting-group';
+			const apiTitle = document.createElement('h4');
+			const apiControls = document.createElement('div');
+			apiControls.className = 'tm-setting-controls';
+			const apiHelp = Object.assign(document.createElement('p'), { className: 'tm-muted' });
 			const apiStatus = document.createElement('div');
 			apiStatus.className = 'tm-muted';
 			const apiTestStatus = document.createElement('div');
@@ -714,85 +743,99 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			const testApiBtn = Object.assign(document.createElement('button'), { className: 'secondary' });
 			const clearApiBtn = Object.assign(document.createElement('button'), { className: 'secondary' });
 			apiActions.append(saveApiBtn, testApiBtn, clearApiBtn);
-			apiSection.append(apiTitle, apiHelp, apiStatus, apiTestStatus, apiProgress, apiActions);
+			apiControls.append(apiHelp, apiStatus, apiTestStatus, apiProgress, apiActions);
+			apiSection.append(apiTitle, apiControls);
 
-			const pairSection = document.createElement('section');
-			pairSection.className = 'tm-section';
-			const pairTitle = document.createElement('h3');
+			const pairSection = document.createElement('li');
+			pairSection.className = 'tm-setting-group';
+			const pairTitle = document.createElement('h4');
+			const pairControls = document.createElement('div');
+			pairControls.className = 'tm-setting-controls';
 			const toggleLabel = document.createElement('label');
-			const uidToggle = document.createElement('input');
-			uidToggle.type = 'checkbox';
-			const uidText = document.createElement('span');
-			toggleLabel.append(uidToggle, uidText);
+			const ucidToggle = document.createElement('input');
+			ucidToggle.type = 'checkbox';
+			ucidToggle.dataset.setting = 'ucid-detection';
+			const ucidText = document.createElement('span');
+			toggleLabel.append(ucidToggle, ucidText);
 			const toggleHelp = document.createElement('p');
-			const handleLookupTitle = document.createElement('h4');
-			const handleLookupMethodLabel = document.createElement('label');
-			const handleLookupMethodText = document.createElement('span');
-			const handleLookupMethodSelect = document.createElement('select');
-			['scraper', 'api'].forEach(value => { const option = document.createElement('option'); option.value = value; handleLookupMethodSelect.appendChild(option); });
-			handleLookupMethodLabel.append(handleLookupMethodText, handleLookupMethodSelect);
+			const lookupControls = (['create', 'update', 'onBlock'] as const).map(stage => {
+				const label = document.createElement('label');
+				const text = document.createElement('span');
+				const select = document.createElement('select');
+				select.dataset.setting = 'pair-lookup-' + stage;
+				for (const value of ['page', 'api', 'page-api']) select.appendChild(Object.assign(document.createElement('option'), { value }));
+				markDefaultOption(select, 'page');
+				label.append(text, select);
+				return { stage, label, text, select };
+			});
 			const handleLookupIntervalLabel = document.createElement('label');
 			const handleLookupIntervalText = document.createElement('span');
 			const handleLookupIntervalSelect = document.createElement('select');
 			handleLookupIntervalSelect.dataset.setting = 'handle-lookup-interval';
 			['always', '60', '300', '600', '3600', '43200', '86400', '604800', '2592000', 'custom'].forEach(value => { const option = document.createElement('option'); option.value = value; handleLookupIntervalSelect.appendChild(option); });
-			markDefaultOption(handleLookupMethodSelect, 'scraper');
 			handleLookupIntervalLabel.append(handleLookupIntervalText, handleLookupIntervalSelect);
 			const handleLookupCustomInput = document.createElement('input'); handleLookupCustomInput.type = 'number'; handleLookupCustomInput.min = '1';
+			handleLookupCustomInput.dataset.setting = 'pair-refresh-custom-seconds';
 			const handleLookupOnAddLabel = document.createElement('label'); const handleLookupOnAddToggle = document.createElement('input'); handleLookupOnAddToggle.type = 'checkbox'; const handleLookupOnAddText = document.createElement('span'); handleLookupOnAddLabel.append(handleLookupOnAddToggle, handleLookupOnAddText);
-			const handleLookupFallbackLabel = document.createElement('label'); const handleLookupFallbackToggle = document.createElement('input'); handleLookupFallbackToggle.type = 'checkbox'; const handleLookupFallbackText = document.createElement('span'); handleLookupFallbackLabel.append(handleLookupFallbackToggle, handleLookupFallbackText);
 			const handleLookupHelp = document.createElement('p');
-			const pairUpdateTitle = document.createElement('h4');
-			const pairUpdateUidLabel = document.createElement('label');
-			const pairUpdateUidToggle = document.createElement('input');
-			pairUpdateUidToggle.type = 'checkbox';
-			const pairUpdateUidText = document.createElement('span');
-			pairUpdateUidLabel.append(pairUpdateUidToggle, pairUpdateUidText);
-			const pairUpdateHandleLabel = document.createElement('label');
-			const pairUpdateHandleToggle = document.createElement('input');
-			pairUpdateHandleToggle.type = 'checkbox';
-			const pairUpdateHandleText = document.createElement('span');
-			pairUpdateHandleLabel.append(pairUpdateHandleToggle, pairUpdateHandleText);
-			const pairUpdateHelp = document.createElement('p');
-			const pairActions = document.createElement('div');
-			pairActions.className = 'tm-inline-actions';
-			const createBtn = Object.assign(document.createElement('button'), { className: 'secondary' });
-			const updateBtn = Object.assign(document.createElement('button'), { className: 'primary' });
-			pairActions.append(createBtn, updateBtn);
-			const lastCheck = document.createElement('div');
-			lastCheck.className = 'tm-muted';
-			const summaryGrid = document.createElement('div');
-			summaryGrid.className = 'tm-summary-grid';
-			const pairProgress = document.createElement('div');
-			pairProgress.className = 'tm-progress';
-			pairProgress.hidden = true;
-			const pairResultPanel = document.createElement('div');
-			pairSection.append(
-				pairTitle,
-				toggleLabel,
-				toggleHelp,
-				handleLookupTitle, handleLookupMethodLabel, handleLookupIntervalLabel, handleLookupCustomInput, handleLookupOnAddLabel, handleLookupFallbackLabel, handleLookupHelp,
-				pairUpdateTitle,
-				pairUpdateUidLabel,
-				pairUpdateHandleLabel,
-				pairUpdateHelp,
-				pairActions,
-				lastCheck,
-				summaryGrid,
-				pairProgress,
-				pairResultPanel
-			);
+			const openPairListBtn = Object.assign(document.createElement('button'), { className: 'secondary' });
+			pairControls.append(makeSettingField(toggleLabel, toggleHelp), ...lookupControls.map(control => makeSettingField(control.label)), makeSettingField(handleLookupIntervalLabel, handleLookupCustomInput), makeSettingField(handleLookupOnAddLabel, handleLookupHelp), openPairListBtn);
+			pairSection.append(pairTitle, pairControls);
 
 			const debugSection = document.createElement('section');
-			debugSection.className = 'tm-section';
-			const debugTitle = document.createElement('h3');
+			debugSection.className = 'tm-logging-subgroup';
+			const debugTitle = document.createElement('h5');
 			const debugList = document.createElement('div');
 			debugList.className = 'tm-inline-note';
 			debugSection.append(debugTitle, debugList);
-			body.append(settingsSection, apiSection, pairSection, debugSection);
+			const pairingGroup = pairSection;
+			const apiGroup = apiSection;
+			settingsList.append(matchingGroup, commentGroup, keywordGroup, pairingGroup, apiGroup, displayGroup, loggingGroup, maintenanceGroup);
+			loggingControls.append(debugSection);
+			const navigation = document.createElement('nav'); navigation.className = 'tm-settings-nav';
+			const main = document.createElement('div'); main.className = 'tm-settings-main'; main.append(settingsSection);
+			const sections = [
+				{ id: 'matching', target: matchingGroup, label: 'settingsMatchingTitle' },
+				{ id: 'comments', target: commentGroup, label: 'settingsCommentTitle' },
+				{ id: 'automation', target: keywordGroup, label: 'keywordAutomationTitle' },
+				{ id: 'pairing', target: pairingGroup, label: 'pairLookupTitle' },
+				{ id: 'api', target: apiGroup, label: 'apiKeyTitle' },
+				{ id: 'display', target: displayGroup, label: 'settingsDisplayThemeTitle' },
+				{ id: 'logging', target: loggingGroup, label: 'settingsLogsDiagnosticsTitle' },
+				{ id: 'reset', target: maintenanceGroup, label: 'resetSettings' }
+			];
+			let activeSection = sections.find(item => item.id === section) || sections[0];
+			const sectionOffset = () => window.matchMedia?.('(max-width: 700px)')?.matches ? navigation.getBoundingClientRect().height + 12 : 12;
+			const scrollToSection = (target: HTMLElement) => {
+				target.style.scrollMarginTop = sectionOffset() + 'px';
+				target.scrollIntoView?.({ block: 'start' });
+			};
+			const markActive = (id: string) => { for (const item of navItems) { if (item.id === id) item.button.setAttribute('aria-current', 'location'); else item.button.removeAttribute('aria-current'); } };
+			const navItems = sections.map(item => {
+				item.target.id = 'tm-settings-' + item.id; item.target.tabIndex = -1;
+				const button = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary' });
+				button.dataset.section = item.id;
+				button.setAttribute('aria-controls', item.target.id);
+				button.addEventListener('click', event => { event.stopPropagation(); activeSection = item; scrollToSection(item.target); item.target.focus?.({ preventScroll: true }); markActive(item.id); });
+				button.addEventListener('keydown', event => { if (event.key === 'Enter') event.stopPropagation(); });
+				navigation.append(button);
+				return { ...item, button };
+			});
+			body.append(navigation, main);
+			let scrollContent: HTMLElement | null = null;
+			const syncNavigation = () => {
+				if (!scrollContent) return;
+				const top = scrollContent.getBoundingClientRect().top + sectionOffset();
+				const atEnd = scrollContent.scrollTop > 0 && scrollContent.scrollHeight - scrollContent.scrollTop - scrollContent.clientHeight <= 1;
+				const visible = atEnd ? sections.at(-1) : sections.filter(item => item.target.getBoundingClientRect().top <= top + 1).at(-1);
+				if (visible) { activeSection = visible; markActive(visible.id); }
+			};
+			const drafts = new Map<HTMLInputElement | HTMLSelectElement, { value: string; hidden: boolean }>();
+			const draftInputs = [consolePrefixInput, consoleFormatInput, consoleTimezoneInput, consoleFormatSelect, consoleTimezoneSelect, handleLookupCustomInput];
+			for (const input of draftInputs) input.addEventListener('input', () => drafts.set(input, { value: input.value, hidden: !!input.hidden }));
+			openPairListBtn.addEventListener('click', () => { Dialog.closeAll('navigate'); this.openList(); });
 
 			const apiState = createManagerApiController();
-			const pairState = createManagerPairController();
 			const renderApiStatus = () => {
 				const hasKey = this.app.apiConfig.hasApiKey();
 				apiStatus.textContent = hasKey
@@ -801,31 +844,6 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				this._renderApiTestStatus(apiTestStatus, this.app.apiConfig.getLastTestResult(), apiState.busy);
 				testApiBtn.disabled = apiState.busy || !hasKey;
 				testApiBtn.textContent = apiState.busy ? t('apiKeyTestRunning') : t('apiKeyTest');
-				createBtn.disabled = pairState.busy || !this._canRunPairAction('create');
-				updateBtn.disabled = pairState.busy || !this._canRunPairAction('update');
-			};
-			const renderPairSummary = () => {
-				const summary = this.app.pairService.getSummary();
-				const cards = [
-					{ label: t('pairSummaryHandles'), value: summary.handles },
-					{ label: t('pairSummaryPaired'), value: summary.paired },
-					{ label: t('pairSummaryNeeded'), value: summary.pairNeeded },
-					{ label: t('pairSummaryStale'), value: summary.stale },
-					{ label: t('pairSummaryMismatch'), value: summary.mismatch },
-					{ label: t('pairSummaryUnverified'), value: summary.unverified }
-				];
-				summaryGrid.replaceChildren(...cards.map(card => {
-					const box = document.createElement('div');
-					box.className = 'tm-summary-card';
-					const strong = document.createElement('strong');
-					strong.textContent = String(card.value);
-					const span = document.createElement('span');
-					span.textContent = card.label;
-					box.append(strong, span);
-					return box;
-				}));
-				lastCheck.textContent = t('pairLastCheck', formatDateTime(this.app.pairStore.getLastPairCheckAt()));
-				this._renderPairResultList(pairResultPanel, this.app.getLastPairRunResult());
 			};
 			const renderDebug = () => {
 				const metrics = window.__ytCommentBlockerPerf || {};
@@ -841,7 +859,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 					['lastDurationMs', metrics.lastDurationMs || 0],
 					['totalDurationMs', metrics.totalDurationMs || 0]
 				];
-				debugList.replaceChildren(...lines.map(([label, value]) => this._createMetaLine(t('debugMetric', label, value))));
+				debugList.replaceChildren(...lines.map(([label, value]) => this._createMetaLine(t('debugMetric', t('debug' + String(label)[0].toUpperCase() + String(label).slice(1)), value))));
 			};
 			const renderLoggingState = () => {
 				const logging = this.app.settings.getLogging();
@@ -881,27 +899,29 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				fontSizeSelect.value = String(this.app.settings.getFontSizeLevel());
 				uiScaleSelect.value = String(this.app.settings.getUiScaleLevel());
 				themeModeSelect.value = this.app.settings.getThemeMode();
-				uidToggle.checked = this.app.pairStore.isUidDetectionEnabled();
-				pairUpdateUidToggle.checked = this.app.settings.isPairUpdateUidCheckEnabled();
-				pairUpdateHandleToggle.checked = this.app.settings.isPairUpdateHandleLookupEnabled();
-				handleLookupMethodSelect.value = this.app.settings.getHandleLookupMethod();
-				const interval = this.app.settings._state.handleLookupInterval || (handleLookupMethodSelect.value === 'api' ? '604800' : '600');
+				ucidToggle.checked = this.app.pairStore.isUcidDetectionEnabled();
+				for (const control of lookupControls) control.select.value = this.app.settings.getPairLookupMethod(control.stage);
+				const interval = this.app.settings._state.pairRefreshInterval || (this.app.settings.getPairLookupMethod('update') === 'api' ? '604800' : '600');
 				handleLookupIntervalSelect.value = interval;
 				Array.from(handleLookupIntervalSelect.options).forEach(option => option.classList.remove('tm-default-option'));
-				markDefaultOption(handleLookupIntervalSelect, handleLookupMethodSelect.value === 'api' ? '604800' : '600');
-				handleLookupCustomInput.value = String(this.app.settings._state.handleLookupCustomSeconds || 600);
+				markDefaultOption(handleLookupIntervalSelect, this.app.settings.getPairLookupMethod('update') === 'api' ? '604800' : '600');
+				handleLookupCustomInput.value = String(this.app.settings._state.pairRefreshCustomSeconds);
 				handleLookupCustomInput.hidden = interval !== 'custom';
-				handleLookupOnAddToggle.checked = this.app.settings.isHandleLookupOnAddEnabled();
+				handleLookupOnAddToggle.checked = this.app.settings.isPairOnBlockEnabled();
 				handleLookupOnAddToggle.disabled = this.app.settings.isLowPerformanceMode();
-				handleLookupFallbackToggle.checked = this.app.settings.isHandleLookupFallbackApiEnabled();
 				apiProgress.hidden = !apiState.busy;
-				pairProgress.hidden = !pairState.busy;
 				renderApiStatus();
-				renderPairSummary();
 				renderDebug();
+				for (const [input, draft] of drafts) { input.value = draft.value; if (input !== handleLookupCustomInput) input.hidden = draft.hidden; }
+				consoleTimezoneInput.hidden = consoleTimezoneSelect.value !== 'userinput';
+				timezonePicker.refresh();
 			};
 			const applyLanguage = () => {
 				settingsTitle.textContent = t('settingsTitle');
+				languageText.textContent = t('languageLabel');
+				languageHelp.textContent = t('languageHelp');
+				languageSelect.options[0].textContent = t('languageAutomatic');
+				languageSelect.value = getLanguagePreference();
 				lowModeText.textContent = t('lowPerformanceMode');
 				lowModeHelp.textContent = t('lowPerformanceHelp');
 				renderAll();
@@ -916,7 +936,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				keywordEnabledText.textContent = t('keywordAutomationEnabled');
 				keywordEnabledHelp.textContent = t('keywordAutomationEnabledHelp');
 				openAutomationBtn.textContent = t('openBlockKeywordAutomation');
-				loggingTitle.textContent = t('loggingTitle');
+				loggingTitle.textContent = t('settingsLogsDiagnosticsTitle');
 				loggingOutputGroup.title.textContent = t('loggingOutputTitle');
 				loggingScopeGroup.title.textContent = t('loggingScopeTitle');
 				loggingConsoleGroup.title.textContent = t('loggingConsoleTitle');
@@ -929,12 +949,15 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				const consoleFormatKeys: Record<string, string> = { iso: 'Iso', 'iso-date': 'IsoDate', 'iso-time': 'IsoTime', 'iso-basic': 'IsoBasic', 'iso-basic-date': 'IsoBasicDate', 'iso-week-date': 'IsoWeekDate', 'iso-ordinal-date': 'IsoOrdinalDate', custom: 'Custom' };
 				Array.from(consoleFormatSelect.options).forEach(option => { option.textContent = defaultOptionText(option, t(`consoleTimeFormat${consoleFormatKeys[option.value] || 'Custom'}`)); });
 				consoleFormatInput.placeholder = t('consoleTimeFormatPlaceholder');
+				consoleFormatInput.setAttribute('aria-label', t('consoleTimeFormatPlaceholder'));
 				consoleTimezoneText.textContent = t('consoleTimezoneLabel') + ': ';
 				Array.from(consoleTimezoneSelect.options).forEach(option => {
 					option.textContent = option.value === 'system' ? defaultOptionText(option, t('consoleTimezoneSystem')) : option.value === 'userinput' ? t('consoleTimezoneUserInput') : option.value.startsWith('offset:') ? `UTC${option.value.slice(7)}` : option.value === 'Asia/Seoul' ? 'Asia/Seoul (KST)' : option.value === 'Asia/Tokyo' ? 'Asia/Tokyo (JST)' : option.value === 'Europe/Berlin' ? 'Europe/Berlin (CET/CEST)' : option.value;
 				});
 				consoleTimezoneInput.placeholder = t('consoleTimezonePlaceholder');
+				consoleTimezoneInput.setAttribute('aria-label', t('consoleTimezonePlaceholder'));
 				logLevelText.textContent = t('loggingLevelLabel') + ': ';
+				logLevelHelp.textContent = t('loggingLevelHelp');
 				logRetentionText.textContent = t('loggingRetentionLabel') + ': ';
 				verboseText.textContent = t('verboseLevelLabel') + ': ';
 				Array.from(logLevelSelect.options).forEach(option => { option.textContent = defaultOptionText(option, t(`loggingLevel${option.value[0].toUpperCase()}${option.value.slice(1)}`)); });
@@ -945,8 +968,9 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				downloadLogBtn.textContent = t('loggingDownload');
 				clearLogBtn.textContent = t('loggingClear');
 				logHelp.textContent = t('loggingHelp');
-				displayTitle.textContent = t('settingsDisplayTitle');
-				maintenanceTitle.textContent = t('settingsMaintenanceTitle');
+				displayTitle.textContent = t('settingsDisplayThemeTitle');
+			displaySizeTitle.textContent = t('settingsDisplayTitle');
+				maintenanceTitle.textContent = t('resetSettings');
 				caseText.textContent = t('handleCaseLabel');
 				caseHelp.textContent = t('handleCaseHelp');
 				caseLegacy.textContent = t('handleCaseLegacy');
@@ -984,34 +1008,31 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				apiHelp.textContent = t('apiKeyHelp');
 				saveApiBtn.textContent = t('apiKeySave');
 				clearApiBtn.textContent = t('apiKeyClear');
-				pairTitle.textContent = t('uidDetectionLabel');
-				uidText.textContent = t('uidDetectionLabel');
-				toggleHelp.textContent = t('uidDetectionHelp');
-				pairUpdateTitle.textContent = t('pairUpdatePolicyTitle');
-				pairUpdateUidText.textContent = t('pairUpdateUidCheckLabel');
-				pairUpdateHandleText.textContent = t('pairUpdateHandleLookupLabel');
-				pairUpdateHelp.textContent = t('pairUpdatePolicyHelp');
-				handleLookupTitle.textContent = t('handleLookupTitle');
-				handleLookupMethodText.textContent = t('handleLookupMethodLabel') + ': ';
-				handleLookupMethodSelect.options[0].textContent = defaultOptionText(handleLookupMethodSelect.options[0], t('handleLookupMethodScraper')); handleLookupMethodSelect.options[1].textContent = t('handleLookupMethodApi');
+				pairTitle.textContent = t('pairLookupTitle');
+				ucidText.textContent = t('ucidDetectionLabel');
+				toggleHelp.textContent = t('ucidDetectionHelp');
+				for (const control of lookupControls) {
+					control.text.textContent = t('pairLookupStage' + control.stage) + ': ';
+					for (const option of Array.from(control.select.options)) option.textContent = defaultOptionText(option, t('pairLookupMethod' + option.value));
+				}
+				openPairListBtn.textContent = t('openBlockList');
+				for (const item of navItems) item.button.textContent = t(item.label);
+				navigation.setAttribute('aria-label', t('settingsNavigation'));
 				handleLookupIntervalText.textContent = t('handleLookupIntervalLabel') + ': ';
-				const korean = getLang() === 'ko';
 				const intervalLabels: Record<string, string> = {
-					always: korean ? 'handle 갱신마다' : 'By every handle update',
-					'60': korean ? '1분' : '1m',
-					'300': korean ? '5분' : '5m',
-					'600': korean ? '10분' : '10m',
-					'3600': korean ? '1시간' : '1h',
-					'43200': korean ? '12시간' : '12h',
-					'86400': korean ? '1일' : '1d',
-					'604800': korean ? '1주' : '7d',
-					'2592000': korean ? '1개월' : '1M',
+					always: t('handleLookupIntervalAlways'),
+					'60': t('handleLookupIntervalMinutes', 1),
+					'300': t('handleLookupIntervalMinutes', 5),
+					'600': t('handleLookupIntervalMinutes', 10),
+					'3600': t('handleLookupIntervalHours', 1),
+					'43200': t('handleLookupIntervalHours', 12),
+					'86400': t('handleLookupIntervalDays', 1),
+					'604800': t('handleLookupIntervalDays', 7),
+					'2592000': t('handleLookupIntervalMonth'),
 					custom: t('handleLookupCustomLabel')
 				};
 				Array.from(handleLookupIntervalSelect.options).forEach(option => { option.textContent = defaultOptionText(option, intervalLabels[option.value]); });
-				handleLookupOnAddText.textContent = t('handleLookupOnAddLabel'); handleLookupFallbackText.textContent = t('handleLookupFallbackLabel'); handleLookupCustomInput.placeholder = t('handleLookupCustomLabel'); handleLookupHelp.textContent = t('handleLookupHelp');
-				createBtn.textContent = pairState.busy ? t('pairWorking') : t('pairCreate');
-				updateBtn.textContent = pairState.busy ? t('pairWorking') : t('pairUpdate');
+				handleLookupOnAddText.textContent = t('handleLookupOnAddLabel'); handleLookupCustomInput.placeholder = t('handleLookupCustomLabel'); handleLookupCustomInput.setAttribute('aria-label', t('handleLookupCustomLabel')); handleLookupHelp.textContent = t('handleLookupHelp');
 				debugTitle.textContent = t('debugTitle');
 			};
 			lowModeToggle.addEventListener('change', () => {
@@ -1062,6 +1083,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 					consoleLoggingStatus.textContent = t('consoleLoggingInvalid', field);
 					return;
 				}
+				for (const input of [consolePrefixInput, consoleFormatInput, consoleTimezoneInput, consoleFormatSelect, consoleTimezoneSelect]) drafts.delete(input);
 				renderAll();
 			};
 			logFileToggle.addEventListener('change', saveLogging);
@@ -1157,36 +1179,36 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				}).then(ok => {
 					if (!ok) return;
 					this.app.settings.resetSettings();
+					if (!this.app.settings.getLastSaveError()) drafts.clear();
 					this.app.refreshAfterStorageChange();
 					renderAll();
 					Toast.show(this.app.settings.getLastSaveError() ? t('storageSaveFailed') : t('settingsReset'));
 				});
 			});
-			uidToggle.addEventListener('change', () => {
-				const result = this.app.pairStore.setUidDetectionEnabled(uidToggle.checked);
+			ucidToggle.addEventListener('change', () => {
+				const result = this.app.pairStore.setUcidDetectionEnabled(ucidToggle.checked);
 				this.app.refreshAfterStorageChange();
 				renderAll();
 				if (!result.ok) Toast.show(t('storageSaveFailed'));
 			});
-			pairUpdateUidToggle.addEventListener('change', () => {
-				this.app.settings.setPairUpdateUidCheckEnabled(pairUpdateUidToggle.checked);
+			for (const control of lookupControls) control.select.addEventListener('change', () => {
+				this.app.settings.setPairLookupMethod(control.stage, control.select.value);
+				if (this.app.settings.getLastSaveError()) Toast.show(t('storageSaveFailed'));
 				this._refreshUiOnly();
 				renderAll();
 			});
-			pairUpdateHandleToggle.addEventListener('change', () => {
-				this.app.settings.setPairUpdateHandleLookupEnabled(pairUpdateHandleToggle.checked);
+			handleLookupIntervalSelect.addEventListener('change', () => {
+				this.app.settings.setPairRefreshInterval(handleLookupIntervalSelect.value, handleLookupCustomInput.value);
 				this._refreshUiOnly();
 				renderAll();
 			});
-			handleLookupMethodSelect.addEventListener('change', () => {
-				this.app.settings.setHandleLookupMethod(handleLookupMethodSelect.value);
+			handleLookupCustomInput.addEventListener('change', () => {
+				if (Number(handleLookupCustomInput.value) < 1) { Toast.show(t('handleLookupInvalidInterval')); return; }
+				this.app.settings.setPairRefreshInterval('custom', handleLookupCustomInput.value);
 				this._refreshUiOnly();
 				renderAll();
 			});
-			handleLookupIntervalSelect.addEventListener('change', () => { handleLookupCustomInput.hidden = handleLookupIntervalSelect.value !== 'custom'; this.app.settings.setHandleLookupInterval(handleLookupIntervalSelect.value, handleLookupCustomInput.value); renderAll(); });
-			handleLookupCustomInput.addEventListener('change', () => { if (Number(handleLookupCustomInput.value) < 1) { Toast.show(t('handleLookupInvalidInterval')); return; } this.app.settings.setHandleLookupInterval('custom', handleLookupCustomInput.value); renderAll(); });
-			handleLookupOnAddToggle.addEventListener('change', () => { this.app.settings.setHandleLookupOnAddEnabled(handleLookupOnAddToggle.checked); renderAll(); });
-			handleLookupFallbackToggle.addEventListener('change', () => { this.app.settings.setHandleLookupFallbackApiEnabled(handleLookupFallbackToggle.checked); renderAll(); });
+			handleLookupOnAddToggle.addEventListener('change', () => { this.app.settings.setPairOnBlockEnabled(handleLookupOnAddToggle.checked); renderAll(); });
 			saveApiBtn.addEventListener('click', () => { this._promptForApiKey(); renderAll(); });
 			testApiBtn.addEventListener('click', async () => {
 				const operationId = apiState.begin();
@@ -1210,39 +1232,26 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				renderAll();
 				Toast.show(result.ok ? t('apiKeyCleared') : t('storageSaveFailed'));
 			});
-			const runPair = async (mode: string) => {
-				const operationId = pairState.begin();
-				pairState.busy = true;
-				applyLanguage();
-				try {
-					const stats = await this.app.runPairUpdate(mode);
-					if (pairState.isCurrent(operationId)) Toast.show(t('pairResult', stats), 3200);
-				} catch (error) {
-					if (pairState.isCurrent(operationId)) Toast.show(t('operationFailed', error instanceof Error ? error.message : String(error)), 3200);
-				} finally {
-					if (pairState.isCurrent(operationId)) { pairState.busy = false; applyLanguage(); }
-				}
-			};
-			createBtn.addEventListener('click', () => runPair('create'));
-			updateBtn.addEventListener('click', () => runPair('update'));
 			const settingsDialog = Dialog.show({
 				title: t('settingsTitle'),
 				body,
-				buttons: [{ label: t('close'), value: false, primary: true }],
+				buttons: [{ label: t(returnToList ? 'backToList' : 'close'), value: returnToList ? 'list' : false, primary: true }],
 					onRefresh: (ctx: DialogRefreshContext) => {
-					if (ctx.reason === 'storage') { renderApiStatus(); renderPairSummary(); return; }
 					ctx.setTitle(t('settingsTitle'));
-					ctx.buttons[0].textContent = t('close');
+					ctx.buttons[0].textContent = t(returnToList ? 'backToList' : 'close');
 					applyLanguage();
 				},
 				onBeforeClose: (value: any) => {
 					apiState.dispose();
-					pairState.dispose();
 					return value;
 				}
 			});
+			scrollContent = body.parentElement;
+			scrollContent?.addEventListener('scroll', syncNavigation, { passive: true });
+			markActive(activeSection.id);
+			if (section !== 'matching') scrollToSection(activeSection.target);
 			const unsubscribeLogging = this.app.logger?.subscribe?.(renderLoggingState) || (() => {});
-			settingsDialog.then(() => unsubscribeLogging());
+			settingsDialog.then(value => { unsubscribeLogging(); scrollContent?.removeEventListener('scroll', syncNavigation); if (value === 'list') this.openList(); });
 		}
 		openList() {
 			this.app.pairStore.refreshStatuses();
@@ -1250,7 +1259,6 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			const validTypeFilters = new Set(['all', 'handle', 'id', 'regex']);
 			const validTagFilters = new Set(['handle-only', 'paired', 'stale', 'mismatch', 'unverified']);
 			const listState = createManagerListController(savedViewState, validTagFilters);
-			const apiState = createManagerApiController();
 			const pairState = createManagerPairController();
 			const wrap = document.createElement('div');
 			const isBusy = () => pairState.busy;
@@ -1262,79 +1270,17 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			versionText.className = 'tm-muted';
 			versionSection.append(versionTitle, versionText);
 
-			const settingsSection = document.createElement('section');
-			settingsSection.className = 'tm-section';
-			const settingsTitle = document.createElement('h3');
-			const settingsRow = document.createElement('div');
-			settingsRow.className = 'tm-toggle-row';
-			const settingsBox = document.createElement('div');
-			const caseLabel = document.createElement('label');
-			const caseToggle = document.createElement('input');
-			caseToggle.type = 'checkbox';
-			caseToggle.checked = this.app.settings.isHandleCaseSensitive();
-			const caseText = document.createElement('span');
-			caseText.textContent = t('handleCaseLabel');
-			caseLabel.append(caseToggle, caseText);
-			const caseHelp = document.createElement('p');
-			caseHelp.textContent = t('handleCaseHelp');
-			const caseLegacy = document.createElement('p');
-			caseLegacy.textContent = t('handleCaseLegacy');
-			const settingsActions = document.createElement('div');
-			settingsActions.className = 'tm-inline-actions';
+			const settingsActions = document.createElement('div'); settingsActions.className = 'tm-inline-actions';
 			const openSettingsBtn = Object.assign(document.createElement('button'), { className: 'secondary' });
 			settingsActions.append(openSettingsBtn);
-			settingsBox.append(caseLabel, caseHelp, caseLegacy);
-			settingsRow.append(settingsBox, settingsActions);
-			settingsSection.append(settingsTitle, settingsRow);
-
-			const apiSection = document.createElement('section');
-			apiSection.className = 'tm-section';
-			const apiTitle = document.createElement('h3');
-			apiTitle.textContent = t('apiKeyTitle');
-			const apiRow = document.createElement('div');
-			apiRow.className = 'tm-toggle-row';
-			const apiBox = document.createElement('div');
-			const apiHelp = document.createElement('p');
-			const apiStatus = document.createElement('div');
-			apiStatus.className = 'tm-muted';
-			const apiTestStatus = document.createElement('div');
-			apiTestStatus.className = 'tm-inline-note';
-			const apiProgress = document.createElement('div');
-			apiProgress.className = 'tm-progress';
-			apiProgress.hidden = true;
-			apiBox.append(apiHelp, apiStatus);
-			apiBox.appendChild(apiTestStatus);
-			apiBox.appendChild(apiProgress);
-			const apiActions = document.createElement('div');
-			apiActions.className = 'tm-inline-actions';
-			const saveApiBtn = Object.assign(document.createElement('button'), {
-				className: 'primary'
-			});
-			const testApiBtn = Object.assign(document.createElement('button'), {
-				className: 'secondary'
-			});
-			const clearApiBtn = Object.assign(document.createElement('button'), {
-				className: 'secondary'
-			});
-			apiActions.append(saveApiBtn, testApiBtn, clearApiBtn);
-			apiRow.append(apiBox, apiActions);
-			apiSection.append(apiTitle, apiRow);
 
 			const pairSection = document.createElement('section');
 			pairSection.className = 'tm-section';
 			const pairTitle = document.createElement('h3');
+			const pairHelp = document.createElement('p');
+			pairHelp.className = 'tm-inline-note';
 			const toggleRow = document.createElement('div');
 			toggleRow.className = 'tm-toggle-row';
-			const toggleBox = document.createElement('div');
-			const toggleLabel = document.createElement('label');
-			const toggle = document.createElement('input');
-			toggle.type = 'checkbox';
-			toggle.checked = this.app.pairStore.isUidDetectionEnabled();
-			const toggleText = document.createElement('span');
-			toggleText.textContent = t('uidDetectionLabel');
-			toggleLabel.append(toggle, toggleText);
-			const toggleHelp = document.createElement('p');
-			toggleBox.append(toggleLabel, toggleHelp);
 			const pairActions = document.createElement('div');
 			pairActions.className = 'tm-inline-actions';
 			const createBtn = Object.assign(document.createElement('button'), {
@@ -1344,7 +1290,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				className: 'primary'
 			});
 			pairActions.append(createBtn, updateBtn);
-			toggleRow.append(toggleBox, pairActions);
+			toggleRow.append(pairActions);
 			const summaryTitle = document.createElement('h3');
 			const lastCheck = document.createElement('div');
 			lastCheck.className = 'tm-muted';
@@ -1354,7 +1300,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			pairProgress.className = 'tm-progress';
 			pairProgress.hidden = true;
 			const pairResultPanel = document.createElement('div');
-			pairSection.append(pairTitle, toggleRow, summaryTitle, lastCheck, summaryGrid, pairProgress, pairResultPanel);
+			pairSection.append(pairTitle, toggleRow, pairHelp, summaryTitle, lastCheck, summaryGrid, pairProgress, pairResultPanel);
 
 			const form = document.createElement('section');
 			form.className = 'tm-section tm-automation-entry';
@@ -1488,7 +1434,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			const list = Object.assign(document.createElement('ul'), { className: 'tm-block-list' });
 			const pagination = document.createElement('div');
 			listSection.append(listTitle, toolbar, list, pagination);
-			wrap.append(versionSection, settingsSection, apiSection, pairSection, form, listSection);
+			wrap.append(versionSection, settingsActions, pairSection, form, listSection);
 			const persistViewState = (scrollTop = this._listViewState?.scrollTop || 0) => {
 				this._listViewState = {
 					searchQuery: listState.searchQuery,
@@ -1516,9 +1462,9 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 					return [
 						getItemKey(item),
 						status?.code || '',
-						pair?.uid || '',
+						pair?.ucid || '',
 						pair?.verifiedAt || '',
-						pair?.lastResolvedUid || '',
+						pair?.lastResolvedUcid || '',
 						pair?.lastError || '',
 						pair?.source || ''
 					].join(':');
@@ -1648,27 +1594,20 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 					if (refs?.checkbox) refs.checkbox.checked = listState.selection.has(itemKey);
 				}
 			};
-			const syncApiStatus = () => {
-				apiStatus.textContent = this.app.apiConfig.hasApiKey()
-					? t('apiKeyStatusSaved')
-					: t('apiKeyStatusMissing');
-				this._renderApiTestStatus(apiTestStatus, this.app.apiConfig.getLastTestResult(), apiState.busy);
-				apiProgress.hidden = !apiState.busy;
-			};
 			const syncActionState = (viewState = computeViewState()) => {
-				const hasKey = this.app.apiConfig.hasApiKey();
-				const pairBulk = bulkSelect.value === 'create' || bulkSelect.value === 'update';
+				const bulkMode = bulkSelect.value;
+				const pairBulk = bulkMode === 'create' || bulkMode === 'update';
 				createBtn.disabled = pairState.busy || !this._canRunPairAction('create');
 				updateBtn.disabled = pairState.busy || !this._canRunPairAction('update');
+				createBtn.setAttribute('aria-busy', String(pairState.busy));
+				updateBtn.setAttribute('aria-busy', String(pairState.busy));
 				createBtn.textContent = pairState.busy ? t('pairWorking') : t('pairCreate');
 				updateBtn.textContent = pairState.busy ? t('pairWorking') : t('pairUpdate');
 				pairProgress.hidden = !pairState.busy;
-				testApiBtn.disabled = apiState.busy || !hasKey;
-				testApiBtn.textContent = apiState.busy ? t('apiKeyTestRunning') : t('apiKeyTest');
 				masterToggle.disabled = pairState.busy || !viewState.visibleKeys.length;
 				masterToggle.checked = !!viewState.visibleKeys.length && viewState.selectedVisibleCount === viewState.visibleKeys.length;
 				masterToggle.indeterminate = viewState.selectedVisibleCount > 0 && viewState.selectedVisibleCount < viewState.visibleKeys.length;
-				executeBtn.disabled = pairState.busy || !listState.selection.size || (pairBulk && (!viewState.selectedHandleCount || !this._canRunPairAction(bulkSelect.value, viewState.selectedItems)));
+				executeBtn.disabled = pairState.busy || !listState.selection.size || (pairBulk && (!viewState.selectedHandleCount || !this._canRunPairAction(bulkMode, viewState.selectedItems)));
 				clearSelectionBtn.disabled = pairState.busy || !listState.selection.size;
 				bulkSelect.disabled = pairState.busy;
 				counter.textContent = t('pairResultSummary', {
@@ -1698,9 +1637,6 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 					return box;
 				}));
 				lastCheck.textContent = t('pairLastCheck', formatDateTime(this.app.pairStore.getLastPairCheckAt()));
-				toggle.checked = this.app.pairStore.isUidDetectionEnabled();
-				caseToggle.checked = this.app.settings.isHandleCaseSensitive();
-				syncApiStatus();
 				this._renderPairResultList(pairResultPanel, this.app.getLastPairRunResult());
 				syncActionState(computeViewState());
 			};
@@ -1757,18 +1693,9 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			const applyLanguage = () => {
 				versionTitle.textContent = t('versionTitle');
 				versionText.textContent = t('versionValue', getScriptVersion());
-				settingsTitle.textContent = t('handleCaseLabel');
-				caseText.textContent = t('handleCaseLabel');
-				caseHelp.textContent = t('handleCaseHelp');
-				caseLegacy.textContent = t('handleCaseLegacy');
 				openSettingsBtn.textContent = t('openSettings');
-				apiTitle.textContent = t('apiKeyTitle');
-				apiHelp.textContent = t('apiKeyHelp');
-				saveApiBtn.textContent = t('apiKeySave');
-				clearApiBtn.textContent = t('apiKeyClear');
-				pairTitle.textContent = t('uidDetectionLabel');
-				toggleText.textContent = t('uidDetectionLabel');
-				toggleHelp.textContent = t('uidDetectionHelp');
+				pairTitle.textContent = t('pairLookupTitle');
+				pairHelp.textContent = t('pairDirectionHelp');
 				createBtn.textContent = t('pairCreate');
 				updateBtn.textContent = t('pairUpdate');
 				summaryTitle.textContent = t('pairSummary');
@@ -1800,20 +1727,9 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				renderSummary();
 			};
 
-			caseToggle.addEventListener('change', () => {
-				this.app.settings.setHandleCaseSensitive(caseToggle.checked);
-				this.app.refreshAfterStorageChange();
-				renderAll();
-			});
 			openSettingsBtn.addEventListener('click', () => {
 				Dialog.closeAll('navigate');
-				this.openSettings();
-			});
-			toggle.addEventListener('change', () => {
-				const result = this.app.pairStore.setUidDetectionEnabled(toggle.checked);
-				this.app.refreshAfterStorageChange();
-				renderAll();
-				if (!result.ok) Toast.show(t('storageSaveFailed'));
+				this.openSettings('pairing', true);
 			});
 			searchInput.addEventListener('input', () => {
 				listState.searchQuery = searchInput.value || '';
@@ -1881,28 +1797,6 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				markSelectionChanged();
 				syncVisibleSelection();
 				syncActionState();
-			});
-			saveApiBtn.addEventListener('click', () => { this._promptForApiKey(); renderAll(); });
-			testApiBtn.addEventListener('click', async () => {
-				const operation = apiState.begin();
-				apiState.busy = true;
-				renderSummary();
-				try {
-					const result = await this.app.testApiKey();
-					if (apiState.isCurrent(operation) && !result.discarded) Toast.show(result.ok
-						? t('apiKeyTestResult', getApiTestCategoryLabel(result.result.category), result.result.message, result.result.httpStatus ? String(result.result.httpStatus) : '')
-						: t('storageSaveFailed'), 3200);
-				} catch (error) {
-					if (apiState.isCurrent(operation)) Toast.show(t('operationFailed', error instanceof Error ? error.message : String(error)), 3200);
-				} finally {
-					if (apiState.isCurrent(operation)) { apiState.busy = false; renderSummary(); }
-				}
-			});
-			clearApiBtn.addEventListener('click', () => {
-				const result = this.app.apiConfig.clearApiKey();
-				this._refreshUiOnly();
-				renderAll();
-				Toast.show(result.ok ? t('apiKeyCleared') : t('storageSaveFailed'));
 			});
 			createBtn.addEventListener('click', async () => {
 				const operation = pairState.begin();
@@ -1973,7 +1867,6 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				},
 					onBeforeClose: (value, dialog) => {
 						persistViewState(dialog.querySelector('.tm-content')?.scrollTop || 0);
-						apiState.dispose();
 						pairState.dispose();
 						listState.dispose();
 					return value;
@@ -2050,7 +1943,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 					if (val !== 'import') return null;
 					const rawText = ta.value || '';
 					if (rawText.length > 1024 * 1024) {
-						Toast.show(getLang() === 'ko' ? '가져오기 입력이 너무 큽니다.' : 'Import text is too large.');
+						Toast.show(t('importTooLarge'));
 						return { ok: false, count: 0 };
 					}
 					const txt = rawText.trim();

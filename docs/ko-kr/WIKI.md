@@ -1,17 +1,23 @@
 <!-- Generated from src/template templates by npm run build. Edit the templates instead. -->
-# 📚 YouTube Comment Blocker 위키 — v1.5.4
+# 📚 YouTube Comment Blocker 위키 — v1.5.4+
 
-[English](WIKI.md) | [한국어](WIKI.ko.md)
+[English](../WIKI.md) | [한국어](WIKI.md)
 
-현재 구현 상세. [`README.md`](../README.md)보다 구체적.
+현재 구현 상세. [`README.md`](../../README.md)보다 구체적.
 
 ## 1. 개요
+
+페어 로그는 네트워크 응답 완료 전부터 기록합니다. info는 수동 작업 시작·완료, debug는 대상 수·대기·실행/항목 진행·조회 방향·페이지/API 요청·HTTP 상태·메타데이터 거부·API fallback·캐시 적중·항목 결과·소요 시간을 기록합니다. 작업·저장 실패는 warn으로 표시합니다. V5의 숫자 `run`·`item`·`total`·`request`로 동시 실행 이벤트를 연결합니다. handle·UCID·API 키·URL·원문 응답·외부 오류 메시지는 로그에 넣지 않습니다. V0/V1은 부가정보를 생략하며 상세도를 높이는 것만으로 미구현 이벤트가 생기지는 않습니다. 추가 이벤트를 사용하려면 수정한 userscript를 적용하고 기존 YouTube 탭을 새로고침하세요.
+
+콘솔 시간대는 현지화된 국가명·IANA 도시명 순으로 정렬한 검색 목록과 현재 UTC 오프셋을 제공합니다. 현지어·영문 국가명, IANA 도시명, 주요 약어, 오프셋으로 검색합니다. 시스템 시간대·UTC·고정 오프셋·직접 입력도 유지합니다. 국가 정보는 공개 도메인인 [IANA 시간대 표](https://data.iana.org/time-zones/tzdb/zone.tab)를 포함하며 사용 가능한 시간대와 서머타임 오프셋은 실행 환경의 Intl을 따릅니다. 방향키·Enter로 선택하고 Escape로 닫으며 언어 변경 시 검색 초안을 보존합니다. 선택기는 네트워크 요청을 하지 않습니다.
+
+콘솔 debug 이벤트는 브라우저의 Verbose 필터를 켜지 않아도 보이도록 `[DEBUG]` 표시와 함께 `console.log`로 출력합니다. 테스트 출력도 `console.log`를 사용하지만 저장 로그의 심각도는 선택한 수준을 유지합니다. 브라우저의 텍스트·컨텍스트 필터는 여전히 적용됩니다. 로그 수준은 기록 대상 이벤트, 진단 상세도는 이벤트에 붙이는 부가정보의 양입니다. 정상적인 관찰자 연결은 debug 이벤트이며 주기적·댓글별 로그는 기록하지 않습니다.
 
 watch/Shorts 페이지 YouTube 댓글을 채널 식별자로 숨기는 사용자 스크립트.
 
 소스 구조:
 
-- `src/`: 역할별 소스 조각. 한국어/영어 i18n dictionary 별도 파일.
+- `src/`: 역할별 소스 조각. 영어 메시지 계약을 공유하는 10개 타입 지정 i18n 카탈로그.
 - 숫자 접두사는 권장 읽기 순서이며 실제 실행 순서는 ES module import가 결정. 문자 접미사는 분리한 module을 상위 기능 옆에 유지.
 - `03-app-settings-storage.ts`, `04-storage-v2.ts`, `05-pair-meta-storage.ts`, `06-api-config-storage.ts`, `15-logger.ts`는 오류 안전 `03a-gm-backed-store.ts` adapter를 공유하면서 각 schema·동기화 규칙은 분리 유지.
 - GM 저장소는 missing·present·invalid·failed 읽기 상태를 기록. 읽기 실패 시 메모리 fallback을 유지하되 정상 읽기 전까지 쓰기·migration·remote merge를 막고, 저장값이나 원문 오류를 노출하지 않는 새로고침 진단을 표시.
@@ -65,7 +71,7 @@ page 동기화: `yt-navigate-finish`, `yt-page-data-updated`, `popstate`, `histo
 
 ## 2. 메타데이터와 런타임
 
-- `@version`: `1.5.4`
+- `@version`: `1.5.4+`
 - `@match`: `https://www.youtube.com/*`
 - `@exclude`: `https://www.youtube.com/embed*`
 - `@grant`: `GM_getValue`, `GM_setValue`, `GM_addValueChangeListener`,
@@ -76,7 +82,7 @@ page 동기화: `yt-navigate-finish`, `yt-page-data-updated`, `popstate`, `histo
 
 자동 처리는 channel ID, handle, 본문, 고정 문구 기반 identity 사용. 재사용 comment element identity 변경 시 새 댓글 metadata와 1회 keyword/dislike/차단 표시 상태 무효화.
 
-키워드 검사는 댓글 본문, 작성자 handle, 고정 표시 문구 대상. 대소문자 무시. 싫어요, handle 차단 목록 등록, handle 등록 후 UID pair 생성 중 선택 동작만 실행.
+키워드 검사는 댓글 본문, 작성자 handle, 고정 표시 문구 대상. 대소문자 무시. 싫어요, handle 차단 목록 등록, handle 등록 후 UCID pair 생성 중 선택 동작만 실행.
 
 로그: 다운로드용 로컬 보관/브라우저 console 출력 개별 설정. 앱 시작, API 테스트, pair 실행 등 저빈도 이벤트만 기록.
 
@@ -100,17 +106,17 @@ Pair 메타데이터:
 
 ```ts
 {
-  version: 1,
-  enableUidDetection: boolean,
+  version: 2,
+  enableUcidDetection: boolean,
   lastPairCheckAt: number | null,
   pairNotificationDismissedAt: number | null,
   pairs: Array<{
     handle: string,
-    uid: string,
+    ucid: string,
     verifiedAt: number | null,
     status: 'verified' | 'stale' | 'mismatch' | 'unverified',
     source: string,
-    lastResolvedUid?: string | null,
+    lastResolvedUcid?: string | null,
     lastError?: string | null
   }>
 }
@@ -120,18 +126,15 @@ Pair 메타데이터:
 
 ```ts
 {
-  version: 1,
+  version: 2,
   lowPerformanceMode: boolean,
   handleCaseSensitive: boolean,
   autoAddRegexHandles: boolean,
   blockMatchMode: 'handle' | 'pair',
-  pairUpdateUidCheck: boolean,
-  pairUpdateHandleLookup: boolean,
-  handleLookupMethod: 'scraper' | 'api',
-  handleLookupFallbackApi: boolean,
-  handleLookupInterval: '' | 'always' | '60' | '300' | '600' | '3600' | '43200' | '86400' | '604800' | '2592000' | 'custom',
-  handleLookupCustomSeconds: number,
-  handleLookupOnAdd: boolean,
+  pairLookup: { create: 'page' | 'api' | 'page-api', update: 'page' | 'api' | 'page-api', onBlock: 'page' | 'api' | 'page-api' },
+  pairRefreshInterval: '' | 'always' | '60' | '300' | '600' | '3600' | '43200' | '86400' | '604800' | '2592000' | 'custom',
+  pairRefreshCustomSeconds: number,
+  pairOnBlock: boolean,
   keywordAutomationEnabled: boolean,
   themeMode: 'light' | 'dark' | 'system' | 'system-inverted' | 'youtube' | 'youtube-inverted' | 'custom',
   themeCustom: { background: string, surface: string, text: string, muted: string, border: string, primary: string, danger: string },
@@ -196,13 +199,10 @@ API 설정:
 
 - 유효한 `blocked_v2` 없을 때만 레거시 `blockedHandles`, `blockedHandles_v1` 자동 migration. 이후 삭제/전체 초기화 시 legacy 복원 안 함.
 - 탭 간 `blocked_v2` 변경에 선택적 항목별 revision, tombstone, clear revision 저장. 동시 추가 병합. 추가/삭제/전체 초기화 충돌은 높은 revision 기준, echo write 없이 수렴.
-- 탭 간 `pair_meta_v1` 변경은 handle별 revision과 삭제 tombstone을 저장. 전체 초기화는 clear 시점보다 오래된 pair를 숨기고 이후 추가는 유지. UID 감지는 revision 순서, 검사 시각과 알림 dismiss 시각은 더 큰 timestamp가 승리하여 뒤로 가지 않음. 같은 remote 전달은 멱등 처리.
+- 탭 간 `pair_meta_v1` 변경은 handle별 revision과 삭제 tombstone을 저장. 전체 초기화는 clear 시점보다 오래된 pair를 숨기고 이후 추가는 유지. UCID 감지는 revision 순서, 검사 시각과 알림 dismiss 시각은 더 큰 timestamp가 승리하여 뒤로 가지 않음. 같은 remote 전달은 멱등 처리.
 - 기본 `app_settings_v1.dislikeMode`: `none`.
 - 기본 `app_settings_v1.commentBlockMode`: `hide`.
 - 기본 `app_settings_v1.blockMatchMode`: `handle`.
-- `app_settings_v1.pairUpdateUidCheck`/`pairUpdateHandleLookup` 중 하나 항상 켬. 기본은 handle 재조회.
-- `handleLookupMethod` 기본 `scraper`; `api`는 명시 선택. `handleLookupFallbackApi` 기본 `false`, `handleLookupOnAdd` 기본 `true`.
-- `handleLookupInterval`의 빈 문자열은 조회 방식별 기본값을 뜻합니다. 채널 페이지는 10분, API는 1주입니다.
 - 키워드 자동 처리는 기본 켜짐이고 규칙 목록은 비어 있습니다. 기본 검사 대상은 댓글 본문이며 선택된 동작은 없습니다. 끄면 규칙과 설정은 보존됩니다.
 - `app_settings_v1.themeMode` 기본 `system`. 기기설정/yt설정은 현재 다크 설정 추종, 반대 모드는 결과 반전. 커스텀 색상 저장 전 여섯 자리 hex 검증.
 - 테마 스타일은 userscript dialog/패널/목록/알림에만 적용. YouTube UI 제외.
@@ -224,7 +224,7 @@ API 설정:
 
 - `app_settings_v1.blockMatchMode`: 활성 신원 규칙 타입 선택.
 - `handle`: 기본. 저장된 `handle` 규칙 매칭.
-- `pair`: UID 감지 후 저장된 `id` 규칙 매칭.
+- `pair`: UCID 감지 후 저장된 `id` 규칙 매칭.
 - regex는 추출된 handle 텍스트에만 적용.
 - regex pattern은 입력 기준 256자, 중복 없는 `gimsuy` flag로 제한하며 handle의 앞 128자만 매칭합니다. 실행 시에는 `RegExp.source`가 escape한 literal 슬래시·줄바꿈 문자를 복원한 후 길이를 검사하여 엔진이 추가한 escape 때문에 허용된 규칙이 비활성화되지 않도록 합니다.
 - 중첩 그룹·대안·연속 반복의 구조 복잡도를 native 매칭 전에 제한하여 [ReDoS](https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS)를 방지합니다. 매칭 후 5ms 검사는 결과 필터이며 실행을 중단하는 timeout이 아닙니다.
@@ -240,13 +240,13 @@ API 설정:
 - handle 비교 설정을 바꿔도 저장한 표기는 유지됩니다. 대소문자를 무시할 때 handle을 삭제하면 대소문자만 다른 저장 규칙도 삭제됩니다.
 - 과거 소문자 저장 handle은 strict exact 비교 위해 재저장 필요 가능.
 
-선택적 UID 동작:
+선택적 UCID 동작:
 
-- `app_settings_v1.blockMatchMode` + `pair_meta_v1.enableUidDetection` 사용.
-- `id` 규칙은 `pair` 방식과 UID 감지 모두 켤 때만 매칭.
-- UID 감지를 꺼도 저장된 `id` 규칙/pair 메타데이터 유지.
-- 런타임 UID 매칭은 저장된 `id` 규칙과 댓글 DOM channel ID를 로컬 비교. YouTube Data API 호출 없음.
-- 정규식 자동 추가는 일치한 핸들을 댓글 배치마다 한 번에 저장합니다. 핸들 모드에서는 이후 댓글을 저장된 핸들로 먼저 검사합니다. 페어 모드에서는 UID와 정규식 규칙을 적용합니다.
+- `app_settings_v1.blockMatchMode` + `pair_meta_v1.enableUcidDetection` 사용.
+- `id` 규칙은 `pair` 방식과 UCID 감지 모두 켤 때만 매칭.
+- UCID 감지를 꺼도 저장된 `id` 규칙/pair 메타데이터 유지.
+- 런타임 UCID 매칭은 저장된 `id` 규칙과 댓글 DOM channel ID를 로컬 비교. YouTube Data API 호출 없음.
+- 정규식 자동 추가는 일치한 핸들을 댓글 배치마다 한 번에 저장합니다. 핸들 모드에서는 이후 댓글을 저장된 핸들로 먼저 검사합니다. 페어 모드에서는 UCID와 정규식 규칙을 적용합니다.
 - 채널 ID는 작성자 링크에서 먼저 읽고, 댓글 자체 또는 작성자 요소의 `data-channel-id`나 `channel-id` 속성을 확인한다. 댓글 본문 링크와 다른 댓글의 작성자 정보는 무시한다. pair mode에서 handle은 있으나 channel ID 없으면 `window.__ytCommentBlockerPerf.missingChannelIds` counter 증가.
 
 댓글별 매칭 순서:
@@ -263,58 +263,27 @@ API 설정:
 
 ## 5. Pair 및 API 흐름
 
-channel ID 조회:
-
-1. 기본: userscript의 YouTube origin에서 `https://www.youtube.com/@<url-encoded-handle>`를 요청.
-2. 공개 채널 HTML에서 `externalId`, `channelId`, `itemprop="channelId"` 순으로 읽음.
-3. undocumented parser라 YouTube HTML 변경 시 실패 가능. HTTP/channel ID 미검출 시 기존 pair 유지, 재시도/API fallback 안내.
-4. 페이지/API 조회 제한 시간은 요청 전송부터 응답 본문 읽기까지 적용됩니다. UID 단독 검사 실패는 페어 결과에 표시됩니다. 시간 초과는 일반 네트워크 실패와 별도 category로 기록하고, 명시적 작업 취소는 `cancelled`로 구분합니다.
-5. 명시적 API 방식: `GET https://www.googleapis.com/youtube/v3/channels`에 `part=id`, `forHandle=@handle`, `key=<apiKey>` 전송.
-
-설정과 차단 목록의 pair 작업은 선택한 handle에 대한 일괄 작업을 포함해 키 없이 페이지 조회를 사용할 수 있습니다. API 조회와 기존 저장 UID 확인에는 키가 필요합니다. 전체 갱신에서 건너뛰는 최신 페어에는 UID 확인을 요청하지 않습니다.
-
-저장 UID 확인:
-
-1. 같은 endpoint에 `part=id`, `id=<저장 UID>` 전송.
-2. 저장 channel ID가 계속 조회되면 verified 유지.
-3. 선택적으로 독립 handle 재조회해 UID 교체 확인.
-
-설정 또는 차단 목록 관리의 **API 키 입력**을 선택하면 브라우저 입력창에서 새 키를 저장할 수 있습니다. 대화상자에는 키의 저장 여부만 표시됩니다. 키를 삭제하려면 **API 키 삭제**를 선택하세요.
-
-API 키 테스트:
-
-1. 저장 API 키 사용.
-2. 같은 API 계열에 `part=id&id=UC_x5XG1OV2P6uZZ5FSM9Ttw` probe 전송.
-3. 테스트한 키가 여전히 사용 중일 때만 최신 결과와 할당량 안내를 갱신.
-4. 관리자에 category/메시지 표시.
-
-Fallback 동작:
-
-- channel ID 조회 실패해도 handle 방식 동작. pair 방식은 verified `id` 규칙 필요.
-- 실패 pair는 `unverified`/`stale` 유지.
-- 조회 실패만으로 기존 pair 삭제 금지.
-- 조회 중 handle 규칙을 삭제하거나 다시 등록하면 이전 조회 결과를 폐기합니다.
-- pair update에서 다른 UID 조회 시 pair와 `id` 규칙을 최신 UID로 교체. stale ID의 이전 채널 오매칭 방지.
-- API fallback 기본 off. 저장 API 키와 함께 켜면 페이지 조회 실패 후만 실행. off면 API 요청 없음.
-
-API 호출 최소화:
-
-- `Create Pair`: missing/unverified handle pair만 조회.
-- pair 결과는 pair metadata/페이지 메모리에 cache. 기본 갱신: 페이지 조회 10분, API 조회 1주. 선택 handle `Update Pair`는 강제 갱신.
-- 주기: handle 갱신마다, 1분, 5분, 10분, 1시간, 12시간, 1일, 1주, 1개월, 검증된 직접 초 입력.
-- 새 handle 추가 즉시 조회가 기본. Settings에서 비활성화 가능.
-- pair 갱신에서 저장 UID 확인/handle 재조회 각각 선택. 하나는 항상 켬.
-- 선택 handle bulk `Update Pair`는 명시적 사용자 요청. fresh여도 재조회.
-- bulk pair 실행은 handle 조회를 최대 8개까지 동시에 처리하고 결과 목록의 입력 순서를 유지.
-- 공유 pair 작업을 취소하면 실행 중인 요청을 중단하고 대기 중인 handle을 건너뛰며 취소 fallback 상태를 저장하지 않습니다. 관리자 창을 닫으면 해당 UI 세대만 분리되고 다른 호출자가 공유하는 app 작업은 계속됩니다.
-- watch pair 검토 알림은 `나중에` 선택 또는 최근 pair 검사 후 같은 stale 주기 동안 숨김.
+- 최초 생성은 차단된 handle에서 UCID를 조회합니다. 갱신은 저장된 UCID에서 최신 handle을 조회하며 이전 handle을 기준으로 UCID를 교체하지 않습니다.
+- 최초 생성·갱신·차단 즉시 생성은 각각 `page`, `api`, `page-api`를 선택합니다. 신규 설치 기본은 페이지 전용이며 기존 조회방식·fallback을 세 정책에 이관합니다.
+- 페이지 조회는 handle 또는 `/channel/<UCID>` 페이지에서 `ytInitialData.metadata.channelMetadataRenderer`만 읽습니다. 추천 채널의 식별자는 사용하지 않습니다.
+- API 생성은 `channels.list?part=id&forHandle=@handle`, 갱신은 `part=id,snippet&id=<UCID>`를 사용합니다. 갱신은 반환 ID가 일치하고 `snippet.customUrl`이 `@handle` 형식일 때 성공합니다.
+- 페이지 우선 API fallback은 저장 키가 있고 페이지 조회가 실패했을 때만 실행합니다. 취소 시 fallback하지 않습니다. API 전용 조회·키 테스트에는 키가 필요하며 페이지 조회는 키 없이 가능합니다.
+- handle 차단은 즉시 적용하고 `pairOnBlock`이 켜져 있으면 비동기로 페어를 생성합니다(기본 켜짐). 실패 시 기존 차단을 보존합니다. 키워드 페어 생성은 최초 생성 정책을 사용합니다.
+- handle 변경 시 이전 handle 규칙·메타데이터를 최신 handle로 교체하고 UCID 규칙은 유지합니다. 다른 UCID와 연결된 대상 handle은 거부합니다. 조회 실패 시 기존 연결을 보존합니다.
+- 저장 직전 공유 저장소를 다시 읽고 원본 규칙·페어 리비전을 확인합니다. 해제·변경된 차단은 건너뜁니다. 부분 실패 복구는 변경되지 않은 관련 규칙만 되돌려 다른 변경을 보존합니다.
+- 전체 갱신은 주기를 적용하고 선택 갱신은 강제 조회합니다. 기본 주기는 페이지·페이지 우선 10분, API 1주입니다. 기존 명시적 주기·직접 입력 초는 유지합니다.
+- 캐시는 작업·방향·조회방식별로 분리하고 정책·키 변경 시 무효화합니다. 최대 8개 동시 조회이며 저성능 모드는 자동 작업 중단·수동 작업 직렬 처리입니다. 대기 중 이미 생성된 페어는 재조회하지 않습니다.
+- 요청·응답 본문에 제한 시간을 둡니다. 수동 호출자는 app 실행을 공유하며 창을 닫아도 해당 UI만 분리합니다. 결과는 입력 순서를 유지합니다.
+- 설정에서 **API 키 입력**을 선택해 브라우저 입력창에서 키를 저장합니다. 설정에는 저장 여부만 표시됩니다.
+- API 키 테스트는 `part=id&id=UC_x5XG1OV2P6uZZ5FSM9Ttw`를 사용하고 테스트한 키가 유지된 경우에만 분류된 진단과 할당량 안내를 저장합니다.
+- 페어·설정 payload는 기존 저장소 키에서 version 2를 사용합니다. 레거시 `uid`, `lastResolvedUid`, `enableUidDetection`을 동기화 항목·스칼라를 포함해 UCID 필드로 변환하고 리비전·삭제 표식을 보존합니다. 새 필드가 우선하며 변환 저장 실패 시 기존 데이터를 보존합니다. 업데이트 후 기존 탭을 새로고침하세요.
 
 ## 6. 관리자 대화상자
 
 섹션:
 
 - 현재 userscript 버전 표시 script info
-- 매칭/API 키/UID pair/이동 버튼 제어
+- 설정 이동, 페어 실행·상태·결과. 설정 편집기는 설정 창에 통합.
 - regex 추가
 - 규칙 목록
 
@@ -329,6 +298,7 @@ Lifecycle 소유권:
 - display label 기준 case-insensitive substring 검색
 - 타입 필터: `all`, `handle`, `id`, `regex`
 - handle 태그 필터: `handle-only`, `paired`, `stale`, `mismatch`, `unverified`
+- stale/mismatch/unverified 채널 행마다 저장된 근거를 설명합니다. stale은 설정 갱신 주기와 별개인 고정 7일 검증 경과 기준입니다. mismatch는 저장·조회 UCID 차이와 과거 상태 표시를, unverified는 UCID 없음·유효한 검증 시각 없음·명시적 미검증 표시를 구분합니다. 상세 원인이 없으면 그 사실을 알립니다. 기존 시각·UCID·저장 오류도 유지하며, 표시는 조회·저장을 실행하거나 최근 조회 실패를 상태 원인으로 추측하지 않습니다.
 - 같은 페이지에서 인접 관리자 창 방문 후 검색·필터·유효한 선택·스크롤 위치 복원
 - 현재 선택을 유지하는 원클릭 필터 초기화
 - row 선택, 보이는 결과 전체 선택, bulk action
@@ -347,12 +317,15 @@ Pair 결과:
 
 - pair 실행은 요약 수치 + handle별 outcome 반환.
 - 관리자 `Last Pair Run` 패널.
+- 생성은 `handle → UCID`, 갱신은 `UCID → handle` 방향을 버튼에 표시합니다. 기존 UCID가 있으면 갱신 방향으로 복구하고, UCID가 없으면 갱신 중에도 생성 방향을 사용합니다.
+- 새 결과 행은 조회·저장 실패를 포함해 실제 조회 방향을 기록합니다. 방향 정보가 없는 이전 결과에는 방향을 추측해 표시하지 않습니다.
+- 결과가 한 페이지면 이동 버튼 둘 다 비활성화하고 추가 페이지가 없다고 안내합니다. 비활성 버튼은 사용 불가 커서, 실행 중인 페어 작업은 로딩 커서를 사용합니다.
 - 상세: outcome 필터, 실행 순서/outcome/handle 정렬, 실패 handle 복사/내보내기.
 - watch 배너 update는 상세 dialog 열기 가능.
 
 삭제 동작:
 
-- `handle` 규칙 삭제 시 페어 메타데이터와 다른 페어가 사용하지 않는 UID 규칙도 삭제합니다. handle과 UID 규칙은 한 번에 저장합니다.
+- `handle` 규칙 삭제 시 페어 메타데이터와 다른 페어가 사용하지 않는 UCID 규칙도 삭제합니다. handle과 UCID 규칙은 한 번에 저장합니다.
 - 페어 메타데이터 삭제 실패 시 저장 오류를 표시하고 이전 차단 규칙 복구를 시도합니다.
 - `Clear block list`: 규칙/pair 메타데이터 모두 비움.
 
@@ -361,7 +334,7 @@ Pair 결과:
 - 설정 → **저성능 모드**는 기본 꺼짐이며 `app_settings_v1.lowPerformanceMode`에 저장됩니다. 탭 간 동기화와 설정 초기화를 지원하며, 해당 필드가 없는 기존 저장소는 일반 모드를 유지합니다.
 - 차단 목록·페어 결과는 일반 모드에서 페이지당 100개, 저성능 모드에서 50개를 표시합니다. 검색·필터·전체 선택은 모든 페이지의 일치 항목에 적용됩니다. 인접 대화상자를 오가도 페이지·선택을 보존하며 필터 변경 시 첫 페이지로 돌아갑니다.
 - 저성능 모드는 검색 입력을 200ms 지연하고 차단 추가 시 자동 채널 조회·키워드 기반 자동 페어 생성을 중단합니다. 기존 자동화 설정값은 보존합니다. 수동 페어 생성·갱신은 유지하며 동시 요청을 8개에서 1개로 줄입니다. 시작된 요청은 완료시키고 대기 중인 자동 작업은 건너뜁니다. 모드를 꺼도 건너뛴 조회를 일괄 실행하지 않습니다.
-- 기존 handle/UID/정규식 매칭·키워드 차단·싫어요 동작은 유지합니다. 페어 차단 방식에서는 저성능 모드 사용 중 새 UID 연결을 수동으로 생성해야 합니다.
+- 기존 handle/UCID/정규식 매칭·키워드 차단·싫어요 동작은 유지합니다. 페어 차단 방식에서는 저성능 모드 사용 중 새 UCID 연결을 수동으로 생성해야 합니다.
 - 댓글 작업은 일반 모드에서 50개 또는 8ms, 저성능 모드에서 20개 또는 4ms마다 나눠 처리합니다. 후속 작업은 일반 모드에서 다음 animation frame, 저성능 모드에서 50ms 뒤에 실행합니다. 단일 댓글 처리는 이 시간 예산을 초과할 수 있습니다. host·페이지 전환 초기화 시 대기 작업을 해제합니다.
 - 설정·목록 초기 렌더링은 한 번 수행합니다. 페어 요약은 데이터나 만료 상태가 바뀔 때 재계산하며 상태 조회마다 전체 페어를 정규화하지 않습니다. 로그 상태 조회는 전체 항목 복사·강제 저장을 하지 않습니다. 저장 데이터 갱신 시 미저장 설정 입력을 보존합니다.
 - 성능 테스트는 규칙 100/500/1,000개, 표시 행·작업 묶음 상한, 정리, 저장 실패 복구, 탭 간 동작을 검증합니다. 실제 Chrome 메모리·종료 증상 개선은 해당 브라우저에서 확인해야 하며 자동 DOM 테스트만으로 RAM 감소율을 확정하지 않습니다.
@@ -370,15 +343,16 @@ Pair 결과:
 
 설정 dialog:
 
-- `GM_setting` 참고 카테고리 목록 레이아웃. 작업 그룹별 제목/컨트롤/짧은 도움말.
+- 왼쪽 메뉴로 차단 방식·댓글·자동화·페어링·API 키·표시/테마·로그/진단·초기화 이동. 좁은 화면은 상단 메뉴. 섹션 이동 시 입력을, 목록 복귀 시 필터·선택·페이지를 보존.
 - 중첩 dialog의 Escape/Enter/Tab/backdrop은 최상위 dialog만 처리. 닫을 때 이전 element로 focus 복원.
 - API test/pair 작업은 `finally`로 loading control 복구하고 조회에 제한 시간을 둡니다. 동시 수동 요청은 현재 실행을 공유하고, 자동 요청은 건너뛰지 않고 실행 종료까지 대기합니다. 창을 닫으면 UI만 분리되고 공유 app 작업은 취소하지 않습니다.
 - debug metrics: page mode, comments host·extraction failure counter, 최근 selector reason. 댓글 본문/URL/API 키/계정 정보 제외.
 - 변경 자동 저장 안내.
-- 컨트롤 구분: 매칭, 댓글 표시, 키워드 자동 처리, 로그, 표시 크기, 유지보수.
+- 8개 섹션을 API 설정처럼 상단 제목·세로 옵션/설명/버튼 구조와 동일한 테두리·여백으로 통일합니다. 메뉴와 섹션은 매칭·댓글·자동화·페어링·API 키·표시/테마·로그/진단·초기화로 일치합니다.
+- 선택창·텍스트 입력의 라벨은 위에, 체크박스 라벨은 같은 줄에 둡니다. 사용자 지정 갱신 초 입력은 주기 선택창 아래에 두고, 좁은 화면에서 입력 너비를 줄입니다.
 - 기본 선택지에 회색 `(기본)` 표시.
 - handle 대소문자 설정.
-- 신원 차단: `handle` 규칙 또는 UID pair `id` 규칙.
+- 신원 차단: `handle` 규칙 또는 UCID pair `id` 규칙.
 - regex 매칭 handle 자동 추가.
 - 자동 싫어요 mode.
 - 키워드 전체 토글. 정규식 편집기/키워드 규칙/검사 대상/일치 동작은 차단 및 키워드 자동 처리 창으로 이동.
@@ -392,8 +366,7 @@ Pair 결과:
 - 차단 목록/설정/차단 및 키워드 자동 처리 창 이동 버튼.
 - 빨간 초기화 버튼과 확인 창으로 키워드 규칙과 동작, 로깅, 채널 조회를 포함한 모든 앱 설정을 초기화. 차단 목록, UID pair, 저장한 API 키와 로그는 유지.
 - YouTube Data API v3 키/테스트.
-- 저장 UID 확인/handle 재조회 pair 갱신 검사.
-- UID detection, pair 요약/action.
+- UCID 감지·작업별 페어링 정책. 실행·결과는 차단목록에 통합.
 - API 응답 대기 중 loading bar.
 - `window.__ytCommentBlockerPerf` 기반 debug counter.
 
@@ -404,6 +377,11 @@ Pair 결과:
 
 실시간 i18n:
 
+- UI·README는 `en-us`, `ko-kr`, `ja-jp`, `de-de`, `zh-cn`, `zh-tw`, `fr-fr`, `pt-br`, `ru-ru`, `id-id`를 지원합니다. Wiki·changelog는 한영, 나머지 문서는 기존 언어를 유지합니다.
+- 설정 → 표시/테마와 Tampermonkey 언어 메뉴는 자동 항목을 포함한 공통 선택창을 사용합니다. 저장소 키 `lang`과 기존 `en`/`ko` 값을 유지하며, 명시 선택 → 브라우저 언어 순서 → `en-us`로 결정합니다.
+- 브라우저 지역 변형은 지원 언어로 연결합니다. 중국어 Hans/CN/SG와 지역 없는 `zh`는 `zh-cn`, Hant/TW/HK/MO는 `zh-tw`이며 문자 체계가 명시되면 지역보다 우선합니다.
+- 번역 키·매개변수·외부 식별자를 보존합니다. 사용자 내용·API 응답 원문·프로토콜 값·기계용 로그는 유지하고 날짜·대화상자 언어 정보는 UI 로케일을 따릅니다.
+- `src/i18n/locales.ts`가 언어명·README 경로·번역 기여자를 관리합니다. 빌드는 공통 링크·기여자 토큰을 치환하고 모든 생성물을 트랜잭션으로 반영합니다. `i18n-mason.toml`에 언어 범위를 기록합니다.
 - 언어 변경 시 menu command unregister 후 재register.
 - 열린 dialog는 refresh hook으로 label 즉시 갱신.
 - pair banner도 in-place 갱신.
@@ -438,7 +416,7 @@ Pair 결과:
 
 lookup cache, 열린 UI, watch 배너도 다시 그림.
 
-pair metadata는 handle별 last-writer revision으로 병합하고 삭제는 tombstone, 전체 삭제는 clear revision으로 보존합니다. UID 감지 설정은 revision 순서로 충돌을 해결하며 `lastPairCheckAt`과 `pairNotificationDismissedAt`은 절대 감소하지 않습니다. 최신 상태를 추가하는 경우에만 병합 snapshot을 다시 저장하고, 저장 거부 시 로컬 상태를 복구합니다.
+pair metadata는 handle별 last-writer revision으로 병합하고 삭제는 tombstone, 전체 삭제는 clear revision으로 보존합니다. UCID 감지 설정은 revision 순서로 충돌을 해결하며 `lastPairCheckAt`과 `pairNotificationDismissedAt`은 절대 감소하지 않습니다. 최신 상태를 추가하는 경우에만 병합 snapshot을 다시 저장하고, 저장 거부 시 로컬 상태를 복구합니다.
 
 ## 9. 가져오기 및 내보내기
 
@@ -466,7 +444,7 @@ JSON 형태:
 
 1. watch/Shorts 페이지인지 확인.
 2. 관리자 규칙 확인.
-3. UID 매칭이면 `UID Detection` 확인.
+3. UCID 매칭이면 `UCID Detection` 확인.
 4. pair 없음/`unverified`면 `Create Pair` 또는 `Update Pair` 실행.
 5. API 조회 또는 fallback을 켰다면 API 키 저장·테스트 확인.
 
@@ -480,4 +458,4 @@ API 키 테스트가 반복 `quota` 보고 시 연속 quota 실패 횟수 추적
 
 ## 11. 이후 작업
 
-`v1.5.4` 이후 큰 관리자/보안/i18n/regex-selection 성능/Shorts 댓글 숨김/긴 세션 메모리 정리/pair update 최소화/버전 표시/설정 dialog/regex 자동 추가/관리자 polish TODO는 기본 완료 상태. 이후는 베이스라인 구현보다 점진적 개선 중심.
+`v1.5.4+` 이후 큰 관리자/보안/i18n/regex-selection 성능/Shorts 댓글 숨김/긴 세션 메모리 정리/pair update 최소화/버전 표시/설정 dialog/regex 자동 추가/관리자 polish TODO는 기본 완료 상태. 이후는 베이스라인 구현보다 점진적 개선 중심.

@@ -1,7 +1,7 @@
 <!-- Generated from src/template templates by npm run build. Edit the templates instead. -->
 # Changelog
 
-[English](CHANGELOG.md) | [한국어](CHANGELOG.ko.md)
+[English](CHANGELOG.md) | [한국어](ko-kr/CHANGELOG.md)
 
 Notable project changes documented here.
 
@@ -11,11 +11,27 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Added
 
-- None
+- Install the development userscript separately with a trailing `+` version and update it from the `dev` branch.
+- Blocked-channel rows explain stale, mismatch, and unverified states from saved evidence, with explicit unknown-cause notices and ten-language translations.
+- Searchable console timezone selection with localized countries, IANA cities, common abbreviations, current UTC offsets, and keyboard navigation; existing system/fixed/custom settings remain compatible.
+- UI and README translations for Japanese, German, Simplified/Traditional Chinese, French, Brazilian Portuguese, Russian, and Indonesian, with shared translation credits.
+
+- Added English and Korean contribution guides covering repository workflow, documentation, commits, and validation.
+- Independent lookup policies for creation, updates, and immediate pairing; settings section navigation.
 
 ### Changed
 
-- None
+- Current post-release development is marked `1.5.4+` in VERSION and generated userscript/documentation; the `v1.5.4` release tag remains unchanged.
+- Releases keep plain version tags; the bump workflow then commits `a.b.c+` development output on dev. Builds accept the plus marker, version comparisons use the base version, and optional master promotion targets the release tag.
+- Non-English documentation and matching templates now use locale folders under `docs/`; relative language/document links and Korean release changelog handling follow the new paths.
+- Language selection now offers ten locales and browser-based automatic selection with English fallback; saved English/Korean choices remain compatible. All catalogs share a typed message contract, and localized READMEs participate in transactional generation and releases.
+- Current README and contribution guidance describe the latest pairing/settings behavior and translation workflow.
+
+- Settings now uses eight uniform sections with headings above vertical fields, help, and actions; display/theme share one section and diagnostics remain under logs.
+
+- Pair updates follow stable UCIDs to current handles and replace previous handle rules. UID names and stored/synchronized metadata migrate to UCID fields while preserving revisions and deletions.
+- Configuration lives in Settings; pair operations/status/results live in the block list. Draft inputs and list state survive navigation.
+- Regression cases cover bidirectional lookup, migration, conflicts, cancellation, and partial-write recovery. Tests were not executed for this change.
 
 ### Deprecated
 
@@ -23,10 +39,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Removed
 
-- None
+- Obsolete stored-UID existence checks, old-handle re-resolution, forced update-check toggles, and API-key requirements for page lookup.
 
 ### Fixed
 
+- Pair operations now log their start and in-flight progress instead of only completion. Debug events cover correlated item/request IDs, direction, page/API attempts and fallback, cache/HTTP/metadata outcomes, selection skips, and persistence failures without private identifiers or response text.
+- Enabled debug and test logs remain visible without the browser Verbose filter. Logging settings explain severity versus payload detail; successful comment-observer attachment emits a bounded debug event without comment identifiers.
+- Inactive pagination no longer looks busy; single-page results explain why navigation is unavailable. Pair actions and new per-handle results display lookup directions, including the missing-UCID creation path during updates.
+- Separate UCID detection/pairing fields prevent inline layout collisions; settings inputs fit narrow screens and retain custom interval drafts.
+
+- Queued creation skips completed pairs; transient storage failures remain retryable, and rollback preserves unrelated rules.
 - Restart comment host discovery when the video or its page root changes, including after a timeout.
 - Keep a revealed blocked comment from revealing another comment in a reused element.
 - Preserve multiline regular expressions in text backups and accept existing mixed comma-separated imports.
@@ -38,10 +60,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 - Serialize standalone builds and releases while allowing release checkout and commit hooks to verify and build.
 - Prepare release templates and generated files together before writing either set.
 - Publish the release branch, tag, and optional master update together in one atomic push.
-- Report failed UID-only checks and cancel active lookups while reading the response.
+- Report failed pair lookups and cancel active requests while reading the response.
 - Preserve the original spelling of stored handle variants and prevent deleted rules from reappearing across tabs when case matching changes.
 - Discard pair lookup results after the original handle rule is removed or replaced, checking persistent storage only when applying results.
-- Remove UID rules for all deleted handle case variants while preserving UIDs still used by another pair. Report failed pair metadata writes and attempt to restore the block list.
+- Remove UCID rules for all deleted handle case variants while preserving UCIDs still used by another pair. Report failed pair metadata writes and attempt to restore the block list.
 - Clarify that the Settings reset also resets keyword automation, logging, and channel lookup settings.
 - Enable pair actions without an API key when the current lookup only uses public channel pages, even if fresh pairs are skipped.
 - Track API tests and pair actions independently in Settings, and discard API test results after the key changes.
@@ -52,7 +74,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 - Read identity from the comment and its author area so mentions and replies cannot trigger blocking or auto-dislike.
 - Update Markdown lint dependencies to versions that resolve the minimatch, smol-toml, and KaTeX advisories.
-- Keep API keys out of the YouTube document. Settings and the block list show saved status and use a browser prompt to enter a replacement.
+- Keep API keys out of the YouTube document. Settings shows only the saved status and uses a browser prompt to enter a replacement.
 
 ## [1.5.4] - 2026-09-19
 
@@ -188,7 +210,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Fixed
 
-- Prevented automatic UID-pair creation from being skipped when another pair operation is running.
+- Prevented automatic UCID-pair creation from being skipped when another pair operation is running.
 
 ### Security
 
@@ -320,13 +342,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Added
 
-- Selectable identity blocking with default `handle` rules or UID pair `id` rules.
-- Independent pair-update checks for stored UID verification and handle re-resolution.
+- Selectable identity blocking with default `handle` rules or UCID pair `id` rules.
+- Independent pair-update checks for stored UCID verification and handle re-resolution.
 - Configurable keyword automation for comment text, author handles, pinned labels.
 
 ### Changed
 
-- Pair creation still resolves `handle` to UID regardless of update-check settings.
+- Pair creation still resolves `handle` to UCID regardless of update-check settings.
 - Keyword actions deduplicate per comment; avoid duplicate block-list/pair requests.
 
 ### Deprecated
@@ -488,7 +510,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Added
 
-- Separate settings dialog for API, UID detection, regex auto-add, debug counters.
+- Separate settings dialog for API, UCID detection, regex auto-add, debug counters.
 - Optional regex matched-handle auto-add; future channel comments use handle matching before regex.
 
 ### Changed
@@ -505,7 +527,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Fixed
 
-- Shared UID deletion keeps matching rules while other pairs use same UID.
+- Shared UCID deletion keeps matching rules while other pairs use same UCID.
 - Remote `blocked_v2` sync normalizes/deduplicates items locally.
 - Watch-page pair review banner stays hidden for full stale interval after `Later` or recent pair check.
 - Invalid imports remain open, exposing validation failures.
@@ -556,7 +578,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Changed
 
-- UID mismatch handling replaces stale stored UID rules with latest resolved UID instead of retaining old channel ID.
+- UCID mismatch handling replaces stale stored UCID rules with latest resolved UCID instead of retaining old channel ID.
 
 ### Deprecated
 
@@ -622,21 +644,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 - Comment DOM text and `/@...` links preserve exact handle casing for case-sensitive mode
 - Filtered tag views show only matching handle entries, excluding unrelated `id`/`regex` rows
-- Optional UID detection toggle backed by new `pair_meta_v1` storage
-- Handle↔UID pair creation/refresh actions in manager dialog
+- Optional UCID detection toggle backed by new `pair_meta_v1` storage
+- Handle↔UCID pair creation/refresh actions in manager dialog
 - Pair status badges and metadata for blocked handles
 - Watch-page banner prompts pair review for stale/mismatch items
 - Cross-tab pair-metadata synchronization
 - Local-only YouTube Data API v3 API key storage in manager dialog
 - Pair creation/update use `channels.list` with `forHandle` filter
-- Manager dialog gains UID section, pair summary cards, pair timestamps
-- UID resolution requires user API key instead of channel-page scraping
-- `id` rule matching controlled by UID detection toggle, not always active
-- Removing handle rule also removes paired UID rule and pair metadata
+- Manager dialog gains UCID section, pair summary cards, pair timestamps
+- UCID resolution requires user API key instead of channel-page scraping
+- `id` rule matching controlled by UCID detection toggle, not always active
+- Removing handle rule also removes paired UCID rule and pair metadata
 - Pair actions disabled until API key saved
-- Docs describe API-key UID flow and local-only key storage
-- Preserved handle-only blocking fallback when UID lookup fails or pair cannot be verified
-- Reduced reliance on fragile YouTube channel-page HTML for UID lookup
+- Docs describe API-key UCID flow and local-only key storage
+- Preserved handle-only blocking fallback when UCID lookup fails or pair cannot be verified
+- Reduced reliance on fragile YouTube channel-page HTML for UCID lookup
 - Removed main `Select matching handles` latency by avoiding whole-list rerenders on regex-row selection
 - Reduced repeated manager work rebuilding search/selection state within same interaction cycle
 - Blocked comments/replies now hide on supported Shorts pages instead of watch-only skipping

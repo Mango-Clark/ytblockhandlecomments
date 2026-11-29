@@ -1,17 +1,23 @@
 <!-- Generated from src/template templates by npm run build. Edit the templates instead. -->
-# 📚 YouTube Comment Blocker Wiki — v1.5.4
+# 📚 YouTube Comment Blocker Wiki — v1.5.4+
 
-[English](WIKI.md) | [한국어](WIKI.ko.md)
+[English](WIKI.md) | [한국어](ko-kr/WIKI.md)
 
 Current implementation details beyond [`README.md`](../README.md).
 
 ## 1. Overview
 
+Pair logging starts before network completion. Info logs identify manual operation start/completion; debug logs cover selection counts, queue/batch/item progress, lookup direction, page/API requests, HTTP status, metadata rejection, API fallback, cache hits, item outcomes, and elapsed time. Warn logs cover operation or persistence failures. With V5, numeric `run`, `item`, `total`, and `request` fields correlate concurrent events. Logs omit handles, UCIDs, API keys, URLs, raw responses, and external error messages. V0/V1 omit details; higher detail levels do not enable missing events. Apply the updated userscript and reload existing YouTube tabs to use the added events.
+
+Console timezone selection opens a searchable list sorted by localized country name and IANA city, with current UTC offsets. Search accepts localized/English countries, IANA cities, common abbreviations, and offsets. System time, UTC, fixed offsets, and custom input remain available. Country metadata is bundled from the public-domain [IANA timezone table](https://data.iana.org/time-zones/tzdb/zone.tab); runtime Intl support determines available zones and DST offsets. Arrow keys and Enter select, Escape closes, and language refresh preserves the search draft. No network request is made by the picker.
+
+Console debug events use `console.log` with a `[DEBUG]` marker so the userscript's debug selection works without the browser's Verbose filter. Test output also uses `console.log` while retaining the configured severity in saved logs. Browser text/context filters still apply. Log level controls which events qualify; diagnostic detail controls fields attached to each event. Normal observer attachment is a debug event; there are no periodic or per-comment logs.
+
 Userscript hides YouTube comments by channel identity on watch and Shorts pages.
 
 Source layout:
 
-- `src/`: role-based source slices; separate Korean/English i18n dictionaries.
+- `src/`: role-based source slices; ten typed i18n catalogs sharing the English message contract.
 - Numeric prefixes are a recommended reading order; ES module imports determine runtime order. Letter suffixes keep split modules beside their parent feature.
 - `03-app-settings-storage.ts`, `04-storage-v2.ts`, `05-pair-meta-storage.ts`, `06-api-config-storage.ts`, and `15-logger.ts` share the error-safe `03a-gm-backed-store.ts` adapter while retaining separate schemas and synchronization rules.
 - GM-backed stores record missing, present, invalid, and failed reads. A failed read keeps fallback state in memory, blocks writes, migrations, and remote merges until a later instance can read the storage successfully, and shows a reload diagnostic without exposing stored values or raw errors.
@@ -65,7 +71,7 @@ Out of scope:
 
 ## 2. Metadata And Runtime
 
-- `@version`: `1.5.4`
+- `@version`: `1.5.4+`
 - `@match`: `https://www.youtube.com/*`
 - `@exclude`: `https://www.youtube.com/embed*`
 - `@grant`: `GM_getValue`, `GM_setValue`, `GM_addValueChangeListener`,
@@ -76,7 +82,7 @@ Comment matching intentionally limited to watch/Shorts comments. Matches can be 
 
 Comment automation identity derives channel ID, handle, body, and pinned label. Reused element identity changes invalidate cached metadata and one-time keyword, dislike, and blocked-display state.
 
-Keyword automation checks comment text, author handles, and pinned labels. Case-insensitive; runs selected actions only: dislike, block author handle, or create UID pair after adding handle.
+Keyword automation checks comment text, author handles, and pinned labels. Case-insensitive; runs selected actions only: dislike, block author handle, or create UCID pair after adding handle.
 
 Logging independently supports local download entries and browser console. Records only low-frequency app, API-test, and pair-operation events.
 
@@ -100,17 +106,17 @@ Pair metadata:
 
 ```ts
 {
-  version: 1,
-  enableUidDetection: boolean,
+  version: 2,
+  enableUcidDetection: boolean,
   lastPairCheckAt: number | null,
   pairNotificationDismissedAt: number | null,
   pairs: Array<{
     handle: string,
-    uid: string,
+    ucid: string,
     verifiedAt: number | null,
     status: 'verified' | 'stale' | 'mismatch' | 'unverified',
     source: string,
-    lastResolvedUid?: string | null,
+    lastResolvedUcid?: string | null,
     lastError?: string | null
   }>
 }
@@ -120,18 +126,15 @@ App settings:
 
 ```ts
 {
-  version: 1,
+  version: 2,
   lowPerformanceMode: boolean,
   handleCaseSensitive: boolean,
   autoAddRegexHandles: boolean,
   blockMatchMode: 'handle' | 'pair',
-  pairUpdateUidCheck: boolean,
-  pairUpdateHandleLookup: boolean,
-  handleLookupMethod: 'scraper' | 'api',
-  handleLookupFallbackApi: boolean,
-  handleLookupInterval: '' | 'always' | '60' | '300' | '600' | '3600' | '43200' | '86400' | '604800' | '2592000' | 'custom',
-  handleLookupCustomSeconds: number,
-  handleLookupOnAdd: boolean,
+  pairLookup: { create: 'page' | 'api' | 'page-api', update: 'page' | 'api' | 'page-api', onBlock: 'page' | 'api' | 'page-api' },
+  pairRefreshInterval: '' | 'always' | '60' | '300' | '600' | '3600' | '43200' | '86400' | '604800' | '2592000' | 'custom',
+  pairRefreshCustomSeconds: number,
+  pairOnBlock: boolean,
   keywordAutomationEnabled: boolean,
   themeMode: 'light' | 'dark' | 'system' | 'system-inverted' | 'youtube' | 'youtube-inverted' | 'custom',
   themeCustom: { background: string, surface: string, text: string, muted: string, border: string, primary: string, danger: string },
@@ -196,13 +199,10 @@ Notes:
 
 - Legacy `blockedHandles` and `blockedHandles_v1` migrate only if valid `blocked_v2` absent; later delete/clear never restores legacy entries
 - Cross-tab `blocked_v2` changes carry optional entry revisions, tombstones, and clear revision. Concurrent additions merge; highest revision resolves add/delete/clear conflicts without echo writes.
-- Cross-tab `pair_meta_v1` changes carry per-handle revisions and deletion tombstones. Clear uses a revision that suppresses older pairs; later additions remain visible. UID detection uses revision ordering, while check and notification timestamps merge monotonically by the greatest timestamp. Repeated remote delivery is idempotent.
+- Cross-tab `pair_meta_v1` changes carry per-handle revisions and deletion tombstones. Clear uses a revision that suppresses older pairs; later additions remain visible. UCID detection uses revision ordering, while check and notification timestamps merge monotonically by the greatest timestamp. Repeated remote delivery is idempotent.
 - Default `app_settings_v1.dislikeMode`: `none`
 - Default `app_settings_v1.commentBlockMode`: `hide`
 - Default `app_settings_v1.blockMatchMode`: `handle`
-- At least one of `app_settings_v1.pairUpdateUidCheck` and `pairUpdateHandleLookup` remains enabled; handle lookup default
-- `handleLookupMethod` defaults to `scraper`; `api` opt-in. `handleLookupFallbackApi` defaults to `false`; `handleLookupOnAdd` to `true`.
-- An empty `handleLookupInterval` selects the default for the lookup method. Channel-page lookup defaults to ten minutes and API lookup to one week.
 - Keyword automation is on by default with an empty rule list, comment-text matching, and no actions selected. Turning it off preserves its configuration.
 - `app_settings_v1.themeMode` defaults to `system`. System/YouTube modes follow respective current dark setting; inverted modes use opposite. Custom colors require validated six-digit hex.
 - Theme styles affect userscript dialogs, panels, lists, notices only; never YouTube UI.
@@ -224,7 +224,7 @@ Identity matching:
 
 - `app_settings_v1.blockMatchMode` selects active identity rule type
 - `handle` default; matches stored `handle` rules
-- `pair` matches stored `id` rules after UID Detection enabled
+- `pair` matches stored `id` rules after UCID Detection enabled
 - Regex tests extracted handle text only
 - Regex patterns are limited to 256 input characters with unique `gimsuy` flags; matching uses the first 128 characters of a handle. Runtime validation restores literal slashes and line terminators escaped by `RegExp.source` before checking length, so engine-added escaping does not disable an accepted rule.
 - Structural validation bounds nested groups, alternatives, and consecutive repetitions before native matching to prevent [ReDoS](https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS). The 5 ms check after matching is only a result filter, not an execution timeout.
@@ -240,13 +240,13 @@ Case sensitivity:
 - Changing handle comparison preserves previously stored spellings. Removing a handle with case-insensitive matching enabled also removes any stored case variants.
 - Older lowercase-only handles may require re-saving for strict matching
 
-Optional UID behavior:
+Optional UCID behavior:
 
-- Controlled by `app_settings_v1.blockMatchMode` + `pair_meta_v1.enableUidDetection`
-- `id` rules active only in `pair` mode with UID detection enabled
-- Disabling UID detection preserves stored `id` rules and pair metadata
-- Runtime UID matching compares stored `id` rules with channel IDs already in comment DOM; no YouTube Data API call
-- Optional regex auto-add saves matched handles together per comment batch. In handle mode, later comments can match the saved handles before regex. Pair mode uses UID rules and regex.
+- Controlled by `app_settings_v1.blockMatchMode` + `pair_meta_v1.enableUcidDetection`
+- `id` rules active only in `pair` mode with UCID detection enabled
+- Disabling UCID detection preserves stored `id` rules and pair metadata
+- Runtime UCID matching compares stored `id` rules with channel IDs already in comment DOM; no YouTube Data API call
+- Optional regex auto-add saves matched handles together per comment batch. In handle mode, later comments can match the saved handles before regex. Pair mode uses UCID rules and regex.
 - Channel IDs are read from author links first, then from `data-channel-id` or `channel-id` on the comment or its author elements. Links in the comment body and author information from other comments are ignored. In pair mode, handle without channel ID increments `window.__ytCommentBlockerPerf.missingChannelIds`.
 
 Per-comment matching order:
@@ -263,58 +263,27 @@ Keyword automation:
 
 ## 5. Pair And API Flow
 
-Channel ID lookup:
-
-1. Default: fetch `https://www.youtube.com/@<url-encoded-handle>` from userscript YouTube origin.
-2. Parse `externalId`, `channelId`, then `itemprop="channelId"` from public channel HTML.
-3. Undocumented parser may break with YouTube HTML changes. HTTP/no-channel-ID failures preserve pair data and show retry/API-fallback guidance.
-4. Page and API lookups have a bounded timeout covering the request and response body. Failed UID-only checks appear in the pair results. Timeout results are classified separately from ordinary network failures, and explicit run cancellation is reported separately as cancelled.
-5. Explicit API mode calls `GET https://www.googleapis.com/youtube/v3/channels` with `part=id`, `forHandle=@handle`, and `key=<apiKey>`.
-
-Pair actions in Settings and the block list, including selected-handle actions, can use public-page lookup without a key. API lookup and verification of existing stored UIDs require a key. Fresh pairs skipped by a full update do not count as UID checks.
-
-Stored UID verification:
-
-1. Call same endpoint with `part=id` and `id=<stored UID>`
-2. Keep pair verified while stored channel ID resolves
-3. Optionally independently re-resolve handle to detect replacement UID
-
-Choose **Enter API Key** in Settings or the block-list manager to save a replacement in the browser prompt. The dialogs show only whether a key is saved. Use **Clear API Key** to remove it.
-
-API-key test:
-
-1. Use saved API key
-2. Call same API family with `part=id&id=UC_x5XG1OV2P6uZZ5FSM9Ttw`
-3. Save the latest result and update quota guidance only if the tested key is still current.
-4. Show categorized manager diagnostics
-
-Fallback behavior:
-
-- Handle mode works after channel-ID lookup failure; pair mode requires existing verified `id` rule
-- Failed pairs remain `unverified` or `stale`
-- Lookup failure never silently removes pair data
-- Removing or replacing a handle rule while its lookup is running discards the result.
-- Different resolved UID replaces stored pair and `id` rule, preventing stale ID matching
-- API fallback defaults off. When enabled with saved key, runs only after page lookup failure; when disabled, makes no API request.
-
-API minimization:
-
-- `Create Pair` looks up missing/unverified handle pairs only
-- Pair results cached in metadata and per-page memory. Default refresh: 10 minutes for page lookup, one week for API lookup; selected-handle `Update Pair` forces refresh.
-- Intervals: every handle update, 1m, 5m, 10m, 1h, 12h, 1d, 1w, 1M, or validated custom seconds.
-- New handles resolve immediately by default; Settings can disable.
-- Pair update independently supports stored UID verification and handle re-resolution; at least one always enabled.
-- Selected-handle bulk `Update Pair` explicitly refreshes selected handles even when fresh.
-- Bulk pair runs process up to eight handle lookups concurrently while preserving input order in the result list.
-- Cancelling a shared pair run aborts active requests, stops queued handles, and avoids writing cancellation fallback records. Closing a manager dialog detaches its UI generation while the shared app run continues for other callers.
-- Watch-page pair review prompts suppressed for same stale interval after `Later` or recent pair check.
+- Creation resolves a blocked handle to UCID. Updates resolve the stored UCID to its current handle; they never reassign the UCID based on the previous handle.
+- Creation, updates, and immediate pairing each select `page`, `api`, or `page-api`. New installs default to page-only; old lookup/fallback choices migrate to all three policies.
+- Page lookup fetches the handle or `/channel/<UCID>` page and reads only `ytInitialData.metadata.channelMetadataRenderer`. Recommendations are not channel identity evidence.
+- API creation uses `channels.list?part=id&forHandle=@handle`; updates use `part=id,snippet&id=<UCID>`. Updates require the returned ID to match and `snippet.customUrl` to contain an `@handle`.
+- Page-first API fallback requires a saved key and runs only after page failure. Cancellation never starts fallback. API-only and API-key tests require a key; page lookup remains available without one.
+- Blocking applies the handle rule immediately, then creates a pair asynchronously when `pairOnBlock` is enabled (default). Failure preserves existing blocking. Keyword pair actions use the creation policy.
+- A renamed handle replaces the previous handle rule and metadata while preserving the UCID rule. A destination paired with another UCID is rejected. Lookup failure preserves the previous association.
+- Before writes, reread shared storage and check the original rule/pair revisions. Removed or changed blocks are skipped. Partial-write rollback restores only unchanged touched rules, preserving unrelated changes.
+- Full updates honor the refresh interval; selected updates force lookup. Default intervals are 10 minutes for page/page-first and one week for API. Existing explicit intervals and custom seconds are retained.
+- Cache entries are separated by operation, direction, and method and invalidated on policy or key changes. At most eight requests run concurrently; low-performance mode pauses automatic work and serializes manual work. Queued creation skips pairs already completed by another request.
+- Requests and response bodies have timeouts. Manual callers share the active app run; closing a dialog detaches its UI without cancelling that shared run. Results retain input order.
+- Choose **Enter API Key** in Settings to save a replacement in the browser prompt. Settings shows only whether a key is saved.
+- The API-key test uses `part=id&id=UC_x5XG1OV2P6uZZ5FSM9Ttw`, and saves categorized diagnostics and quota guidance only while the tested key is current.
+- Pair and settings payloads are version 2 under their existing storage keys. Legacy `uid`, `lastResolvedUid`, and `enableUidDetection` migrate to UCID fields, including sync entries/scalars; revisions and deletion tombstones survive. New fields take precedence. A failed migration leaves stored legacy data intact. Refresh older tabs after updating.
 
 ## 6. Manager Dialog
 
 Sections:
 
 - Script info with current userscript version
-- Matching, API key, UID pair, navigation controls
+- Settings navigation, pair operations/status/results; configuration editors live in Settings
 - Regex add
 - Rule list
 
@@ -329,6 +298,7 @@ Rule-list tools:
 - Case-insensitive substring search on display labels
 - Type filters: `all`, `handle`, `id`, `regex`
 - Handle-tag filters: `handle-only`, `paired`, `stale`, `mismatch`, `unverified`
+- Each stale/mismatch/unverified channel row explains the saved evidence. Stale means the last successful verification exceeded the fixed seven-day threshold, independently of the configured refresh interval. Mismatch distinguishes differing saved/resolved UCIDs from a historical status flag; unverified distinguishes missing UCID, invalid verification time, and an explicit saved flag. Missing detailed causes are stated explicitly. Existing timestamps, UCIDs, and saved errors remain visible; rendering performs no lookup or storage write and does not infer that a recent lookup failure caused the status.
 - Same-page restoration of search, filters, valid selections, and scroll position after visiting adjacent manager dialogs
 - One-click filter reset that preserves the current selection
 - Row selection, filtered select-all across pages, bulk actions
@@ -347,12 +317,15 @@ Pair results:
 
 - Pair runs return summary counts + per-handle outcomes
 - Manager shows `Last Pair Run`
+- Actions show `handle → UCID` for creation and `UCID → handle` for updates. Existing UCIDs are recovered in the update direction; items without UCIDs use the creation direction even during updates.
+- New result rows retain the actual lookup direction, including lookup and save failures; older results without direction metadata remain unlabeled.
+- A single result page disables both navigation buttons and explains that no additional pages exist. Disabled controls use an unavailable cursor; the loading cursor is reserved for busy pair actions.
 - Details support outcome filtering, run-order/outcome/handle sorting, failed-handle copy/export
 - Watch-page banner updates can open details
 
 Removal behavior:
 
-- Removing a `handle` also removes its pair metadata and any UID rule that no other pair uses. Handle and UID rules are written together.
+- Removing a `handle` also removes its pair metadata and any UCID rule that no other pair uses. Handle and UCID rules are written together.
 - If deleting pair metadata fails, the extension reports a save failure and attempts to restore the previous rules.
 - `Clear block list` clears rules and pair metadata
 
@@ -361,7 +334,7 @@ Removal behavior:
 - Settings → **Low-performance mode** is off by default, saved as `app_settings_v1.lowPerformanceMode`, synchronized across tabs, and cleared by settings reset. Existing stores without this field retain normal mode.
 - Normal mode renders 100 block-list/pair-result rows per page; low mode renders 50. Search/filtering and select-all operate on all matching entries across pages. Page and selection survive adjacent-dialog navigation; filter changes return to page one.
 - Low mode debounces search by 200ms and pauses automatic channel lookup on block addition and keyword-triggered pair creation. Saved automation preferences remain unchanged. Manual pair creation/update remains available with one concurrent request instead of eight. Requests already started finish; queued automatic work is skipped. Disabling low mode does not replay skipped lookups.
-- Existing handle/UID/regex matching, keyword blocking, and dislike actions remain available. With pair matching, new UID links require manual pair creation while low mode is enabled.
+- Existing handle/UCID/regex matching, keyword blocking, and dislike actions remain available. With pair matching, new UCID links require manual pair creation while low mode is enabled.
 - Comment work yields after 50 nodes or 8ms in normal mode, or 20 nodes or 4ms in low mode. Low-mode continuation waits 50ms; normal continuation uses the next animation frame. A single comment operation can exceed the cooperative time budget. Pending work is discarded on host/navigation reset.
 - Settings/list initialization renders once. Pair summaries are cached until data or expiry changes; status reads do not repeatedly normalize the entire pair store. Log status reads avoid copying all entries or flushing writes. Storage-only refreshes preserve unsaved settings inputs.
 - Performance tests cover 100/500/1,000 rules, bounded row counts and batches, cleanup, save rollback, and cross-tab behavior. Actual Chrome memory/crash improvement must be checked in the affected browser; automated DOM tests do not establish a RAM reduction percentage.
@@ -370,15 +343,16 @@ Removal behavior:
 
 Settings dialog:
 
-- Category-list layout inspired by `GM_setting`: task groups have title, controls, brief help
+- Left navigation jumps to matching, comments, automation, pairing, API key, display/theme, logs/diagnostics, and reset; narrow screens use a top menu. Section changes preserve drafts; returning to the list preserves filters, selection, and page.
 - Nested dialogs route Escape, Enter, Tab, and backdrop actions to top dialog only; close restores opener focus
 - API tests/pair actions use `finally` cleanup. Requests have bounded timeouts. Concurrent manual requests share the active run; automatic requests wait for it instead of being skipped. Closing a dialog detaches the view; it does not cancel the shared app run.
 - Debug metrics include page mode, comments-host/extraction failure counters, latest selector reason; exclude comment text, URLs, API keys, account data
 - Intro note: changes auto-save
-- Groups: matching, comment display, keyword automation, logging, display size, maintenance
+- Eight sections share the API section layout: heading above vertical fields/help/actions, consistent borders and spacing. Sections match navigation: matching, comments, automation, pairing, API key, display/theme, logs/diagnostics, reset.
+- Select/text labels sit above their controls; checkbox labels stay inline. Custom refresh seconds stay below their interval selector. Input widths shrink to fit narrow screens.
 - Default choices marked with muted `(Default)`
 - Handle case sensitivity
-- Identity method: `handle` rules or UID pair `id` rules
+- Identity method: `handle` rules or UCID pair `id` rules
 - Regex matched-handle auto-add
 - Auto-dislike mode
 - Master keyword-automation toggle; regex editor, keyword rules, inputs, actions in block/keyword automation dialog
@@ -392,8 +366,8 @@ Settings dialog:
 - Navigation among block list, settings, block/keyword automation dialog
 - Red reset button and confirmation for all app settings, including keyword rules and actions, logging, and channel lookup. The block list, UID pairs, saved API key, and saved logs are kept.
 - YouTube Data API v3 key/test controls
-- UID detection, pair summary/actions
-- Pair checks: stored UID verification + handle re-resolution
+- UCID detection and independent pairing policies; operations/results live in the block list
+- Pair updates resolve current handles from stable UCIDs.
 - Loading bars during API key tests/pair actions
 - Debug counters from `window.__ytCommentBlockerPerf`
 
@@ -404,6 +378,11 @@ Security:
 
 Live i18n:
 
+- UI and README support `en-us`, `ko-kr`, `ja-jp`, `de-de`, `zh-cn`, `zh-tw`, `fr-fr`, `pt-br`, `ru-ru`, and `id-id`. Wiki/changelog remain English/Korean; other documents keep existing languages.
+- Settings → Display/theme and the Tampermonkey language menu use the same selector, including automatic mode. `lang` retains its storage key; legacy `en`/`ko` values remain valid. Explicit selection precedes ordered browser languages, then `en-us`.
+- Browser region variants map to the supported language. Chinese Hans/CN/SG and bare `zh` select `zh-cn`; Hant/TW/HK/MO select `zh-tw`, with an explicit script taking precedence over region.
+- Catalogs preserve message keys/parameters and external identifiers. User content, API response text, protocol values and machine logs remain unchanged; dates and dialog language metadata follow the UI locale.
+- `src/i18n/locales.ts` owns native names, README paths and translation credits. Build expands shared README links/credits and publishes all generated files transactionally. `i18n-mason.toml` records intended locale scope.
 - Menu commands unregister/re-register after language change
 - Open dialogs refresh labels in place via refresh hooks
 - Pair banner rerenders in place
@@ -438,7 +417,7 @@ Remote Tampermonkey changes refresh local state for:
 
 Refresh updates lookup caches, open UI, and watch-page banner.
 
-Pair metadata uses per-handle last-writer revisions with tombstones for deletes and a clear revision for full clears. Scalar UID-detection changes use revision ordering; `lastPairCheckAt` and `pairNotificationDismissedAt` never move backward. A merged snapshot is written back only when it adds newer state, and a rejected merge write restores the local state.
+Pair metadata uses per-handle last-writer revisions with tombstones for deletes and a clear revision for full clears. Scalar UCID-detection changes use revision ordering; `lastPairCheckAt` and `pairNotificationDismissedAt` never move backward. A merged snapshot is written back only when it adds newer state, and a rejected merge write restores the local state.
 
 ## 9. Import And Export
 
@@ -466,7 +445,7 @@ If comments are not hiding:
 
 1. Confirm watch or Shorts page.
 2. Confirm rule exists in manager.
-3. For UID matching, confirm `UID Detection` on.
+3. For UCID matching, confirm `UCID Detection` on.
 4. If pair missing or `unverified`, run `Create Pair` or `Update Pair`.
 5. If API lookup or fallback is enabled, confirm an API key is saved and tested.
 
@@ -480,4 +459,4 @@ Repeated `quota` API-key tests increment consecutive failures and show estimated
 
 ## 11. Remaining Work
 
-After `v1.5.4`, large manager, security, i18n, regex-selection performance, Shorts comment hiding, long-session memory cleanup, pair-update minimization, visible-version, settings dialog, regex auto-add, and manager-polish TODOs complete. Future work: incremental improvements, not baseline feature completion.
+After `v1.5.4+`, large manager, security, i18n, regex-selection performance, Shorts comment hiding, long-session memory cleanup, pair-update minimization, visible-version, settings dialog, regex auto-add, and manager-polish TODOs complete. Future work: incremental improvements, not baseline feature completion.

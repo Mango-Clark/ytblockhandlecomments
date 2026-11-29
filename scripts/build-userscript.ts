@@ -1,6 +1,7 @@
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
+import { LOCALES } from '../src/i18n/locales.ts';
 
 const __dirname = path.dirname(path.resolve(process.argv[1] || 'scripts/build-userscript.ts'));
 export const root = path.resolve(__dirname, '..');
@@ -15,15 +16,14 @@ const templateSourcePath = path.join(root, 'src', 'template');
 const generatedDocumentNotice = '<!-- Generated from src/template templates by npm run build. Edit the templates instead. -->\n';
 
 export const documentOutputs = [
-	'README.md',
-	'README.ko.md',
+	...LOCALES.map(locale => locale.readme),
 	'docs/ABOUT.md',
 	'docs/CHANGELOG.md',
-	'docs/CHANGELOG.ko.md',
+	'docs/ko-kr/CHANGELOG.md',
 	'docs/README.md',
 	'docs/TODO.md',
 	'docs/WIKI.md',
-	'docs/WIKI.ko.md'
+	'docs/ko-kr/WIKI.md'
 ];
 
 type GeneratedFile = { path: string; content: string };
@@ -45,13 +45,14 @@ const defaultGeneratedFileOps: GeneratedFileOps = {
 
 const normalizeNewlines = (value: unknown): string => String(value || '').replace(/\r\n/g, '\n');
 const readRawSource = (file: string): string => normalizeNewlines(fs.readFileSync(file, 'utf8')).trimEnd();
-export const parseVersion = (source: string): string => {
+export const parseVersion = (source: string, allowDevelopment = false): string => {
 	const version = source.trim();
-	if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) throw new Error(`Invalid VERSION: ${version}`);
+	const base = allowDevelopment ? version.replace(/\+$/, '') : version;
+	if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(base)) throw new Error(`Invalid VERSION: ${version}`);
 	return version;
 };
 
-export const readVersion = (versionFile = versionPath): string => parseVersion(fs.readFileSync(versionFile, 'utf8'));
+export const readVersion = (versionFile = versionPath): string => parseVersion(fs.readFileSync(versionFile, 'utf8'), true);
 
 export const replaceVersionTokens = (source: string, version: string): string => {
 	const generated = source.replaceAll('{{version}}', version);
@@ -165,12 +166,27 @@ const readDocumentTemplates = (version: string, sources: ReadonlyMap<string, str
 	return documentOutputs.map(output => {
 		const template = templatePathFor(output);
 		const source = sources.get(template)?.trimEnd() ?? readRawSource(template);
-		return { path: path.join(root, output), content: `${generatedDocumentNotice}${replaceVersionTokens(source, version)}\n` };
+		let content = replaceVersionTokens(source, version);
+		if (LOCALES.some(locale => locale.readme === output)) {
+			for (const token of ['{{language_links}}', '{{translation_contributors}}']) {
+				if (!content.includes(token)) throw new Error(`Missing ${token} in src/template/${output}`);
+			}
+			const links = LOCALES.map(locale => `[${locale.name}](${path.posix.relative(path.posix.dirname(output), locale.readme)})`);
+			const contributors = LOCALES.filter(locale => locale.contributors.length)
+				.map(locale => `- ${locale.name} - ${locale.contributors.join(', ')}`);
+			content = content.replaceAll('{{language_links}}', links.join(' | '))
+				.replaceAll('{{translation_contributors}}', contributors.join('\n'));
+		}
+		return { path: path.join(root, output), content: `${generatedDocumentNotice}${content}\n` };
 	});
 };
 
 export const buildGeneratedFiles = async (version = readVersion(), sources: ReadonlyMap<string, string> = new Map()): Promise<GeneratedFile[]> => {
-	const header = replaceVersionTokens(readRawSource(headerPath), version);
+	const development = parseVersion(version, true).endsWith('+');
+	const header = replaceVersionTokens(readRawSource(headerPath), version)
+		.replaceAll('{{dev_name_suffix}}', development ? ' (Dev)' : '')
+		.replaceAll('{{dev_namespace_suffix}}', development ? '_Dev' : '')
+		.replaceAll('{{update_branch}}', development ? 'dev' : 'master');
 	const result = await esbuild.build({
 		bundle: true, entryPoints: [entryPoint], format: 'iife', globalName: 'YTBlockHandleComments', legalComments: 'none',
 		minify: true, platform: 'browser', target: 'es2022', treeShaking: true, write: false

@@ -45,6 +45,10 @@ declare module 'node:fs' {
 
 declare module 'node:path' {
 	const path: {
+		posix: {
+			dirname(value: string): string;
+			relative(from: string, to: string): string;
+		};
 		dirname(value: string): string;
 		join(...parts: string[]): string;
 		relative(from: string, to: string): string;
@@ -76,7 +80,7 @@ declare module 'node:assert/strict' {
 		doesNotMatch(value: string, regexp: RegExp, message?: string): void;
 		doesNotThrow(fn: () => unknown, message?: string): void;
 		throws(fn: () => unknown, expected?: RegExp): void;
-		rejects(promise: Promise<unknown>, expected?: RegExp): Promise<void>;
+		rejects(promise: Promise<unknown>, expected?: RegExp | ((error: any) => boolean)): Promise<void>;
 	};
 	export default assert;
 }
