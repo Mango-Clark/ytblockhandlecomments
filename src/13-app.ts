@@ -636,7 +636,9 @@ import { Logger } from './15-logger.ts';
 					if (!remote) return;
 					const settingsReadStatus = this.settings.getReadStatus?.();
 					if (settingsReadStatus && !settingsReadStatus.ok) return;
-					this.settings.setAllLocal(val);
+					let latest;
+					try { latest = GM_getValue('app_settings_v1', val); } catch { return; }
+					this.settings.setAllLocal(latest);
 					this.refreshAfterStorageChange('all');
 				});
 				GM_addValueChangeListener('lang', (_k, _old, _val, remote) => {

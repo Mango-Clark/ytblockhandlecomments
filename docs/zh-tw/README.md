@@ -3,6 +3,8 @@
 
 [English (US)](../../README.md) | [한국어](../ko-kr/README.md) | [日本語](../ja-jp/README.md) | [Deutsch](../de-de/README.md) | [简体中文](../zh-cn/README.md) | [繁體中文](README.md) | [Français](../fr-fr/README.md) | [Português (Brasil)](../pt-br/README.md) | [Русский](../ru-ru/README.md) | [Bahasa Indonesia](../id-id/README.md)
 
+- 可在設定中以 JSON 匯出或匯入應用程式設定；不包含 API 金鑰、語言、封鎖清單與配對資料。
+
 在YouTube觀看頁面和Shorts中依頻道身分隱藏留言的Tampermonkey使用者腳本。支援帳號代碼、UCID和正規表示式規則，以及可設定的自動化和本機儲存。
 
 ## 安裝與使用

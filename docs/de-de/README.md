@@ -3,6 +3,8 @@
 
 [English (US)](../../README.md) | [한국어](../ko-kr/README.md) | [日本語](../ja-jp/README.md) | [Deutsch](README.md) | [简体中文](../zh-cn/README.md) | [繁體中文](../zh-tw/README.md) | [Français](../fr-fr/README.md) | [Português (Brasil)](../pt-br/README.md) | [Русский](../ru-ru/README.md) | [Bahasa Indonesia](../id-id/README.md)
 
+- App-Einstellungen lassen sich als JSON exportieren und importieren. API-Schlüssel, Sprache, Sperrliste und Paardaten sind ausgeschlossen.
+
 Ein Tampermonkey-Skript zum Ausblenden von YouTube-Kommentaren nach Kanal auf Video- und Shorts-Seiten. Handle-, UCID- und Regex-Regeln mit konfigurierbarer Automatik und lokalem Speicher.
 
 ## Installation und Nutzung

@@ -1,6 +1,11 @@
 import type { I18nBundle } from '../02-utils-i18n.ts';
 
 export const I18N_FR_FR: I18nBundle = {
+	"settingsExport": "Exporter les paramètres (JSON)",
+	"settingsImport": "Importer les paramètres (JSON)",
+	"settingsImportConfirm": "Remplacer les paramètres ? La clé API et la liste de blocage restent inchangées.",
+	"settingsImportSuccess": "Paramètres importés.",
+	"settingsImportInvalid": "Fichier invalide.",
 	"languageLabel": "Langue",
 	"languageAutomatic": "Automatique (langue du navigateur)",
 	"languageHelp": "Choisissez la langue de l’interface. Le mode automatique suit le navigateur, puis utilise l’anglais si nécessaire.",

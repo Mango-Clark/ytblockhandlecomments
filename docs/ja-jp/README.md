@@ -3,6 +3,8 @@
 
 [English (US)](../../README.md) | [한국어](../ko-kr/README.md) | [日本語](README.md) | [Deutsch](../de-de/README.md) | [简体中文](../zh-cn/README.md) | [繁體中文](../zh-tw/README.md) | [Français](../fr-fr/README.md) | [Português (Brasil)](../pt-br/README.md) | [Русский](../ru-ru/README.md) | [Bahasa Indonesia](../id-id/README.md)
 
+- 設定画面からアプリ設定を JSON でエクスポート・インポートできます。API キー、言語、ブロックリスト、ペア情報は含まれません。
+
 YouTubeの視聴ページとShortsで、チャンネルに基づいてコメントを非表示にするTampermonkeyスクリプトです。ハンドル・UCID・正規表現ルール、自動化、ローカル保存を管理できます。
 
 ## インストールと使い方

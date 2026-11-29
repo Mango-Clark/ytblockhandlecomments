@@ -10,7 +10,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Added
 
-- None
+- Export and import app settings as JSON without the API key or block list.
 
 ### Changed
 

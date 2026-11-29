@@ -2,6 +2,8 @@
 
 {{language_links}}
 
+- Export or import app settings as JSON from Settings. API keys, language, block lists, and pairing data are excluded.
+
 A Tampermonkey userscript that hides YouTube comments by channel identity on watch and Shorts pages. Manage handle, UCID, and regex rules with configurable automation and local storage.
 
 ## Installation and use

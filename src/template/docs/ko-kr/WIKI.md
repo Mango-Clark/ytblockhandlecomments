@@ -1,5 +1,7 @@
 # 📚 YouTube Comment Blocker 위키 — v{{version}}
 
+설정을 JSON으로 내보내고 불러와 현재 앱 설정을 덮어쓸 수 있습니다. API 키, 언어, 차단 목록과 페어 메타데이터는 포함되지 않습니다. 파일이 잘못되었거나 저장에 실패하면 기존 설정이 유지됩니다.
+
 [English](../WIKI.md) | [한국어](WIKI.md)
 
 현재 구현 상세. [`README.md`](../../README.md)보다 구체적.

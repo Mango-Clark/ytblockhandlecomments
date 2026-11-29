@@ -3,6 +3,8 @@
 
 [English (US)](../../README.md) | [한국어](../ko-kr/README.md) | [日本語](../ja-jp/README.md) | [Deutsch](../de-de/README.md) | [简体中文](../zh-cn/README.md) | [繁體中文](../zh-tw/README.md) | [Français](../fr-fr/README.md) | [Português (Brasil)](../pt-br/README.md) | [Русский](../ru-ru/README.md) | [Bahasa Indonesia](README.md)
 
+- Ekspor atau impor pengaturan aplikasi sebagai JSON. Kunci API, bahasa, daftar blokir, dan data pasangan tidak disertakan.
+
 Skrip Tampermonkey yang menyembunyikan komentar YouTube berdasarkan kanal pada halaman video dan Shorts. Kelola aturan handle, UCID, dan regex dengan otomatisasi serta penyimpanan lokal.
 
 ## Pemasangan dan penggunaan

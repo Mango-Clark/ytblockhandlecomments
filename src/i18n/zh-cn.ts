@@ -1,6 +1,11 @@
 import type { I18nBundle } from '../02-utils-i18n.ts';
 
 export const I18N_ZH_CN: I18nBundle = {
+	"settingsExport": "导出设置 (JSON)",
+	"settingsImport": "导入设置 (JSON)",
+	"settingsImportConfirm": "替换当前设置？API 密钥和屏蔽列表不会更改。",
+	"settingsImportSuccess": "设置已导入。",
+	"settingsImportInvalid": "设置文件无效。",
 	"languageLabel": "语言",
 	"languageAutomatic": "自动（浏览器语言）",
 	"languageHelp": "选择界面语言。自动模式优先使用浏览器语言，不支持的语言使用英语。",

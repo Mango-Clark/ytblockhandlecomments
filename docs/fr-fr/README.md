@@ -3,6 +3,8 @@
 
 [English (US)](../../README.md) | [한국어](../ko-kr/README.md) | [日本語](../ja-jp/README.md) | [Deutsch](../de-de/README.md) | [简体中文](../zh-cn/README.md) | [繁體中文](../zh-tw/README.md) | [Français](README.md) | [Português (Brasil)](../pt-br/README.md) | [Русский](../ru-ru/README.md) | [Bahasa Indonesia](../id-id/README.md)
 
+- Exportez ou importez les paramètres en JSON depuis les réglages. La clé API, la langue, la liste de blocage et les associations sont exclues.
+
 Un script Tampermonkey qui masque les commentaires YouTube selon leur chaîne sur les vidéos et Shorts. Gérez les règles d’identifiant, d’UCID et de regex, avec automatisation et stockage local.
 
 ## Installation et utilisation

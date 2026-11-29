@@ -3,6 +3,8 @@
 
 [English (US)](../../README.md) | [한국어](../ko-kr/README.md) | [日本語](../ja-jp/README.md) | [Deutsch](../de-de/README.md) | [简体中文](README.md) | [繁體中文](../zh-tw/README.md) | [Français](../fr-fr/README.md) | [Português (Brasil)](../pt-br/README.md) | [Русский](../ru-ru/README.md) | [Bahasa Indonesia](../id-id/README.md)
 
+- 可在设置中以 JSON 导出或导入应用设置；不包含 API 密钥、语言、屏蔽列表和配对数据。
+
 在YouTube观看页面和Shorts中按频道身份隐藏评论的Tampermonkey用户脚本。支持账号名、UCID和正则规则，以及可配置自动化和本地存储。
 
 ## 安装与使用

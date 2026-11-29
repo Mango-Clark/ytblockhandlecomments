@@ -2,6 +2,8 @@
 
 {{language_links}}
 
+- App-Einstellungen lassen sich als JSON exportieren und importieren. API-Schlüssel, Sprache, Sperrliste und Paardaten sind ausgeschlossen.
+
 Ein Tampermonkey-Skript zum Ausblenden von YouTube-Kommentaren nach Kanal auf Video- und Shorts-Seiten. Handle-, UCID- und Regex-Regeln mit konfigurierbarer Automatik und lokalem Speicher.
 
 ## Installation und Nutzung

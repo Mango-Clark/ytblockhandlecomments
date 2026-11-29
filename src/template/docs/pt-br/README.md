@@ -2,6 +2,8 @@
 
 {{language_links}}
 
+- Exporte ou importe as configurações em JSON. Chave de API, idioma, lista de bloqueio e pares não são incluídos.
+
 Um script Tampermonkey que oculta comentários do YouTube por canal em vídeos e Shorts. Gerencie regras de identificador, UCID e regex com automação configurável e armazenamento local.
 
 ## Instalação e uso

@@ -3,6 +3,8 @@
 
 [English (US)](../../README.md) | [한국어](README.md) | [日本語](../ja-jp/README.md) | [Deutsch](../de-de/README.md) | [简体中文](../zh-cn/README.md) | [繁體中文](../zh-tw/README.md) | [Français](../fr-fr/README.md) | [Português (Brasil)](../pt-br/README.md) | [Русский](../ru-ru/README.md) | [Bahasa Indonesia](../id-id/README.md)
 
+- 설정 화면에서 앱 설정을 JSON으로 내보내거나 불러옵니다. API 키, 언어, 차단 목록과 페어 정보는 제외됩니다.
+
 YouTube 시청·Shorts 페이지에서 채널 기준으로 댓글을 숨기는 Tampermonkey 사용자 스크립트입니다. 핸들·UCID·정규식 규칙, 자동화와 로컬 저장소를 제공합니다.
 
 ## 설치·사용

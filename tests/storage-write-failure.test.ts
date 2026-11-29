@@ -534,3 +534,22 @@ test('pair operation logs persistence failure counts', async () => {
 	await app.runPairUpdate('create');
 	assert.equal(logged.persistenceFailures, 2);
 });
+
+test('imports only complete valid settings and preserves state on write failure', () => {
+	const { api } = loadWithWriteFailure();
+	const settings = new api.AppSettingsStorage();
+	const original = settings.getState();
+	assert.equal(settings.importSettings({ ...original, dislikeMode: 'invalid' }), 'invalid');
+	assert.equal(settings.importSettings({ version: 2 }), 'invalid');
+	assert.equal(settings.importSettings(original), 'failed');
+	assert.equal(settings.importSettings({ ...original, dislikeMode: 'always' }), 'failed');
+	assert.equal(settings.getDislikeMode(), 'none');
+});
+
+test('imports settings and persists them for a new instance', () => {
+	const { api } = loadUserscript();
+	const settings = new api.AppSettingsStorage();
+	assert.equal(settings.importSettings({ ...settings.getState(), dislikeMode: 'always' }), 'ok');
+	assert.equal(new api.AppSettingsStorage().getDislikeMode(), 'always');
+	assert.equal(settings.importSettings(settings.getState()), 'ok');
+});

@@ -1,6 +1,11 @@
 import type { I18nBundle } from '../02-utils-i18n.ts';
 
 export const I18N_RU_RU: I18nBundle = {
+	"settingsExport": "Экспорт настроек (JSON)",
+	"settingsImport": "Импорт настроек (JSON)",
+	"settingsImportConfirm": "Заменить настройки? Ключ API и список блокировки не изменятся.",
+	"settingsImportSuccess": "Настройки импортированы.",
+	"settingsImportInvalid": "Недопустимый файл настроек.",
 	"languageLabel": "Язык",
 	"languageAutomatic": "Автоматически (язык браузера)",
 	"languageHelp": "Выберите язык интерфейса. Автоматический режим использует настройки браузера, а для неподдерживаемых языков — английский.",

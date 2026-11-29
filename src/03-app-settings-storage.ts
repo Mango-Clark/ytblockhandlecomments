@@ -302,6 +302,18 @@
 				commentBlockMode: state.commentBlockMode
 			});
 		}
+		importSettings(raw: any): 'ok' | 'invalid' | 'failed' {
+			const same = (a: any, b: any): boolean => {
+				if (a === b) return true;
+				if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+				const keys = Object.keys(a);
+				return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && same(a[key], b[key]));
+			};
+			if (!raw || typeof raw !== 'object' || Array.isArray(raw) || raw.version !== 2 || !same(raw, this._normalizeState(raw))) return 'invalid';
+			if (!this._setGM(this.KEY, raw)) return 'failed';
+			this.setAllLocal(raw);
+			return 'ok';
+		}
 		setAllLocal(state: any) {
 			const normalized = this._normalizeState(state);
 			if (this._getMatcherFingerprint(this._state) !== this._getMatcherFingerprint(normalized)) this._matcherRevision += 1;

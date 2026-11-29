@@ -719,7 +719,11 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 			resetSettingsActions.className = 'tm-inline-actions';
 			const openListBtn = Object.assign(document.createElement('button'), { className: 'secondary' });
 			const resetSettingsBtn = Object.assign(document.createElement('button'), { className: 'danger' });
-			resetSettingsActions.append(openListBtn, resetSettingsBtn);
+			const exportSettingsBtn = Object.assign(document.createElement('button'), { className: 'secondary', type: 'button' });
+			const importSettingsBtn = Object.assign(document.createElement('button'), { className: 'secondary', type: 'button' });
+			const settingsFile = document.createElement('input');
+			settingsFile.type = 'file'; settingsFile.accept = '.json,application/json'; settingsFile.hidden = true;
+			resetSettingsActions.append(openListBtn, exportSettingsBtn, importSettingsBtn, settingsFile, resetSettingsBtn);
 			maintenanceControls.append(resetSettingsActions);
 			maintenanceGroup.append(maintenanceTitle, maintenanceControls);
 			settingsSection.append(settingsTitle, settingsIntro, settingsList);
@@ -1004,6 +1008,8 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 				customizeThemeBtn.textContent = t('customizeTheme');
 				openListBtn.textContent = t('openBlockList');
 				resetSettingsBtn.textContent = t('resetSettings');
+				exportSettingsBtn.textContent = t('settingsExport');
+				importSettingsBtn.textContent = t('settingsImport');
 				apiTitle.textContent = t('apiKeyTitle');
 				apiHelp.textContent = t('apiKeyHelp');
 				saveApiBtn.textContent = t('apiKeySave');
@@ -1157,6 +1163,30 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 			openListBtn.addEventListener('click', () => {
 				Dialog.closeAll('navigate');
 				this.openList();
+			});
+			exportSettingsBtn.addEventListener('click', () => {
+				if (!this.app.settings.getReadStatus().ok) { Toast.show(t('storageReadFailed')); return; }
+				this._downloadExport('youtube-comment-blocker-settings.json', JSON.stringify({ format: 'youtube-comment-blocker-settings', version: 1, settings: this.app.settings.getState() }, null, 2), 'application/json');
+			});
+			importSettingsBtn.addEventListener('click', () => settingsFile.click());
+			settingsFile.addEventListener('change', async () => {
+				const file = settingsFile.files?.[0];
+				settingsFile.value = '';
+				if (!file) return;
+				try {
+					if (file.size > 1024 * 1024) throw new Error('too large');
+					const data = JSON.parse(await file.text());
+					if (!data || data.format !== 'youtube-comment-blocker-settings' || data.version !== 1) throw new Error('invalid format');
+					const confirm = await Dialog.show({ title: t('settingsImport'), body: Object.assign(document.createElement('p'), { textContent: t('settingsImportConfirm') }), buttons: [{ label: t('close'), value: false }, { label: t('settingsImport'), value: true, primary: true, danger: true }] });
+					if (confirm !== true) return;
+					const result = this.app.settings.importSettings(data.settings);
+					if (result === 'invalid') throw new Error('invalid settings');
+					if (result === 'failed') { Toast.show(t('storageSaveFailed')); return; }
+					drafts.clear();
+					this.app.refreshAfterStorageChange();
+					renderAll();
+					Toast.show(t('settingsImportSuccess'));
+				} catch { Toast.show(t('settingsImportInvalid')); }
 			});
 			resetSettingsBtn.addEventListener('click', () => {
 				Dialog.show({

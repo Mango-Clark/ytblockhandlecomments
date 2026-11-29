@@ -1,5 +1,7 @@
 # 📚 YouTube Comment Blocker Wiki — v{{version}}
 
+Settings can be exported to JSON and imported to replace the current app settings. The API key, language, block list and pairing metadata are not included. Invalid files and failed writes leave settings unchanged.
+
 [English](WIKI.md) | [한국어](ko-kr/WIKI.md)
 
 Current implementation details beyond [`README.md`](../README.md).

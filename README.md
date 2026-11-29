@@ -3,6 +3,8 @@
 
 [English (US)](README.md) | [한국어](docs/ko-kr/README.md) | [日本語](docs/ja-jp/README.md) | [Deutsch](docs/de-de/README.md) | [简体中文](docs/zh-cn/README.md) | [繁體中文](docs/zh-tw/README.md) | [Français](docs/fr-fr/README.md) | [Português (Brasil)](docs/pt-br/README.md) | [Русский](docs/ru-ru/README.md) | [Bahasa Indonesia](docs/id-id/README.md)
 
+- Export or import app settings as JSON from Settings. API keys, language, block lists, and pairing data are excluded.
+
 A Tampermonkey userscript that hides YouTube comments by channel identity on watch and Shorts pages. Manage handle, UCID, and regex rules with configurable automation and local storage.
 
 ## Installation and use

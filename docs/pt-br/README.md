@@ -3,6 +3,8 @@
 
 [English (US)](../../README.md) | [한국어](../ko-kr/README.md) | [日本語](../ja-jp/README.md) | [Deutsch](../de-de/README.md) | [简体中文](../zh-cn/README.md) | [繁體中文](../zh-tw/README.md) | [Français](../fr-fr/README.md) | [Português (Brasil)](README.md) | [Русский](../ru-ru/README.md) | [Bahasa Indonesia](../id-id/README.md)
 
+- Exporte ou importe as configurações em JSON. Chave de API, idioma, lista de bloqueio e pares não são incluídos.
+
 Um script Tampermonkey que oculta comentários do YouTube por canal em vídeos e Shorts. Gerencie regras de identificador, UCID e regex com automação configurável e armazenamento local.
 
 ## Instalação e uso

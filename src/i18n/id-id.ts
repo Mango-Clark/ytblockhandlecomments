@@ -1,6 +1,11 @@
 import type { I18nBundle } from '../02-utils-i18n.ts';
 
 export const I18N_ID_ID: I18nBundle = {
+	"settingsExport": "Ekspor pengaturan (JSON)",
+	"settingsImport": "Impor pengaturan (JSON)",
+	"settingsImportConfirm": "Ganti pengaturan? Kunci API dan daftar blokir tidak berubah.",
+	"settingsImportSuccess": "Pengaturan diimpor.",
+	"settingsImportInvalid": "Berkas pengaturan tidak valid.",
 	"languageLabel": "Bahasa",
 	"languageAutomatic": "Otomatis (bahasa browser)",
 	"languageHelp": "Pilih bahasa antarmuka. Mode otomatis mengikuti browser, lalu memakai bahasa Inggris jika bahasa tidak didukung.",

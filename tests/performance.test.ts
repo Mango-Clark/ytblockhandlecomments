@@ -18,14 +18,17 @@ function createApp(size = 0) {
 }
 
 test('low mode persists, synchronizes across tabs, resets and rolls back failed saves', () => {
-	const { api, app, context, dispatchGMValueChange } = createApp();
+	const { api, app, context, gmStore, dispatchGMValueChange } = createApp();
 	assert.equal(app.settings.isLowPerformanceMode(), false);
 	app.settings.setLowPerformanceMode(true);
 	assert.equal(new api.AppSettingsStorage().isLowPerformanceMode(), true);
 	app.settings.resetSettings();
 	assert.equal(app.settings.isLowPerformanceMode(), false);
 	app.settings.setLowPerformanceMode(true);
+	gmStore.set('app_settings_v1', { lowPerformanceMode: false });
 	dispatchGMValueChange('app_settings_v1', { lowPerformanceMode: false });
+	gmStore.set('app_settings_v1', { lowPerformanceMode: false });
+	dispatchGMValueChange('app_settings_v1', { lowPerformanceMode: true });
 	assert.equal(app.settings.isLowPerformanceMode(), false);
 	context.GM_setValue = () => { throw new Error('quota'); };
 	app.settings.setLowPerformanceMode(true);

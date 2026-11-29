@@ -1,6 +1,11 @@
 import type { I18nBundle } from '../02-utils-i18n.ts';
 
 export const I18N_JA_JP: I18nBundle = {
+	"settingsExport": "設定をエクスポート (JSON)",
+	"settingsImport": "設定をインポート (JSON)",
+	"settingsImportConfirm": "現在の設定を上書きしますか？ API キーとブロックリストは変更されません。",
+	"settingsImportSuccess": "設定をインポートしました。",
+	"settingsImportInvalid": "設定ファイルが無効です。",
 	"languageLabel": "言語",
 	"languageAutomatic": "自動（ブラウザーの言語）",
 	"languageHelp": "UIの言語を選択します。自動ではブラウザーの設定を優先し、未対応の言語には英語を使用します。",

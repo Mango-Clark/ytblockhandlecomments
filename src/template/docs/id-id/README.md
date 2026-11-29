@@ -2,6 +2,8 @@
 
 {{language_links}}
 
+- Ekspor atau impor pengaturan aplikasi sebagai JSON. Kunci API, bahasa, daftar blokir, dan data pasangan tidak disertakan.
+
 Skrip Tampermonkey yang menyembunyikan komentar YouTube berdasarkan kanal pada halaman video dan Shorts. Kelola aturan handle, UCID, dan regex dengan otomatisasi serta penyimpanan lokal.
 
 ## Pemasangan dan penggunaan

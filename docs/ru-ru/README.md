@@ -3,6 +3,8 @@
 
 [English (US)](../../README.md) | [한국어](../ko-kr/README.md) | [日本語](../ja-jp/README.md) | [Deutsch](../de-de/README.md) | [简体中文](../zh-cn/README.md) | [繁體中文](../zh-tw/README.md) | [Français](../fr-fr/README.md) | [Português (Brasil)](../pt-br/README.md) | [Русский](README.md) | [Bahasa Indonesia](../id-id/README.md)
 
+- Экспортируйте и импортируйте настройки в JSON. Ключ API, язык, список блокировки и данные пар не включаются.
+
 Скрипт Tampermonkey, скрывающий комментарии YouTube по каналу на страницах видео и Shorts. Правила handle, UCID и регулярных выражений, настраиваемая автоматизация и локальное хранение.
 
 ## Установка и использование
