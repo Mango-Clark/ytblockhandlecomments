@@ -11,6 +11,32 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Added
 
+- None
+
+### Changed
+
+- None
+
+### Deprecated
+
+- None
+
+### Removed
+
+- None
+
+### Fixed
+
+- None
+
+### Security
+
+- None
+
+## [1.6.0] - 2026-11-30
+
+### Added
+
 - Install the development userscript separately with a trailing `+` version and update it from the `dev` branch.
 - Blocked-channel rows explain stale, mismatch, and unverified states from saved evidence, with explicit unknown-cause notices and ten-language translations.
 - Searchable console timezone selection with localized countries, IANA cities, common abbreviations, current UTC offsets, and keyboard navigation; existing system/fixed/custom settings remain compatible.
