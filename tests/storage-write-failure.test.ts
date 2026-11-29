@@ -206,6 +206,33 @@ test('removing a paired handle writes its two rules together and preserves share
 	assert.equal(blockWrites, 2);
 });
 
+test('insensitive deletion removes all case-variant UIDs while retaining shared active UIDs', () => {
+	const { api, gmStore } = loadUserscript();
+	const app = new api.App();
+	const removedUid = 'UC1111111111';
+	const sharedUid = 'UC2222222222';
+	const otherUid = 'UC3333333333';
+	const addPair = (handle: string, uid: string) => app.pairStore.upsertPair({ handle, uid, status: 'verified', verifiedAt: Date.now() });
+	app.settings.setHandleCaseSensitive(true);
+	addPair('@cleared', removedUid);
+	app.pairStore.clearPairs();
+	addPair('@deleted', removedUid);
+	app.pairStore.removePair('@deleted');
+	for (const [handle, uid] of [['@Mixed', sharedUid], ['@mixed', removedUid], ['@Other', sharedUid], ['@other', otherUid]]) {
+		app.storage.addHandle(handle);
+		app.storage.addId(uid);
+		addPair(handle, uid);
+	}
+	app.settings.setHandleCaseSensitive(false);
+	const { api: reopened } = loadUserscript({ gmStore: Object.fromEntries(gmStore) });
+	const reloaded = new reopened.App();
+	assert.equal(reloaded.pairStore.allPairs().length, 2);
+
+	assert.equal(reloaded.removeHandleRule('@Mixed'), true);
+	assert.deepEqual(Array.from(reloaded.storage.all().filter((item: any) => item.type === 'id'), (item: any) => item.value).sort(), [sharedUid, otherUid]);
+	assert.equal(reloaded.pairStore.allStoredPairs().length, 2);
+});
+
 test('pair metadata is unchanged when the block-list deletion is rejected', () => {
 	const { api, context } = loadUserscript();
 	const app = new api.App();

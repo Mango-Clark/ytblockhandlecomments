@@ -116,7 +116,7 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 			const caseSensitive = this.settings?.isHandleCaseSensitive?.() || false;
 			const excluded = new Set(handles.map(handle => getHandleCompareKey(handle, caseSensitive)));
 			const retainedIds = new Set<string>();
-			for (const pair of this.pairStore.allPairs() as PairRecord[]) {
+			for (const pair of this.pairStore.allStoredPairs() as PairRecord[]) {
 				if (!pair.uid) continue;
 				if (excluded.has(getHandleCompareKey(pair.handle, caseSensitive))) ids.add(pair.uid);
 				else retainedIds.add(pair.uid);

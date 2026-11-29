@@ -190,15 +190,18 @@ import {
 			this._revision += 1;
 			this._rebuildPairIndex();
 		}
-		_rebuildFromSync() {
+		allStoredPairs(): PairRecord[] {
 			const pairs: PairRecord[] = [];
 			for (const entry of Object.values(this._pairEntries) as any[]) {
 				if (entry.deleted || !entry.item || this._compareRevision(entry.revision, this._clearRevision) <= 0) continue;
 				const normalized = this._normalizePair(entry.item);
 				if (normalized) pairs.push(normalized);
 			}
+			return pairs;
+		}
+		_rebuildFromSync() {
 			const dedup = new Map<string, PairRecord>();
-			for (const pair of pairs) dedup.set(this._pairKey(pair.handle), pair);
+			for (const pair of this.allStoredPairs()) dedup.set(this._pairKey(pair.handle), pair);
 			const state = {
 				version: 1,
 				enableUidDetection: !!this._scalarEntries.enableUidDetection?.value,
