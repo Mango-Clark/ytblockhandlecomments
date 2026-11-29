@@ -42,6 +42,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Fixed
 
+- Restore all saved pair spellings when case-sensitive matching is re-enabled.
 - Keep newer changes from other tabs when recovering from a failed paired-rule deletion.
 - Date release notes using the release operator’s local calendar day.
 - Use YouTube’s visible comment-author badge for right-click blocking and prioritize the displayed author when a comment element is reused.

@@ -204,9 +204,17 @@ import {
 			}
 			return pairs;
 		}
-		_rebuildFromSync() {
+		_matchingPairs(): PairRecord[] {
 			const dedup = new Map<string, PairRecord>();
 			for (const pair of this.allStoredPairs()) dedup.set(this._pairKey(pair.handle), pair);
+			return Array.from(dedup.values()).sort((left, right) => this._pairKey(left.handle).localeCompare(this._pairKey(right.handle)));
+		}
+		_refreshMatching() {
+			if (this._pairIndexCaseSensitive === !!this.settings?.isHandleCaseSensitive?.()) return;
+			this._state = { ...this._state, pairs: this._matchingPairs() };
+			this._rebuildPairIndex();
+		}
+		_rebuildFromSync() {
 			const state = {
 				version: 2,
 				enableUcidDetection: !!this._scalarEntries.enableUcidDetection?.value,
@@ -214,7 +222,7 @@ import {
 				pairNotificationDismissedAt: Number.isFinite(this._scalarEntries.pairNotificationDismissedAt?.value)
 					? this._scalarEntries.pairNotificationDismissedAt.value
 					: null,
-				pairs: Array.from(dedup.values()).sort((left, right) => this._pairKey(left.handle).localeCompare(this._pairKey(right.handle)))
+				pairs: this._matchingPairs()
 			};
 			this._setLocalState(state);
 		}
@@ -276,6 +284,7 @@ import {
 			return { ok: true, value: this.getState() };
 		}
 		getState() {
+			this._refreshMatching();
 			return { ...this._state, pairs: this._state.pairs.map((pair: PairRecord) => ({ ...pair })) };
 		}
 		setAllLocal(state: any) {
@@ -292,6 +301,7 @@ import {
 		mergeRemote(raw: any) {
 			if (!this.getReadStatus().ok) return false;
 			if (!raw || (raw.version != null && ![1, 2].includes(raw.version)) || !Array.isArray(raw.pairs)) return false;
+			this._refreshMatching();
 			const localSnapshot = JSON.stringify(this._snapshot());
 			const localState = this._state;
 			const localRevision = this._revision;
@@ -344,6 +354,7 @@ import {
 			return true;
 		}
 		refreshStatuses(): PersistenceResult<any> {
+			this._refreshMatching();
 			if (Date.now() >= this._nextStatusAt) return this._saveState(this._state);
 			return { ok: true, value: this.getState() };
 		}
@@ -354,12 +365,14 @@ import {
 			return !!this._state.enableUcidDetection;
 		}
 		setUcidDetectionEnabled(enabled: any) {
+			this._refreshMatching();
 			return this._saveState({ ...this._state, enableUcidDetection: !!enabled }, { scalars: ['enableUcidDetection'] });
 		}
 		getLastPairCheckAt() {
 			return this._state.lastPairCheckAt;
 		}
 		setLastPairCheckAt(ts: any) {
+			this._refreshMatching();
 			const next = Number.isFinite(ts) ? Math.max(this._state.lastPairCheckAt || 0, ts) : this._state.lastPairCheckAt;
 			return this._saveState({ ...this._state, lastPairCheckAt: next || null }, { scalars: ['lastPairCheckAt'] });
 		}
@@ -367,6 +380,7 @@ import {
 			return this._state.pairNotificationDismissedAt;
 		}
 		dismissNotification(ts = Date.now()) {
+			this._refreshMatching();
 			const next = Math.max(this._state.pairNotificationDismissedAt || 0, Number.isFinite(ts) ? ts : Date.now());
 			return this._saveState({
 				...this._state,
@@ -374,12 +388,12 @@ import {
 			}, { scalars: ['pairNotificationDismissedAt'] });
 		}
 		allPairs() {
+			this._refreshMatching();
 			return this._state.pairs.map((pair: PairRecord) => ({ ...pair }));
 		}
 		getPair(handle: any): PairRecord | null {
-			const caseSensitive = this.settings?.isHandleCaseSensitive?.() || false;
-			if (this._pairIndexCaseSensitive !== caseSensitive) this._rebuildPairIndex();
-			const normalized = getHandleCompareKey(handle, caseSensitive);
+			this._refreshMatching();
+			const normalized = this._pairKey(handle);
 			if (!normalized) return null;
 			return this._pairIndex.get(normalized) || null;
 		}
@@ -417,6 +431,7 @@ import {
 			return Array.from(tombstones, ([key, item]: [string, PairRecord | undefined]) => ({ key, item, deleted: true }));
 		}
 		replacePair(previousHandle: string, pair: PairRecord) {
+			this._refreshMatching();
 			const normalized = this._normalizePair(pair);
 			if (!normalized) return this._result(false, new Error('Invalid pair metadata'));
 			const nextKey = this._pairKey(normalized.handle);
@@ -436,6 +451,7 @@ import {
 			return this.removePairs([handle]);
 		}
 		removePairs(handles: any[]) {
+			this._refreshMatching();
 			const keys = new Set<string>((handles || []).map(handle => this._pairKey(handle)).filter(Boolean));
 			if (!keys.size) return this._result(true);
 			return this._saveState({
@@ -444,6 +460,7 @@ import {
 			}, { pairChanges: this._pairDeletionChanges(keys) });
 		}
 		clearPairs() {
+			this._refreshMatching();
 			return this._saveState({ ...this._state, pairs: [] }, { clearPairs: true });
 		}
 	}

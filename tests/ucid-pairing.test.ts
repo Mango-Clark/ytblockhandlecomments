@@ -231,6 +231,34 @@ test('case-sensitive pairing preserves a distinct spelling already occupying its
 	assert.equal(reloaded.pairs.getPair('@mixed'), null);
 });
 
+test('switching back to exact matching restores both stored pairs without revising them', () => {
+	const { pairs, settings, gmStore } = setup();
+	const key = 'pair_meta_v1';
+	settings.setHandleCaseSensitive(true);
+	pairs.upsertPair(storedPair('@Mixed'));
+	pairs.upsertPair(storedPair('@mixed', OTHER_UCID));
+	settings.setHandleCaseSensitive(false);
+	assert.equal(pairs.setLastPairCheckAt(100).ok, true);
+	assert.equal(pairs.allPairs().length, 1);
+	assert.equal(pairs.allStoredPairs().length, 2);
+	const persisted = gmStore.get(key);
+	const revision = pairs._revision;
+
+	settings.setHandleCaseSensitive(true);
+	assert.equal(pairs.getPair('@Mixed')?.ucid, UCID);
+	assert.equal(pairs.getPair('@mixed')?.ucid, OTHER_UCID);
+	assert.equal(pairs.getState().pairs.length, 2);
+	assert.equal(pairs._revision, revision);
+	assert.equal(gmStore.get(key), persisted);
+
+	settings.setHandleCaseSensitive(false);
+	assert.equal(pairs.allPairs().length, 1);
+	settings.setHandleCaseSensitive(true);
+	assert.equal(pairs.setLastPairCheckAt(200).ok, true);
+	assert.equal(pairs.allPairs().length, 2);
+	assert.deepEqual((gmStore.get(key) as any).sync.pairs, (persisted as any).sync.pairs);
+});
+
 test('UCID renames retire the old pair under its legacy case-insensitive storage key', async () => {
 	const { service, storage, pairs, settings, gmStore } = setup();
 	storage.addHandle('@Mixed');
