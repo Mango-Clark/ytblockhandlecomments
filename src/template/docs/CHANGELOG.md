@@ -46,6 +46,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 - Read identity from the comment and its author area so mentions and replies cannot trigger blocking or auto-dislike.
 - Update Markdown lint dependencies to versions that resolve the minimatch, smol-toml, and KaTeX advisories.
+- Keep API keys out of the YouTube document. Settings and the block list show saved status and use a browser prompt to enter a replacement.
 
 ## [1.5.4] - 2026-09-19
 

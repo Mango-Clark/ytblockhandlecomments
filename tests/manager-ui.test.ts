@@ -333,9 +333,7 @@ test('live log updates preserve draft settings and do not refresh unrelated dial
 
 	manager.openSettings();
 	const prefixInput = document.querySelectorAll('input').find((item: any) => item.dataset.setting === 'console-log-prefix');
-	const apiInput = document.querySelectorAll('input').find((item: any) => item.type === 'password');
 	prefixInput.value = '[UNSAVED]';
-	apiInput.value = 'unsaved-api-key';
 	let unrelatedRefreshes = 0;
 	api.Dialog.show({
 		title: 'Unrelated',
@@ -346,7 +344,6 @@ test('live log updates preserve draft settings and do not refresh unrelated dial
 
 	logger.info('live update');
 	assert.equal(prefixInput.value, '[UNSAVED]');
-	assert.equal(apiInput.value, 'unsaved-api-key');
 	assert.match(document.querySelector('.tm-settings-panel').textContent, /1\/500개 저장/);
 	assert.equal(unrelatedRefreshes, 1);
 	assert.equal(logger._changeListeners.size, 1);
@@ -1204,6 +1201,44 @@ test('settings options mark their default values', () => {
 		const option = selects.flatMap((select: any) => select.options).find((item: any) => item.value === value);
 		assert.ok(option.className.includes('tm-default-option'));
 		assert.equal(option.textContent, `${label} (기본)`);
+	}
+});
+
+test('settings and block list keep saved and entered API keys outside the page DOM', () => {
+	const initialKey = 'stored-secret-12345';
+	const replacement = 'replacement-secret-67890';
+	const { api, context, document } = loadUserscript({
+		gmStore: { youtube_data_api_v3_config: { apiKey: initialKey } }
+	});
+	const app = new api.App();
+	const button = (label: string) => document.querySelectorAll('button').find((item: any) => item.textContent === api.t(label));
+
+	for (const open of ['openSettings', 'openList']) {
+		app.manager[open]();
+		assert.equal(document.querySelector('input[type="password"]'), null);
+		assert.ok(document.body.textContent.includes(api.t('apiKeyStatusSaved')));
+		assert.ok(!document.body.textContent.includes(initialKey));
+		assert.equal(button('apiKeyTest').disabled, false);
+
+		context.prompt = (...args: unknown[]) => {
+			assert.deepEqual(args, [api.t('apiKeyPrompt')]);
+			return null;
+		};
+		button('apiKeySave').click();
+		assert.equal(app.apiConfig.getApiKey(), initialKey);
+		context.prompt = () => ' ';
+		button('apiKeySave').click();
+		assert.equal(app.apiConfig.getApiKey(), initialKey);
+		context.prompt = () => replacement;
+		button('apiKeySave').click();
+		assert.equal(app.apiConfig.getApiKey(), replacement);
+		assert.ok(!document.body.textContent.includes(replacement));
+		assert.ok(!document.body.textContent.includes('repl...7890'));
+		button('apiKeyClear').click();
+		assert.equal(app.apiConfig.hasApiKey(), false);
+		assert.equal(button('apiKeyTest').disabled, true);
+		app.apiConfig.setApiKey(initialKey);
+		api.Dialog.closeAll();
 	}
 });
 

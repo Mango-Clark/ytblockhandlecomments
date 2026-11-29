@@ -276,6 +276,8 @@ Stored UID verification:
 2. Keep pair verified while stored channel ID resolves
 3. Optionally independently re-resolve handle to detect replacement UID
 
+Choose **Enter API Key** in Settings or the block-list manager to save a replacement in the browser prompt. The dialogs show only whether a key is saved. Use **Clear API Key** to remove it.
+
 API-key test:
 
 1. Use saved API key

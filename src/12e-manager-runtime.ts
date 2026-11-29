@@ -134,6 +134,13 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				createMetaLine: (text: any) => this._createMetaLine(text)
 			};
 		}
+		_promptForApiKey() {
+			const key = window.prompt(t('apiKeyPrompt'));
+			if (!key?.trim()) return;
+			const result = this.app.apiConfig.setApiKey(key);
+			this._refreshUiOnly();
+			Toast.show(result.ok ? t('apiKeySaved') : t('storageSaveFailed'));
+		}
 		_renderApiTestStatus(container: HTMLElement, result: ApiTestResult | null, isRunning: boolean) {
 			container.replaceChildren();
 			container.className = 'tm-inline-note';
@@ -686,11 +693,6 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			const apiSection = document.createElement('section');
 			apiSection.className = 'tm-section';
 			const apiTitle = document.createElement('h3');
-			const apiLabel = document.createElement('label');
-			const apiInput = document.createElement('input');
-			apiInput.type = 'password';
-			apiInput.style.minWidth = '280px';
-			apiInput.style.width = 'min(420px, 100%)';
 			const apiHelp = document.createElement('p');
 			const apiStatus = document.createElement('div');
 			apiStatus.className = 'tm-muted';
@@ -705,7 +707,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			const testApiBtn = Object.assign(document.createElement('button'), { className: 'secondary' });
 			const clearApiBtn = Object.assign(document.createElement('button'), { className: 'secondary' });
 			apiActions.append(saveApiBtn, testApiBtn, clearApiBtn);
-			apiSection.append(apiTitle, apiLabel, apiInput, apiHelp, apiStatus, apiTestStatus, apiProgress, apiActions);
+			apiSection.append(apiTitle, apiHelp, apiStatus, apiTestStatus, apiProgress, apiActions);
 
 			const pairSection = document.createElement('section');
 			pairSection.className = 'tm-section';
@@ -788,9 +790,8 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			let operationGeneration = 0;
 			const renderApiStatus = () => {
 				const hasKey = this.app.apiConfig.hasApiKey();
-				apiInput.value = this.app.apiConfig.getApiKey();
 				apiStatus.textContent = hasKey
-					? t('apiKeyStatusSaved', this.app.apiConfig.getMaskedApiKey())
+					? t('apiKeyStatusSaved')
 					: t('apiKeyStatusMissing');
 				this._renderApiTestStatus(apiTestStatus, this.app.apiConfig.getLastTestResult(), apiTestBusy);
 				testApiBtn.disabled = apiTestBusy || !hasKey;
@@ -975,8 +976,6 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				openListBtn.textContent = t('openBlockList');
 				resetSettingsBtn.textContent = t('resetSettings');
 				apiTitle.textContent = t('apiKeyTitle');
-				apiLabel.textContent = t('apiKeyLabel');
-				apiInput.placeholder = t('apiKeyPlaceholder');
 				apiHelp.textContent = t('apiKeyHelp');
 				saveApiBtn.textContent = t('apiKeySave');
 				clearApiBtn.textContent = t('apiKeyClear');
@@ -1179,12 +1178,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			handleLookupCustomInput.addEventListener('change', () => { if (Number(handleLookupCustomInput.value) < 1) { Toast.show(t('handleLookupInvalidInterval')); return; } this.app.settings.setHandleLookupInterval('custom', handleLookupCustomInput.value); renderAll(); });
 			handleLookupOnAddToggle.addEventListener('change', () => { this.app.settings.setHandleLookupOnAddEnabled(handleLookupOnAddToggle.checked); renderAll(); });
 			handleLookupFallbackToggle.addEventListener('change', () => { this.app.settings.setHandleLookupFallbackApiEnabled(handleLookupFallbackToggle.checked); renderAll(); });
-			saveApiBtn.addEventListener('click', () => {
-				const result = this.app.apiConfig.setApiKey(apiInput.value);
-				this._refreshUiOnly();
-				renderAll();
-				Toast.show(result.ok ? t('apiKeySaved') : t('storageSaveFailed'));
-			});
+			saveApiBtn.addEventListener('click', () => { this._promptForApiKey(); renderAll(); });
 			testApiBtn.addEventListener('click', async () => {
 				const operationId = ++operationGeneration;
 				apiTestBusy = true;
@@ -1291,12 +1285,6 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			const apiRow = document.createElement('div');
 			apiRow.className = 'tm-toggle-row';
 			const apiBox = document.createElement('div');
-			const apiLabel = document.createElement('label');
-			const apiInput = document.createElement('input');
-			apiInput.type = 'password';
-			apiInput.style.minWidth = '280px';
-			apiInput.style.width = 'min(420px, 100%)';
-			apiInput.value = this.app.apiConfig.getApiKey();
 			const apiHelp = document.createElement('p');
 			const apiStatus = document.createElement('div');
 			apiStatus.className = 'tm-muted';
@@ -1305,7 +1293,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 			const apiProgress = document.createElement('div');
 			apiProgress.className = 'tm-progress';
 			apiProgress.hidden = true;
-			apiBox.append(apiLabel, apiInput, apiHelp, apiStatus);
+			apiBox.append(apiHelp, apiStatus);
 			apiBox.appendChild(apiTestStatus);
 			apiBox.appendChild(apiProgress);
 			const apiActions = document.createElement('div');
@@ -1652,9 +1640,8 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				}
 			};
 			const syncApiStatus = () => {
-				apiInput.value = this.app.apiConfig.getApiKey();
 				apiStatus.textContent = this.app.apiConfig.hasApiKey()
-					? t('apiKeyStatusSaved', this.app.apiConfig.getMaskedApiKey())
+					? t('apiKeyStatusSaved')
 					: t('apiKeyStatusMissing');
 				this._renderApiTestStatus(apiTestStatus, this.app.apiConfig.getLastTestResult(), apiState.busy);
 				apiProgress.hidden = !apiState.busy;
@@ -1767,8 +1754,6 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				caseLegacy.textContent = t('handleCaseLegacy');
 				openSettingsBtn.textContent = t('openSettings');
 				apiTitle.textContent = t('apiKeyTitle');
-				apiLabel.textContent = t('apiKeyLabel');
-				apiInput.placeholder = t('apiKeyPlaceholder');
 				apiHelp.textContent = t('apiKeyHelp');
 				saveApiBtn.textContent = t('apiKeySave');
 				clearApiBtn.textContent = t('apiKeyClear');
@@ -1888,12 +1873,7 @@ import { createManagerPairController, getFailedPairHandles, getPairOutcomeLabel,
 				syncVisibleSelection();
 				syncActionState();
 			});
-			saveApiBtn.addEventListener('click', () => {
-				const result = this.app.apiConfig.setApiKey(apiInput.value);
-				this._refreshUiOnly();
-				renderAll();
-				Toast.show(result.ok ? t('apiKeySaved') : t('storageSaveFailed'));
-			});
+			saveApiBtn.addEventListener('click', () => { this._promptForApiKey(); renderAll(); });
 			testApiBtn.addEventListener('click', async () => {
 				const operation = apiState.begin();
 				apiState.busy = true;

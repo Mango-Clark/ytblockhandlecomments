@@ -128,11 +128,5 @@ import {
 		clearLastTestResult() {
 			return this._saveState({ ...this._state, lastTestResult: null, quotaFailureCount: 0, lastQuotaFailureAt: null });
 		}
-		getMaskedApiKey() {
-			const key = this.getApiKey();
-			if (!key) return '';
-			if (key.length <= 8) return '•'.repeat(key.length);
-			return `${key.slice(0, 4)}...${key.slice(-4)}`;
-		}
 	}
 

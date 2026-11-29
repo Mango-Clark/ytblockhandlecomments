@@ -107,7 +107,6 @@ test('stored API config extracts keys and normalizes invalid test metadata', () 
 	const config = new api.ApiConfigStorage();
 
 	assert.equal(config.getApiKey(), 'abcdef');
-	assert.equal(config.getMaskedApiKey(), '••••••');
 	assert.equal(config.getLastTestResult().category, 'unknown');
 	assert.equal(config.getLastTestResult().httpStatus, null);
 	assert.equal(config.getLastTestResult().message, 'Unknown');
