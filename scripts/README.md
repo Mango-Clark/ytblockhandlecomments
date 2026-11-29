@@ -22,7 +22,7 @@ npm run bump:version -- 1.2.1 -- --check
 npm run typecheck
 ```
 
-`npm run build` stages generated userscript + Markdown files and publishes them as one recoverable transaction. A write or rename failure restores the previous complete set. Only one build or release can write outputs at a time. If an interrupted operation leaves `.ytblock-output-lock`, remove that empty directory after confirming no build or release is active. `npm run check:build` builds in memory and never writes; it fails when any generated output is outdated. `npm run typecheck` checks main source + script/test TypeScript configs. `npm run verify` checks for generated-file drift before running tests or writing build outputs. Build first after intentional source changes.
+`npm run build` stages generated userscript + Markdown files and publishes them as one recoverable transaction. A write or rename failure restores the previous complete set. One process at a time can publish generated files. A separate release lock serializes release runs while allowing Git hooks to run the build after publication. If an interrupted operation leaves `.ytblock-output-lock` or `.ytblock-release-lock`, remove the empty lock directory after confirming no corresponding process is active. `npm run check:build` builds in memory and never writes; it fails when any generated output is outdated. `npm run typecheck` checks main source + script/test TypeScript configs. `npm run verify` checks for generated-file drift before running tests or writing build outputs. Build first after intentional source changes.
 
 ## Build Workflow
 

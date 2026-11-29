@@ -180,12 +180,12 @@ export const buildGeneratedFiles = async (version = readVersion(), sources: Read
 export const findOutdatedGeneratedFiles = (generatedFiles: GeneratedFile[], ops: GeneratedFileOps = defaultGeneratedFileOps): GeneratedFile[] => generatedFiles
 	.filter(file => !ops.existsSync(file.path) || normalizeNewlines(ops.readFileSync(file.path, 'utf8')) !== file.content);
 
-export const withGeneratedOutputLock = async (run: () => Promise<void>, lockPath = outputLockPath): Promise<void> => {
+export const withGeneratedOutputLock = async (run: () => void | Promise<void>, lockPath = outputLockPath): Promise<void> => {
 	try {
 		fs.mkdirSync(lockPath);
 	} catch (error) {
 		if ((error as { code?: string }).code !== 'EEXIST') throw error;
-		throw new Error(`Another process holds the generated output lock: ${lockPath}`, { cause: error });
+		throw new Error(`Another process holds the lock: ${lockPath}`, { cause: error });
 	}
 	try { await run(); }
 	finally { fs.rmdirSync(lockPath); }

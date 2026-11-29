@@ -35,7 +35,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 - Check committed generated files against current sources before verification runs tests or writes build outputs.
 - Preserve whitespace in API status messages, pair results, and downloaded logs when bundling the userscript.
 - Validate release arguments, downgrades, and master worktree availability before making changes.
-- Keep overlapping builds from overwriting or rolling back each other’s outputs.
+- Serialize generated writes and release runs, allowing release commit hooks to verify and rebuild published outputs.
 - Prepare release templates and generated files together before writing either set.
 - Publish the release branch, tag, and optional master update together in one atomic push.
 - Report failed UID-only checks and cancel active lookups while reading the response.

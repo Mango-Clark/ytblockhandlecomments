@@ -5,6 +5,7 @@ import { buildGeneratedFiles, documentOutputs, parseVersion, publishGeneratedFil
 
 const __dirname = path.dirname(path.resolve(process.argv[1] || 'scripts/bump-version.ts'));
 const root = path.resolve(__dirname, '..');
+const releaseLockPath = path.join(root, '.ytblock-release-lock');
 const today = new Date().toISOString().slice(0, 10);
 
 const releaseFlags = ['--check', '--force-version', '--ff-master', '--push-master'];
@@ -202,24 +203,26 @@ const collectVersionChanges = (version: string, check = false) => versionFiles(v
 });
 
 const release = async ({ version, forceVersion, fastForwardMaster: promoteMaster, pushMaster }: ReturnType<typeof parseReleaseArgs>) => {
-	const status = runGit(['status', '--porcelain'], 'pipe').trim();
-	if (status) throw new Error('Working tree must be clean before bumping version.');
-	const devVersion = parseVersion(runGit(['show', 'refs/heads/dev:VERSION'], 'pipe'));
-	assertVersionNotDowngraded(version, devVersion, forceVersion);
 	const versionTag = `v${version}`;
-	const existingTag = runGit(['tag', '--list', versionTag], 'pipe').trim();
-	if (existingTag) throw new Error(`Tag already exists: ${versionTag}`);
-	if (promoteMaster) ensureMasterCanFastForward();
-	ensureReleaseBranch();
+	await withGeneratedOutputLock(async () => {
+		const status = runGit(['status', '--porcelain'], 'pipe').trim();
+		if (status) throw new Error('Working tree must be clean before bumping version.');
+		const devVersion = parseVersion(runGit(['show', 'refs/heads/dev:VERSION'], 'pipe'));
+		assertVersionNotDowngraded(version, devVersion, forceVersion);
+		const existingTag = runGit(['tag', '--list', versionTag], 'pipe').trim();
+		if (existingTag) throw new Error(`Tag already exists: ${versionTag}`);
+		if (promoteMaster) ensureMasterCanFastForward();
+		ensureReleaseBranch();
 
-	const changes = collectVersionChanges(version);
-	const sources = new Map(changes.map(file => [file.path, file.content]));
-	publishGeneratedFiles([...changes, ...await buildGeneratedFiles(version, sources)]);
+		const changes = collectVersionChanges(version);
+		const sources = new Map(changes.map(file => [file.path, file.content]));
+		publishGeneratedFiles([...changes, ...await buildGeneratedFiles(version, sources)]);
+	});
 
 	runGit(['add', ...releaseFiles]);
 	runGit(['commit', '-m', `chore: bump version to ${version}`]);
 	runGit(['tag', versionTag]);
-	if (promoteMaster) fastForwardMaster();
+	if (promoteMaster) await withGeneratedOutputLock(fastForwardMaster);
 	runGit(releasePushCommand(versionTag, pushMaster));
 	const refs = pushMaster ? 'origin/dev, origin/master, and tag' : 'origin/dev and tag';
 	console.log(`Bumped ${version}, committed, tagged ${versionTag}, and pushed ${refs}.`);
@@ -228,7 +231,7 @@ const release = async ({ version, forceVersion, fastForwardMaster: promoteMaster
 const main = async () => {
 	const options = parseReleaseArgs(process.argv.slice(2));
 	if (!options.check) {
-		await withGeneratedOutputLock(() => release(options));
+		await withGeneratedOutputLock(() => release(options), releaseLockPath);
 		return;
 	}
 	const { version, forceVersion } = options;

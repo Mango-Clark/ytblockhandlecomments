@@ -201,11 +201,24 @@ test('an active build excludes another writer and releases the lock after failur
 	await assert.rejects(withGeneratedOutputLock(async () => {
 		await assert.rejects(withGeneratedOutputLock(async () => {
 			assert.ok(false, 'another writer ran while the lock was held');
-		}, lockPath), /Another process holds the generated output lock/);
+		}, lockPath), /Another process holds the lock/);
 		assert.ok(fs.existsSync(lockPath));
 		throw new Error('build failed');
 	}, lockPath), /build failed/);
 	assert.equal(fs.existsSync(lockPath), false);
 	await withGeneratedOutputLock(async () => { assert.ok(fs.existsSync(lockPath)); }, lockPath);
 	assert.equal(fs.existsSync(lockPath), false);
+});
+
+test('a release lock allows a commit hook to acquire the output lock', async () => {
+	const releaseLock = path.resolve('tests', '.release-hook-release-lock-' + process.pid);
+	const outputLock = path.resolve('tests', '.release-hook-output-lock-' + process.pid);
+	await withGeneratedOutputLock(async () => {
+		await withGeneratedOutputLock(() => {
+			assert.ok(fs.existsSync(releaseLock));
+			assert.ok(fs.existsSync(outputLock));
+		}, outputLock);
+		assert.equal(fs.existsSync(outputLock), false);
+	}, releaseLock);
+	assert.equal(fs.existsSync(releaseLock), false);
 });
