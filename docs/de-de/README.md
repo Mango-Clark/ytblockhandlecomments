@@ -1,5 +1,5 @@
 <!-- Generated from src/template templates by npm run build. Edit the templates instead. -->
-# 📌 YouTube Comment Blocker — v1.6.0
+# 📌 YouTube Comment Blocker — v1.6.0+
 
 [English (US)](../../README.md) | [한국어](../ko-kr/README.md) | [日本語](../ja-jp/README.md) | [Deutsch](README.md) | [简体中文](../zh-cn/README.md) | [繁體中文](../zh-tw/README.md) | [Français](../fr-fr/README.md) | [Português (Brasil)](../pt-br/README.md) | [Русский](../ru-ru/README.md) | [Bahasa Indonesia](../id-id/README.md)
 
