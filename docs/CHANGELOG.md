@@ -27,7 +27,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Fixed
 
-- Restart comment host discovery when the video or its page root changes.
+- Restart comment host discovery when the video or its page root changes, including after a timeout.
 - Keep a revealed blocked comment from revealing another comment in a reused element.
 - Preserve multiline regular expressions in text backups and accept existing mixed comma-separated imports.
 - Save automatically added handles once per comment batch and keep UID pair matching consistent.

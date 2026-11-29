@@ -145,6 +145,30 @@ test('comment host lookup never observes body and stops after bounded retries', 
 	assert.equal(app._hostLookupAttempts, 21);
 });
 
+test('a replacement page root can be watched after the previous search times out', () => {
+	const { api, document } = loadUserscript();
+	const app = Object.create(api.App.prototype);
+	const original = document.createElement('ytd-watch-flexy');
+	const replacement = document.createElement('ytd-watch-flexy');
+	Object.assign(app, {
+		_hostLookupAttempts: 0,
+		_getPageMode: () => 'watch',
+		_findCommentsHost: () => null,
+		_recordDiagnostic: () => {}
+	});
+
+	app._watchForCommentsHost('watch', original);
+	for (let i = 0; i < 21; i++) app._hostObserver.trigger();
+	assert.equal(app._hostObserver, null);
+	app._watchForCommentsHost('watch', original);
+	assert.equal(app._hostObserver, null);
+	app._watchForCommentsHost('watch', replacement);
+	const next = app._hostObserver;
+	next.trigger();
+	assert.equal(app._hostObserver, next);
+	assert.equal(app._hostLookupAttempts, 1);
+});
+
 test('Shorts comment host uses only the active renderer panel', () => {
 	const { api, document } = loadUserscript({ url: 'https://www.youtube.com/shorts/one' });
 	const app = Object.create(api.App.prototype);

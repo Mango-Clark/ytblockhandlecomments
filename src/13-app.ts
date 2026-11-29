@@ -437,7 +437,6 @@ import { Logger } from './15-logger.ts';
 			if (!this._hostObserver) return;
 			this._hostObserver.disconnect();
 			this._hostObserver = null;
-			this._hostObserverRoot = null;
 		}
 
 		_disconnectCommentObserver() {
@@ -452,11 +451,13 @@ import { Logger } from './15-logger.ts';
 		}
 
 		_watchForCommentsHost(mode: string, root: Element | null) {
-			if (mode === 'unsupported' || (this._hostObserver && this._hostObserverRoot === root)) return;
-			if (this._hostObserver) {
+			if (mode === 'unsupported') return;
+			if (this._hostObserverRoot !== root) {
 				this._disconnectHostObserver();
+				this._hostObserverRoot = root;
 				this._hostLookupAttempts = 0;
 			}
+			if (this._hostObserver || this._hostLookupAttempts > 20) return;
 			if (!root) { this._recordDiagnostic('page-root-missing', mode); return; }
 			let hostLookupPending = false;
 			let observer: MutationObserver | null = null;
@@ -481,7 +482,6 @@ import { Logger } from './15-logger.ts';
 				});
 			});
 			this._hostObserver = observer;
-			this._hostObserverRoot = root;
 			observer.observe(root, { childList: true, subtree: true });
 		}
 
