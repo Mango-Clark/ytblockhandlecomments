@@ -67,9 +67,9 @@ export const releaseFiles = [
 	'ytblockhandlecomments.js'
 ];
 
-export const releasePushCommands = (tag: string): string[][] => [
-	['push', 'origin', 'dev'],
-	['push', 'origin', tag]
+export const releasePushCommand = (tag: string, pushMaster: boolean): string[] => [
+	'push', '--atomic', 'origin', 'refs/heads/dev', `refs/tags/${tag}`,
+	...(pushMaster ? ['refs/heads/master'] : [])
 ];
 
 export const buildFreshUnreleased = (file: string): string => {
@@ -145,13 +145,10 @@ const runGit = (args: string[], stdio: 'inherit' | 'pipe' = 'inherit') => execFi
 });
 
 export const getMasterFastForwardInstructions = () => [
-		'Cannot fast-forward master because it is not an ancestor of dev.',
-		'Resolve it manually, then run the release again:',
-		'  git switch master',
-		'  git merge --ff-only dev',
-		'  git push origin master',
-		'  git switch dev'
-	].join('\n');
+	'Cannot fast-forward master because it is not an ancestor of dev.',
+	'Inspect the branch history with git log --left-right --oneline master...dev.',
+	'Resolve the branch divergence before running the release again.'
+].join('\n');
 
 const printMasterFastForwardInstructions = () => console.error(getMasterFastForwardInstructions());
 
@@ -169,7 +166,7 @@ const ensureMasterCanFastForward = () => {
 	}
 };
 
-const fastForwardMaster = (pushMaster: boolean) => {
+const fastForwardMaster = () => {
 	runGit(['switch', 'master']);
 	try {
 		try {
@@ -178,7 +175,6 @@ const fastForwardMaster = (pushMaster: boolean) => {
 			printMasterFastForwardInstructions();
 			throw new Error('Aborted because master cannot fast-forward to dev.');
 		}
-		if (pushMaster) runGit(['push', 'origin', 'master']);
 	} finally {
 		runGit(['switch', 'dev']);
 	}
@@ -210,9 +206,10 @@ const release = async ({ version, forceVersion, fastForwardMaster: promoteMaster
 	runGit(['add', ...releaseFiles]);
 	runGit(['commit', '-m', `chore: bump version to ${version}`]);
 	runGit(['tag', versionTag]);
-	for (const command of releasePushCommands(versionTag)) runGit(command);
-	if (promoteMaster) fastForwardMaster(pushMaster);
-	console.log(`Bumped ${version}, committed, tagged ${versionTag}, and pushed origin/dev + tag.`);
+	if (promoteMaster) fastForwardMaster();
+	runGit(releasePushCommand(versionTag, pushMaster));
+	const refs = pushMaster ? 'origin/dev, origin/master, and tag' : 'origin/dev and tag';
+	console.log(`Bumped ${version}, committed, tagged ${versionTag}, and pushed ${refs}.`);
 };
 
 const main = async () => {

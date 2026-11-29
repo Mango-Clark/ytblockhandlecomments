@@ -47,7 +47,7 @@ npm run bump:version -- 1.3.0
 
 No leading `v`; use `1.3.0`, not `v1.3.0`. With an option after version, npm 12 requires a second `--` before that option so npm forwards it to `scripts/bump-version.ts`.
 
-Normal run checks out `dev`, changes release files, then pushes completed release commit and matching tag to `origin`.
+The normal run checks out `dev`, updates and commits the release files, then atomically pushes the branch and matching tag to `origin`. Run the pre-release checks before invoking the command.
 
 ### Master Promotion
 
@@ -57,7 +57,7 @@ Use `--ff-master` to fast-forward local `master` to completed `dev` release. Use
 npm run bump:version -- 1.3.0 -- --push-master
 ```
 
-Before file changes, script verifies `master` is ancestor of `dev`. Otherwise aborts without merge/rebase and prints manual Git commands to resolve branch relationship.
+Before changing files, the script verifies that `master` is an ancestor of `dev`. If the branches diverge, the script stops and prints a command to inspect their history.
 
 ### Check Mode
 
@@ -76,6 +76,7 @@ Before normal run:
 1. Confirm clean worktree with `git status --short`.
 2. Confirm target tag absent with `git tag --list "v<version>"`.
 3. Confirm requested version is intended release; versions below the local `dev` branch version fail unless `--force-version` is passed.
+4. Review pending commits on `dev` and run `npm run verify` while on `dev`. The release command publishes during the same invocation.
 
 The script stops before changing branches or files if the command has unknown or duplicate arguments, the worktree is dirty, the version would downgrade `dev`, or the target tag exists. Missing expected version reference also stops run.
 
@@ -89,10 +90,10 @@ On success, script:
 4. Builds the userscript and Markdown in memory from the proposed version and templates, then publishes all file changes together.
 5. Stages explicit version, templates, generated documentation, TODO, + userscript files.
 6. Creates release commit + `v<version>` tag.
-7. Pushes release commit to `origin/dev` and tag to `origin`.
-8. With `--ff-master`, fast-forwards local `master` from `dev`; with `--push-master`, fast-forwards + pushes to `origin/master`.
+7. With `--ff-master` or `--push-master`, fast-forwards local `master` from `dev`.
+8. Pushes `dev`, the tag, and `master` if requested with `--push-master`, in one atomic operation. A rejected atomic push leaves the local commit and tag available for recovery.
 
-To intentionally allow a lower target version, pass `--force-version` after the second separator: `npm run bump:version -- 1.4.9 -- --force-version`. Master promotion remains opt-in; command never merges or rebases.
+To intentionally allow a lower target version, pass `--force-version` after the second separator: `npm run bump:version -- 1.4.9 -- --force-version`. Local `master` promotion uses fast-forward only.
 
 Release commit:
 
@@ -100,13 +101,12 @@ Release commit:
 chore: bump version to <MAJOR.MINOR.PATCH>
 ```
 
-Review commit + tag before publishing:
+Inspect the release commit and tag after the command returns:
 
 ```powershell
 git show --stat --oneline HEAD
 git tag --list "v<MAJOR.MINOR.PATCH>"
 git status --short --branch
-git push origin v<MAJOR.MINOR.PATCH>
 ```
 
 ## Development Rules

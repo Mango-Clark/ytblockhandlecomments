@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertVersionNotDowngraded, compareVersions, getMasterFastForwardInstructions, parseReleaseArgs, releaseChangelog, releaseFiles, releasePushCommands, removeCompletedTodoItems } from '../scripts/bump-version.ts';
+import { assertVersionNotDowngraded, compareVersions, getMasterFastForwardInstructions, parseReleaseArgs, releaseChangelog, releaseFiles, releasePushCommand, removeCompletedTodoItems } from '../scripts/bump-version.ts';
 
 const makeChangelog = (emptyEntry: string) => `# Changelog
 
@@ -70,7 +70,7 @@ test('release arguments keep master promotion opt-in and allow the npm separator
 	assert.equal(parseReleaseArgs(['1.3.1', '--ff-master']).pushMaster, false);
 	assert.equal(parseReleaseArgs(['1.3.1', '--push-master']).fastForwardMaster, true);
 	assert.equal(parseReleaseArgs(['1.3.1', '--push-master']).pushMaster, true);
-	assert.match(getMasterFastForwardInstructions(), /git merge --ff-only dev/);
+	assert.match(getMasterFastForwardInstructions(), /git log --left-right --oneline master\.\.\.dev/);
 	assert.doesNotMatch(getMasterFastForwardInstructions(), /rebase/);
 });
 
@@ -88,13 +88,15 @@ test('completed TODO items remove their indented acceptance details', () => {
 	assert.equal(result, `## Done\n\n- [ ] Open item\n\n  - Keep this detail\n`);
 });
 
-test('release stages templates and generated files, then pushes tag', () => {
+test('release stages explicit files and publishes all requested refs atomically', () => {
 	assert.ok(releaseFiles.includes('VERSION'));
 	assert.ok(releaseFiles.includes('src/template/docs/CHANGELOG.md'));
 	assert.ok(releaseFiles.includes('docs/CHANGELOG.md'));
-	assert.deepEqual(releasePushCommands('v1.5.1'), [
-		['push', 'origin', 'dev'],
-		['push', 'origin', 'v1.5.1']
+	assert.deepEqual(releasePushCommand('v1.5.1', false), [
+		'push', '--atomic', 'origin', 'refs/heads/dev', 'refs/tags/v1.5.1'
+	]);
+	assert.deepEqual(releasePushCommand('v1.5.1', true), [
+		'push', '--atomic', 'origin', 'refs/heads/dev', 'refs/tags/v1.5.1', 'refs/heads/master'
 	]);
 });
 
