@@ -278,7 +278,7 @@ API 설정 저장소:
 - pair 상세 필터·정렬, 실패 handle 복사·내보내기.
 - UID 조회가 실패해도 핸들 모드의 차단 규칙은 유지됩니다. 페어는 `unverified` 또는 `stale` 상태로 표시됩니다.
 - regex는 handle 텍스트만. 키워드는 댓글 본문·작성자 handle·고정 표시 문구 검사 가능.
-- plain-text import/export는 regex literal을 `/pattern/flags`로 왕복.
+- 텍스트 가져오기·내보내기에서 한 줄 정규식은 `/pattern/flags` 형식으로, 여러 줄 정규식은 한 줄짜리 JSON 규칙으로 보존.
 - 차단 목록 내보내기는 pair 메타데이터·API 설정 제외. JSON/텍스트 파일 다운로드.
 - YouTube 테마 감지는 root·현재 `ytd-app`·직접 `ytd-app` 교체 이벤트만 관찰.
 - 중첩 dialog의 Escape·Enter·Tab focus·backdrop click은 최상위 dialog만.
