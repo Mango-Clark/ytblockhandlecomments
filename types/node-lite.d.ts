@@ -31,6 +31,8 @@ declare module 'node:fs' {
 	};
 	const fs: {
 		existsSync(path: string): boolean;
+		mkdirSync(path: string): void;
+		rmdirSync(path: string): void;
 		readFileSync(path: string, encoding: string): string;
 		readdirSync(path: string, options: { withFileTypes: true }): DirectoryEntry[];
 		writeFileSync(path: string, data: string, encoding: string): void;
@@ -73,6 +75,7 @@ declare module 'node:assert/strict' {
 		doesNotMatch(value: string, regexp: RegExp, message?: string): void;
 		doesNotThrow(fn: () => unknown, message?: string): void;
 		throws(fn: () => unknown, expected?: RegExp): void;
+		rejects(promise: Promise<unknown>, expected?: RegExp): Promise<void>;
 	};
 	export default assert;
 }

@@ -5,6 +5,7 @@ import path from 'node:path';
 const __dirname = path.dirname(path.resolve(process.argv[1] || 'scripts/build-userscript.ts'));
 export const root = path.resolve(__dirname, '..');
 const outputPath = path.join(root, 'ytblockhandlecomments.js');
+const outputLockPath = path.join(root, '.ytblock-output-lock');
 const headerPath = path.join(root, 'src', '00-userscript-header.ts');
 const entryPoint = path.join(root, 'src', '14-bootstrap.ts');
 const versionPath = path.join(root, 'VERSION');
@@ -180,17 +181,27 @@ export const buildGeneratedFiles = async (): Promise<GeneratedFile[]> => {
 export const findOutdatedGeneratedFiles = (generatedFiles: GeneratedFile[], ops: GeneratedFileOps = defaultGeneratedFileOps): GeneratedFile[] => generatedFiles
 	.filter(file => !ops.existsSync(file.path) || normalizeNewlines(ops.readFileSync(file.path, 'utf8')) !== file.content);
 
+export const withGeneratedOutputLock = async (run: () => Promise<void>, lockPath = outputLockPath): Promise<void> => {
+	try {
+		fs.mkdirSync(lockPath);
+	} catch (error) {
+		if ((error as { code?: string }).code !== 'EEXIST') throw error;
+		throw new Error(`Another process holds the generated output lock: ${lockPath}`, { cause: error });
+	}
+	try { await run(); }
+	finally { fs.rmdirSync(lockPath); }
+};
+
 const main = async (): Promise<void> => {
-	const generatedFiles = await buildGeneratedFiles();
 	if (process.argv.includes('--check')) {
-		const outdated = findOutdatedGeneratedFiles(generatedFiles);
+		const outdated = findOutdatedGeneratedFiles(await buildGeneratedFiles());
 		if (outdated.length) {
 			console.error(`Generated files are out of sync: ${outdated.map(file => path.relative(root, file.path)).join(', ')}. Run npm run build.`);
 			process.exit(1);
 		}
 		return;
 	}
-	publishGeneratedFiles(generatedFiles);
+	await withGeneratedOutputLock(async () => publishGeneratedFiles(await buildGeneratedFiles()));
 };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve('scripts/build-userscript.ts')) {

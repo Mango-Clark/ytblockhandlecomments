@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildGeneratedFiles, documentOutputs, findOutdatedGeneratedFiles, publishGeneratedFiles, readVersion, replaceVersionTokens, type GeneratedFileOps } from '../scripts/build-userscript.ts';
+import { buildGeneratedFiles, documentOutputs, findOutdatedGeneratedFiles, publishGeneratedFiles, readVersion, replaceVersionTokens, withGeneratedOutputLock, type GeneratedFileOps } from '../scripts/build-userscript.ts';
 
 test('build reads VERSION and resolves version placeholders', () => {
 	const version = readVersion();
@@ -181,4 +181,19 @@ test('generated output check reports drift without mutating files', () => {
 			assert.equal(fs.existsSync(`${file.path}.bak-check`), false);
 		}
 	});
+});
+
+
+test('an active build excludes another writer and releases the lock after failure', async () => {
+	const lockPath = path.resolve('tests', `.build-lock-${process.pid}`);
+	await assert.rejects(withGeneratedOutputLock(async () => {
+		await assert.rejects(withGeneratedOutputLock(async () => {
+			assert.ok(false, 'another writer ran while the lock was held');
+		}, lockPath), /Another process holds the generated output lock/);
+		assert.ok(fs.existsSync(lockPath));
+		throw new Error('build failed');
+	}, lockPath), /build failed/);
+	assert.equal(fs.existsSync(lockPath), false);
+	await withGeneratedOutputLock(async () => { assert.ok(fs.existsSync(lockPath)); }, lockPath);
+	assert.equal(fs.existsSync(lockPath), false);
 });

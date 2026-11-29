@@ -34,6 +34,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 - Check committed generated files against current sources before verification runs tests or writes build outputs.
 - Preserve whitespace in API status messages, pair results, and downloaded logs when bundling the userscript.
 - Reject invalid release arguments before making changes and check downgrades against the release branch.
+- Keep overlapping builds from overwriting or rolling back each other’s outputs.
 
 ### Security
 
