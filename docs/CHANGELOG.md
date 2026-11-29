@@ -31,7 +31,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 - Pair updates follow stable UCIDs to current handles and replace previous handle rules. UID names and stored/synchronized metadata migrate to UCID fields while preserving revisions and deletions.
 - Configuration lives in Settings; pair operations/status/results live in the block list. Draft inputs and list state survive navigation.
-- Regression cases cover bidirectional lookup, migration, conflicts, cancellation, and partial-write recovery. Tests were not executed for this change.
+- Regression tests cover bidirectional lookup, migration, conflicts, cancellation, and partial-write recovery.
 
 ### Deprecated
 
@@ -43,6 +43,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Fixed
 
+- Date release notes using the release operator’s local calendar day.
 - Restore the block and unblock menu on YouTube’s visible comment-author badge.
 - Pair operations now log their start and in-flight progress instead of only completion. Debug events cover correlated item/request IDs, direction, page/API attempts and fallback, cache/HTTP/metadata outcomes, selection skips, and persistence failures without private identifiers or response text.
 - Enabled debug and test logs remain visible without the browser Verbose filter. Logging settings explain severity versus payload detail; successful comment-observer attachment emits a bounded debug event without comment identifiers.
@@ -67,7 +68,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 - Remove UCID rules for all deleted handle case variants while preserving UCIDs still used by another pair. Report failed pair metadata writes and attempt to restore the block list.
 - Clarify that the Settings reset also resets keyword automation, logging, and channel lookup settings.
 - Enable pair actions without an API key when the current lookup only uses public channel pages, even if fresh pairs are skipped.
-- Track API tests and pair actions independently in Settings, and discard API test results after the key changes.
+- Track Settings API tests and block-list pair actions independently, and discard API test results after the key changes.
 - Preserve an active pair under a legacy case-insensitive key when deleting a different exact-case handle.
 - Release obsolete comment-host discovery roots when navigating or attaching to a comment host.
 

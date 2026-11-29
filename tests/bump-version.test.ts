@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertVersionNotDowngraded, compareVersions, findOtherMasterWorktree, getMasterFastForwardInstructions, parseReleaseArgs, releaseChangelog, releaseFiles, releasePushCommand, removeCompletedTodoItems } from '../scripts/bump-version.ts';
+import { assertVersionNotDowngraded, compareVersions, findOtherMasterWorktree, formatReleaseDate, getMasterFastForwardInstructions, parseReleaseArgs, releaseChangelog, releaseFiles, releasePushCommand, removeCompletedTodoItems } from '../scripts/bump-version.ts';
 
 const makeChangelog = (emptyEntry: string) => `# Changelog
 
@@ -37,6 +37,11 @@ const makeChangelog = (emptyEntry: string) => `# Changelog
 
 - Initial release
 `;
+
+test('release changelog dates use the release operator’s calendar day', () => {
+	assert.equal(formatReleaseDate(new Date(2026, 10, 30, 0, 5)), '2026-11-30');
+	assert.equal(formatReleaseDate(new Date(2026, 0, 9, 23, 55)), '2026-01-09');
+});
 
 test('releaseChangelog resets English Unreleased sections without duplicates', () => {
 	const result = releaseChangelog(makeChangelog('None'), 'docs/CHANGELOG.md', '0.2.0', '2026-06-24');

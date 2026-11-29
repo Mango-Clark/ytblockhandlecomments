@@ -5,7 +5,13 @@ import { buildGeneratedFiles, documentOutputs, findOutdatedGeneratedFiles, parse
 
 const __dirname = path.dirname(path.resolve(process.argv[1] || 'scripts/bump-version.ts'));
 const root = path.resolve(__dirname, '..');
-const today = new Date().toISOString().slice(0, 10);
+const today = formatReleaseDate(new Date());
+
+export function formatReleaseDate(date: Date): string {
+	const month = String(date.getMonth() + 1).padStart(2, '0');
+	const day = String(date.getDate()).padStart(2, '0');
+	return [date.getFullYear(), month, day].join('-');
+}
 
 const releaseFlags = ['--check', '--force-version', '--ff-master', '--push-master', '--resume-dev'];
 const usage = 'Usage: npm run bump:version -- <MAJOR.MINOR.PATCH> [--check] [--force-version] [--ff-master] [--push-master] [--resume-dev]';
