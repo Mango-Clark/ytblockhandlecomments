@@ -244,7 +244,7 @@ Optional UID behavior:
 - Disabling UID detection preserves stored `id` rules and pair metadata
 - Runtime UID matching compares stored `id` rules with channel IDs already in comment DOM; no YouTube Data API call
 - Optional regex auto-add stores matched handle as `handle`, enabling handle check before regex on later comments
-- Channel IDs read first from `/channel/UC...` links, then `data-channel-id` and `channel-id` attributes. In pair mode, handle without channel ID increments `window.__ytCommentBlockerPerf.missingChannelIds`.
+- Channel IDs are read from author links first, then from `data-channel-id` or `channel-id` on the comment or its author elements. Links in the comment body and author information from other comments are ignored. In pair mode, handle without channel ID increments `window.__ytCommentBlockerPerf.missingChannelIds`.
 
 Per-comment matching order:
 

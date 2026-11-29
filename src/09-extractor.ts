@@ -9,34 +9,41 @@ import {
 	 * ---------------------------------------------------------- */
 	export class Extractor {
 		[key: string]: any;
-		// Try multiple routes to get "@handle" from a comment root
+		static _getAuthorElements(root: Element): Element[] {
+			return Array.from(root.querySelectorAll('#author-text, #author-handle, #author-thumbnail'))
+				.filter(author => Extractor.getCommentRoot(author) === root);
+		}
+
 		static getHandle(root: Element | null | undefined): string | null {
 			if (!root) return null;
+			const authors = Extractor._getAuthorElements(root);
+			for (const author of authors) {
+				const text = author.matches('#author-handle') ? author.textContent : author.querySelector('span')?.textContent;
+				const handle = sanitizeHandle(text);
+				if (handle) return handle;
+			}
 
-			// 1) '#author-text > span' or '#author-handle'
-			const span = root.querySelector('#author-text > span, #author-handle');
-			const t = span?.textContent?.trim();
-			if (t?.startsWith('@')) return sanitizeHandle(t);
-
-			// 2) anchor with href '/@handle'
-			const a = root.querySelector('a[href^="/@"]');
-			if (a?.getAttribute) {
-				const href = a.getAttribute('href') || '';
-				const m = /^\/@([^/?#]+)/.exec(href);
-				if (m) return sanitizeHandle('@' + decodeMaybe(m[1]));
+			for (const author of authors) {
+				const link = author.matches('a[href]') ? author : author.querySelector('a[href]');
+				const match = /^(?:https:\/\/(?:www\.)?youtube\.com)?\/@([^/?#]+)/.exec(link?.getAttribute('href') || '');
+				if (match) return sanitizeHandle('@' + decodeMaybe(match[1]));
 			}
 			return null;
 		}
 
 		static getChannelId(root: Element | null | undefined): string | null {
 			if (!root) return null;
-			const link = root.querySelector('a[href*="/channel/UC"]');
-			const href = link?.getAttribute?.('href') || '';
-			const match = /\/channel\/(UC[0-9A-Za-z_-]+)/.exec(href);
-			if (match && isChannelId(match[1])) return match[1];
-			for (const selector of ['[data-channel-id]', '[channel-id]']) {
-				const value = root.querySelector(selector)?.getAttribute?.(selector === '[data-channel-id]' ? 'data-channel-id' : 'channel-id');
-				if (isChannelId(value)) return value || null;
+			const authors = Extractor._getAuthorElements(root);
+			for (const author of authors) {
+				const link = author.matches('a[href]') ? author : author.querySelector('a[href]');
+				const match = /^(?:https:\/\/(?:www\.)?youtube\.com)?\/channel\/(UC[0-9A-Za-z_-]+)(?:[/?#]|$)/.exec(link?.getAttribute('href') || '');
+				if (match && isChannelId(match[1])) return match[1];
+			}
+			for (const attribute of ['data-channel-id', 'channel-id']) {
+				for (const author of [root, ...authors]) {
+					const value = author.getAttribute(attribute);
+					if (isChannelId(value)) return value;
+				}
 			}
 			return null;
 		}

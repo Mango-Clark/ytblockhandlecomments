@@ -30,7 +30,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Security
 
-- None
+- Restrict comment identity to its author so mentions and replies cannot trigger blocking or auto-dislike.
 
 ## [1.5.4] - 2026-09-19
 

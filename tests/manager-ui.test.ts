@@ -399,6 +399,7 @@ test('menu enhancer resolves the handle from a comment menu renderer', () => {
 	const enhancer = new api.MenuEnhancer({ hasHandleRule: () => false, storage: {} });
 	const comment = document.createElement('ytd-comment-thread-renderer');
 	const author = document.createElement('a');
+	author.id = 'author-text';
 	author.setAttribute('href', '/@alpha');
 	const menuRenderer = document.createElement('ytd-menu-renderer');
 	const button = document.createElement('button');

@@ -47,6 +47,37 @@ test('channel ID extraction supports links and stable attribute fallbacks', () =
 	assert.equal(hider._getMeta(attributeComment).id, 'UC0987654321');
 });
 
+test('comment body and reply identities cannot trigger a block or dislike for the parent', () => {
+	const { api, document } = loadUserscript();
+	const settings = new api.AppSettingsStorage();
+	const storage = new api.StorageV2(settings);
+	const pairStore = new api.PairMetaStorage(settings);
+	settings.setDislikeMode('always');
+	pairStore.setUidDetectionEnabled(true);
+	storage.addHandle('@mentioned');
+	storage.addId('UC1234567890');
+	const hider = new api.CommentHider(storage, pairStore, settings);
+	const { comment, dislike } = createBlockedComment(document, 'Display name');
+	const content = document.createElement('div');
+	content.id = 'content-text';
+	content.setAttribute('data-channel-id', 'UC1234567890');
+	const handleLink = document.createElement('a');
+	handleLink.setAttribute('href', '/@mentioned');
+	const channelLink = document.createElement('a');
+	channelLink.setAttribute('href', '/channel/UC1234567890');
+	content.append(handleLink, channelLink);
+	comment.append(content, createBlockedComment(document, '@mentioned', 'UC1234567890').comment);
+	let clicks = 0;
+	dislike.addEventListener('click', () => { clicks += 1; });
+
+	hider.applyHide(comment);
+	assert.equal(comment.classList.contains('tm-hidden'), false);
+	settings.setBlockMatchMode('pair');
+	hider.applyHide(comment);
+	assert.equal(comment.classList.contains('tm-hidden'), false);
+	assert.equal(clicks, 0);
+});
+
 test('pair-mode diagnostics count comments with a handle but no channel ID', () => {
 	const { api, document, context } = loadUserscript();
 	const settings = new api.AppSettingsStorage();
