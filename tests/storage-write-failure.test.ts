@@ -278,6 +278,32 @@ test('insensitive deletion removes all case-variant UIDs while retaining shared 
 	assert.equal(reloaded.pairStore.allStoredPairs().length, 2);
 });
 
+test('exact deletion preserves a different active spelling stored under a legacy pair key', () => {
+	const { api, gmStore } = loadUserscript();
+	const app = new api.App();
+	const uid = 'UC1234567890';
+	app.storage.addHandle('@Mixed');
+	app.storage.addId(uid);
+	app.pairStore.upsertPair({ handle: '@Mixed', uid, status: 'verified', verifiedAt: Date.now() });
+	const { api: peerApi } = loadUserscript({ gmStore: Object.fromEntries(gmStore) });
+	const peer = new peerApi.App();
+
+	app.settings.setHandleCaseSensitive(true);
+	app.storage.addHandle('@mixed');
+	assert.equal(app.removeHandleRule('@mixed'), true);
+	assert.deepEqual(Array.from(app.storage.all(), (item: any) => item.value), ['@Mixed', uid]);
+
+	peer.pairStore.mergeRemote(gmStore.get('pair_meta_v1'));
+	assert.equal(peer.pairStore.getPair('@Mixed')?.uid, uid);
+	const { api: reopened } = loadUserscript({ gmStore: Object.fromEntries(gmStore) });
+	const reloaded = new reopened.App();
+	assert.equal(reloaded.pairStore.getPair('@Mixed')?.uid, uid);
+
+	assert.equal(reloaded.removeHandleRule('@Mixed'), true);
+	assert.equal(reloaded.storage.all().length, 0);
+	assert.equal(reloaded.pairStore.getPair('@Mixed'), null);
+});
+
 test('pair metadata is unchanged when the block-list deletion is rejected', () => {
 	const { api, context } = loadUserscript();
 	const app = new api.App();

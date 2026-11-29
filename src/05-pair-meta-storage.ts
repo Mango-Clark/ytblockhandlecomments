@@ -396,7 +396,14 @@ import {
 			const keys = new Set<string>((handles || []).map(handle => this._pairKey(handle)).filter(Boolean));
 			if (!keys.size) return this._result(true);
 			const tombstones = new Map<string, PairRecord | undefined>();
-			for (const key of keys) tombstones.set(key, this._pairEntries[key]?.item);
+			for (const key of keys) {
+				const entry = this._pairEntries[key];
+				const storedKey = this._pairKey(entry?.item?.handle);
+				const matches = keys.has(storedKey);
+				// An older case-insensitive slot can still hold a different active spelling.
+				if (storedKey && !matches && !entry.deleted && this._compareRevision(entry.revision, this._clearRevision) > 0) continue;
+				tombstones.set(key, matches ? entry?.item : undefined);
+			}
 			for (const [key, entry] of Object.entries(this._pairEntries)) {
 				if (keys.has(this._pairKey(entry.item?.handle))) tombstones.set(key, entry.item);
 			}

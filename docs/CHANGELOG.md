@@ -45,6 +45,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 - Clarify that the Settings reset also resets keyword automation, logging, and channel lookup settings.
 - Enable pair actions without an API key when using public channel pages without stored UID verification.
 - Track API tests and pair actions independently in Settings, and discard API test results after the key changes.
+- Preserve an active pair under a legacy case-insensitive key when deleting a different exact-case handle.
 
 ### Security
 
