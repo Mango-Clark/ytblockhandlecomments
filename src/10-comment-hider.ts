@@ -177,6 +177,7 @@ import { Extractor } from './09-extractor.ts';
 			const identity = JSON.stringify([meta.id || '', meta.handle || '', content, pinned]);
 			if (this._nodeIdentities.get(node) === identity) return { identity, meta };
 			this._nodeIdentities.set(node, identity);
+			node.classList.remove('tm-block-revealed');
 			this._metaCache.set(node, meta);
 			this._autoDisliked.delete(node);
 			this._keywordHandled.delete(node);

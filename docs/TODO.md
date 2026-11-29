@@ -14,3 +14,7 @@
 ## Backlog
 
 ## Done
+
+- [x] (A) Keep reveal state scoped to one blocked comment.
+  - (0) Baseline: `26817931744735fa3c82b165c1ca589210fb24aa`.
+  - (1) Clicking the reveal button shows that comment across refreshes, and a different blocked comment starts collapsed when YouTube reuses the same element.

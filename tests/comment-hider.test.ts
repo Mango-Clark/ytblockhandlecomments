@@ -354,6 +354,29 @@ test('placeholder reveal mode toggles revealed state', () => {
 	assert.equal(comment.classList.contains('tm-block-revealed'), true);
 });
 
+test('recycled blocked comments do not inherit the reveal state', () => {
+	const { api, document } = loadUserscript();
+	const settings = new api.AppSettingsStorage();
+	const storage = new api.StorageV2(settings);
+	settings.setCommentBlockMode('placeholder-reveal');
+	storage.addHandle('@alpha');
+	storage.addHandle('@beta');
+	const hider = new api.CommentHider(storage, new api.PairMetaStorage(settings), settings);
+	const { comment } = createBlockedComment(document);
+
+	hider.applyHide(comment);
+	comment.querySelector('.tm-block-placeholder').click();
+	hider.applyHide(comment);
+	assert.equal(comment.classList.contains('tm-block-revealed'), true);
+
+	comment.querySelector('#author-text > span').textContent = '@beta';
+	hider.applyHide(comment);
+	assert.equal(comment.classList.contains('tm-block-placeholder-mode'), true);
+	assert.equal(comment.classList.contains('tm-block-revealed'), false);
+	comment.querySelector('.tm-block-placeholder').click();
+	assert.equal(comment.classList.contains('tm-block-revealed'), true);
+});
+
 test('pair match mode uses UID rules instead of handle rules', () => {
 	const { api, document } = loadUserscript();
 	const settings = new api.AppSettingsStorage();
