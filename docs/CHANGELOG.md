@@ -43,6 +43,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Fixed
 
+- Keep newer changes from other tabs when recovering from a failed paired-rule deletion.
 - Date release notes using the release operator’s local calendar day.
 - Use YouTube’s visible comment-author badge for right-click blocking and prioritize the displayed author when a comment element is reused.
 - Pair operations now log their start and in-flight progress instead of only completion. Debug events cover correlated item/request IDs, direction, page/API attempts and fallback, cache/HTTP/metadata outcomes, selection skips, and persistence failures without private identifiers or response text.

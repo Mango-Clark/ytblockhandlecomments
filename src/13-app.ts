@@ -120,7 +120,7 @@ import { Logger } from './15-logger.ts';
 			const previousRules = handles.length ? this.storage.allStoredRules() : [];
 			const nextItems = currentItems.filter(item => !removeKeys.has(getItemKey(item)) && (item.type !== 'id' || !artifactIds.has(item.value)));
 			if (!this.storage.setAllResult(nextItems).ok) return false;
-			const saved = !handles.length || this._finishPairDeletion(previousRules, this.pairStore.removePairs(handles));
+			const saved = !handles.length || this._finishPairDeletion(previousRules, () => this.pairStore.removePairs(handles));
 			this.refreshAfterStorageChange();
 			return saved;
 		}
@@ -128,14 +128,18 @@ import { Logger } from './15-logger.ts';
 		clearAllEntries() {
 			const previousRules = this.storage.allStoredRules();
 			if (!this.storage.setAllResult([]).ok) return false;
-			const saved = this._finishPairDeletion(previousRules, this.pairStore.clearPairs());
+			const saved = this._finishPairDeletion(previousRules, () => this.pairStore.clearPairs());
 			this.refreshAfterStorageChange();
 			return saved;
 		}
 
-		_finishPairDeletion(previousRules: BlockItem[], result: PersistenceResult<unknown>) {
-			if (result.ok) return true;
-			if (!this.storage.restoreRules(previousRules)) this.logger.warn('Block list rollback failed', { error: String(this.storage.getLastSaveError()) });
+		_finishPairDeletion(previousRules: BlockItem[], deletePairs: () => PersistenceResult<unknown>) {
+			const { entries, clearRevision } = this.storage.captureRemovedRules(previousRules);
+			if (deletePairs().ok) return true;
+			if (entries.size) {
+				const rollback = this.storage.restoreTouchedItems(previousRules, entries, clearRevision);
+				if (!rollback.ok) this.logger.warn('Block list rollback failed', { error: String(rollback.error) });
+			}
 			return false;
 		}
 

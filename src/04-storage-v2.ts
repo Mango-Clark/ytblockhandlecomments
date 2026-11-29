@@ -302,8 +302,18 @@ type RuleRevision = { clock: number; writer: string };
 			}
 			return !this.getLastSaveError();
 		}
-		restoreTouchedItems(previousItems: BlockItem[], expected: Map<string, string>): PersistenceResult<BlockItem[]> {
+		captureRemovedRules(previousItems: BlockItem[]) {
+			const currentKeys = new Set(this.allStoredRules().map(getItemKey));
+			const entries = new Map<string, string>();
+			for (const item of previousItems) {
+				const key = getItemKey(item);
+				if (key && !currentKeys.has(key)) entries.set(key, JSON.stringify(this._entries[key]));
+			}
+			return { entries, clearRevision: JSON.stringify(this._clearRevision) };
+		}
+		restoreTouchedItems(previousItems: BlockItem[], expected: Map<string, string>, clearRevision?: string): PersistenceResult<BlockItem[]> {
 			if (!this.refreshFromStorage()) return { ok: false, value: this.all(), error: new Error('Unable to refresh block rules before rollback') };
+			if (clearRevision !== undefined && JSON.stringify(this._clearRevision) !== clearRevision) return { ok: true, value: this.all() };
 			const keys = new Set(Array.from(expected).filter(([key, entry]) => JSON.stringify(this._entries[key]) === entry).map(([key]) => key));
 			const restored = this.restoreRules([
 				...this.allStoredRules().filter(item => !keys.has(getItemKey(item) || '')),

@@ -357,6 +357,45 @@ test('single, bulk, and full deletion preserve rules when pair storage rejects a
 	}
 });
 
+test('recovering a failed paired deletion preserves subsequent writes from another tab', () => {
+	for (const operation of ['bulk', 'clear', 'clear-then-peer-clear']) {
+		const shared = new Map<string, unknown>();
+		const access = {
+			gmGetValue: (key: string, fallback: unknown) => shared.has(key) ? structuredClone(shared.get(key)) : fallback,
+			gmSetValue: (key: string, value: unknown) => shared.set(key, structuredClone(value))
+		};
+		const { api, context } = loadUserscript(access);
+		const app = new api.App();
+		const ucid = 'UC1234567890';
+		app.storage.addHandle('@alpha');
+		app.storage.addHandle('@keep');
+		app.storage.addId(ucid);
+		app.pairStore.upsertPair({ handle: '@alpha', ucid, status: 'verified', verifiedAt: Date.now() });
+		const { api: peerApi } = loadUserscript(access);
+		const peer = new peerApi.StorageV2(new peerApi.AppSettingsStorage());
+		context.GM_setValue = (key: string, value: unknown) => {
+			if (key !== 'pair_meta_v1') return access.gmSetValue(key, value);
+			peer.refreshFromStorage();
+			if (operation === 'clear-then-peer-clear') {
+				peer.addHandle('@temporary');
+				peer.clear();
+			}
+			peer.addHandle('@peer');
+			throw new Error('pair metadata rejected');
+		};
+
+		const result = operation === 'bulk'
+			? app.removeEntries([{ type: 'handle', value: '@alpha' }])
+			: app.clearAllEntries();
+
+		assert.equal(result, false, operation);
+		const expected = operation === 'clear-then-peer-clear' ? ['@peer'] : ['@alpha', '@keep', '@peer', ucid].sort();
+		assert.deepEqual(Array.from(app.storage.all(), (item: any) => item.value).sort(), expected, operation);
+		assert.equal(peer.refreshFromStorage(), true, operation);
+		assert.deepEqual(Array.from(peer.all(), (item: any) => item.value).sort(), expected, operation);
+	}
+});
+
 test('pair updates report metadata persistence failures without success counts', async () => {
 	const { api } = loadUserscript({ gmStore: { blocked_v2: { version: 2, updatedAt: 1, items: [{ type: 'handle', value: '@alpha' }] } }, gmSetValue: () => { throw new Error('quota exceeded'); } });
 	const settings = new api.AppSettingsStorage();
