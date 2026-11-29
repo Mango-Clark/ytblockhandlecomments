@@ -386,26 +386,21 @@ import {
 			return this._saveState({ ...this._state, pairs: nextPairs }, { pairChanges: [{ key: compareKey, item: normalized }] });
 		}
 		removePair(handle: any) {
-			const normalized = this._pairKey(handle);
-			if (!normalized) return this._result(false, new Error('Invalid pair handle'));
-			return this._saveState({
-				...this._state,
-				pairs: this._state.pairs.filter((pair: PairRecord) =>
-					getHandleCompareKey(pair.handle, this.settings?.isHandleCaseSensitive?.() || false) !== normalized
-				)
-			}, { pairChanges: [{ key: normalized, deleted: true }] });
+			if (!this._pairKey(handle)) return this._result(false, new Error('Invalid pair handle'));
+			return this.removePairs([handle]);
 		}
 		removePairs(handles: any[]) {
-			const keys = new Set((handles || [])
-				.map(handle => getHandleCompareKey(handle, this.settings?.isHandleCaseSensitive?.() || false))
-				.filter(Boolean));
+			const keys = new Set<string>((handles || []).map(handle => this._pairKey(handle)).filter(Boolean));
 			if (!keys.size) return this._result(true);
+			const tombstones = new Map<string, PairRecord | undefined>();
+			for (const key of keys) tombstones.set(key, this._pairEntries[key]?.item);
+			for (const [key, entry] of Object.entries(this._pairEntries)) {
+				if (keys.has(this._pairKey(entry.item?.handle))) tombstones.set(key, entry.item);
+			}
 			return this._saveState({
 				...this._state,
-				pairs: this._state.pairs.filter((pair: PairRecord) =>
-					!keys.has(getHandleCompareKey(pair.handle, this.settings?.isHandleCaseSensitive?.() || false))
-				)
-			}, { pairChanges: Array.from(keys).map(key => ({ key, deleted: true })) });
+				pairs: this._state.pairs.filter((pair: PairRecord) => !keys.has(this._pairKey(pair.handle)))
+			}, { pairChanges: Array.from(tombstones, ([key, item]: [string, PairRecord | undefined]) => ({ key, item, deleted: true })) });
 		}
 		clearPairs() {
 			return this._saveState({ ...this._state, pairs: [] }, { clearPairs: true });

@@ -110,27 +110,19 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 		dismissNotification() {
 			this.pairStore.dismissNotification();
 		}
-		removeHandleArtifacts(handle: any) {
-			const pair = this.pairStore.getPair(handle);
-			if (pair?.uid && !this._uidUsedByOtherPair(pair.uid, [handle])) {
-				this.storage.remove({ type: 'id', value: pair.uid });
-			}
-			this.pairStore.removePair(handle);
-		}
-		collectHandleArtifactIds(handles: any[]): Set<string> {
+		collectHandleArtifactIds(handles: string[]): Set<string> {
 			const ids = new Set<string>();
-			const excludedHandles = handles || [];
-			for (const handle of handles || []) {
-				const pair = this.pairStore.getPair(handle);
-				if (pair?.uid && !this._uidUsedByOtherPair(pair.uid, excludedHandles)) ids.add(pair.uid);
+			if (!handles.length) return ids;
+			const caseSensitive = this.settings?.isHandleCaseSensitive?.() || false;
+			const excluded = new Set(handles.map(handle => getHandleCompareKey(handle, caseSensitive)));
+			const retainedIds = new Set<string>();
+			for (const pair of this.pairStore.allPairs() as PairRecord[]) {
+				if (!pair.uid) continue;
+				if (excluded.has(getHandleCompareKey(pair.handle, caseSensitive))) ids.add(pair.uid);
+				else retainedIds.add(pair.uid);
 			}
+			for (const uid of retainedIds) ids.delete(uid);
 			return ids;
-		}
-		removeHandlePairs(handles: any[]) {
-			this.pairStore.removePairs(handles || []);
-		}
-		clearPairArtifacts() {
-			this.pairStore.clearPairs();
 		}
 		async createMissingPairs(options: any = {}) {
 			const handles = this.getBlockedHandles().filter((handle: string) => {

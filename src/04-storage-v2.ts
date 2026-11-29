@@ -111,14 +111,17 @@ type RuleRevision = { clock: number; writer: string };
 				sync: { clock: this._clock, clear: this._clearRevision, entries: this._entries }
 			};
 		}
-		_rebuildItems() {
+		_activeItems(): BlockItem[] {
 			const values: BlockItem[] = [];
 			for (const entry of Object.values(this._entries) as any[]) {
 				if (entry.deleted || !entry.item || this._compareRevision(entry.revision, this._clearRevision) <= 0) continue;
 				values.push(entry.item);
 			}
+			return values;
+		}
+		_rebuildItems() {
 			this._matchingCaseSensitive = this._isCaseSensitive();
-			this._items = this._normalizeItems(values, this._matchingCaseSensitive);
+			this._items = this._normalizeItems(this._activeItems(), this._matchingCaseSensitive);
 		}
 		_normalizeItems(items: any[], caseSensitive = this._isCaseSensitive()): BlockItem[] {
 			const normed: BlockItem[] = [];
@@ -146,18 +149,20 @@ type RuleRevision = { clock: number; writer: string };
 			}
 			return unique;
 		}
-		_saveV2(items: any[]): BlockItem[] {
+		_saveV2(items: any[], preserveCaseVariants = false): BlockItem[] {
 			this._refreshMatching();
-			const unique = this._normalizeItems(items);
-			if (this._arraysEqual(this._items, unique)) { this._items = unique; return unique; }
+			const caseSensitive = preserveCaseVariants || this._isCaseSensitive();
+			const unique = this._normalizeItems(items, caseSensitive);
 			const previousItems = Array.isArray(this._items) ? this._items : [];
+			const previousRules = preserveCaseVariants ? this.allStoredRules() : previousItems;
+			if (this._arraysEqual(previousRules, unique)) return unique;
 			// Entries are replaced, never mutated: retain only touched entries for rollback.
 			const previousEntries = new Map<string, any>();
 			const previousClearRevision = this._clearRevision;
 			const previousClock = this._clock;
-			const previous = new Set((this._items || []).map(getItemKey));
+			const previous = new Set(previousRules.map(getItemKey));
 			const next = new Map(unique.map(item => [getItemKey(item), item]));
-			const nextComparisonKeys = new Set(unique.map(item => this._comparisonKey(item)));
+			const nextComparisonKeys = new Set(unique.map(item => this._comparisonKey(item, caseSensitive)));
 			const revision = this._nextRevision();
 			this._clock = revision.clock;
 			if (!unique.length && previous.size) this._clearRevision = revision;
@@ -170,12 +175,12 @@ type RuleRevision = { clock: number; writer: string };
 			if (unique.length) {
 				for (const [key, entry] of Object.entries(this._entries)) {
 					if (!entry.item || entry.deleted || next.has(key) || this._compareRevision(entry.revision, this._clearRevision) <= 0) continue;
-					if (!previous.has(key) && nextComparisonKeys.has(this._comparisonKey(entry.item))) continue;
+					if (!previous.has(key) && nextComparisonKeys.has(this._comparisonKey(entry.item, caseSensitive))) continue;
 					previousEntries.set(key, entry);
 					this._entries[key] = { revision, deleted: true, item: entry.item };
 				}
 			}
-			this._items = unique;
+			this._items = preserveCaseVariants ? this._normalizeItems(unique) : unique;
 			if (!this._setGM(this.KEY_V2, this._snapshot())) {
 				this._items = previousItems;
 				for (const [key, entry] of previousEntries) {
@@ -184,7 +189,7 @@ type RuleRevision = { clock: number; writer: string };
 				}
 				this._clearRevision = previousClearRevision;
 				this._clock = previousClock;
-				return this.all();
+				return previousRules.slice();
 			}
 			this._revision += 1;
 			return unique;
@@ -272,6 +277,8 @@ type RuleRevision = { clock: number; writer: string };
 				&& raw.items.some((item: BlockItem) => getItemKey(item) === key);
 		}
 		all(): BlockItem[] { this._refreshMatching(); return this._items.slice(); }
+		allStoredRules(): BlockItem[] { return this._normalizeItems(this._activeItems(), true); }
+		restoreRules(items: BlockItem[]): boolean { return this._arraysEqual(this._saveV2(items, true), items); }
 		setAll(items: any[]) { return this._saveV2(items); }
 		setAllResult(items: any[]): PersistenceResult<BlockItem[]> {
 			this._refreshMatching();

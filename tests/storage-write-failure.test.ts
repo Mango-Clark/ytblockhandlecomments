@@ -182,6 +182,83 @@ test('reports failed imports without changing the block list', async () => {
 	}
 });
 
+test('removing a paired handle writes its two rules together and preserves shared UIDs', () => {
+	const { api, context } = loadUserscript();
+	const app = new api.App();
+	const uid = 'UC1234567890';
+	for (const handle of ['@alpha', '@other']) {
+		app.storage.addHandle(handle);
+		app.pairStore.upsertPair({ handle, uid, status: 'verified', verifiedAt: Date.now() });
+	}
+	app.storage.addId(uid);
+	const write = context.GM_setValue;
+	let blockWrites = 0;
+	context.GM_setValue = (key: string, value: any) => {
+		if (key === 'blocked_v2') blockWrites += 1;
+		write(key, value);
+	};
+
+	assert.equal(app.removeHandleRule('@alpha'), true);
+	assert.equal(app.storage.all().some((item: any) => item.type === 'id'), true);
+	assert.equal(app.removeHandleRule('@other'), true);
+	assert.equal(app.storage.all().length, 0);
+	assert.equal(app.pairStore.allPairs().length, 0);
+	assert.equal(blockWrites, 2);
+});
+
+test('pair metadata is unchanged when the block-list deletion is rejected', () => {
+	const { api, context } = loadUserscript();
+	const app = new api.App();
+	const uid = 'UC1234567890';
+	app.storage.addHandle('@alpha');
+	app.storage.addId(uid);
+	app.pairStore.upsertPair({ handle: '@alpha', uid, status: 'verified', verifiedAt: Date.now() });
+	const write = context.GM_setValue;
+	let pairWrites = 0;
+	context.GM_setValue = (key: string, value: any) => {
+		if (key === 'blocked_v2') throw new Error('quota exceeded');
+		if (key === 'pair_meta_v1') pairWrites += 1;
+		write(key, value);
+	};
+
+	assert.equal(app.removeHandleRule('@alpha'), false);
+	assert.equal(app.storage.all().length, 2);
+	assert.equal(app.pairStore.getPair('@alpha')?.uid, uid);
+	assert.equal(pairWrites, 0);
+});
+
+test('single, bulk, and full deletion preserve rules when pair storage rejects a write', () => {
+	for (const operation of ['remove', 'bulk', 'clear']) {
+		const { api, context, gmStore } = loadUserscript();
+		const app = new api.App();
+		const uid = 'UC1234567890';
+		app.settings.setHandleCaseSensitive(true);
+		app.storage.addHandle('@Alpha');
+		app.storage.addHandle('@alpha');
+		app.storage.addId(uid);
+		app.pairStore.upsertPair({ handle: '@Alpha', uid, status: 'verified', verifiedAt: Date.now() });
+		app.settings.setHandleCaseSensitive(false);
+		const write = context.GM_setValue;
+		context.GM_setValue = (key: string, value: any) => {
+			if (key === 'pair_meta_v1') throw new Error('quota exceeded');
+			write(key, value);
+		};
+		const remove = () => operation === 'clear' ? app.clearAllEntries()
+			: operation === 'bulk' ? app.removeEntries(app.storage.all()) : app.removeHandleRule('@Alpha');
+
+		assert.equal(remove(), false, operation);
+		assert.deepEqual(Array.from(app.storage.allStoredRules(), (item: any) => item.value), ['@Alpha', '@alpha', uid], operation);
+		assert.equal(app.pairStore.allPairs().length, 1, operation);
+		const { api: reopened } = loadUserscript({ gmStore: { blocked_v2: gmStore.get('blocked_v2') } });
+		assert.deepEqual(Array.from(new reopened.StorageV2(new reopened.AppSettingsStorage()).allStoredRules(), (item: any) => item.value), ['@Alpha', '@alpha', uid], operation);
+
+		context.GM_setValue = write;
+		assert.equal(remove(), true, operation);
+		assert.equal(app.storage.allStoredRules().length, 0, operation);
+		assert.equal(app.pairStore.allPairs().length, 0, operation);
+	}
+});
+
 test('pair updates report metadata persistence failures without success counts', async () => {
 	const { api } = loadUserscript({
 		gmStore: { blocked_v2: { version: 2, items: [{ type: 'handle', value: '@alpha' }] } },

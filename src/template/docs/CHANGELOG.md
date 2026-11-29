@@ -40,6 +40,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 - Report failed UID-only checks and cancel active lookups while reading the response.
 - Prevent deleted block rules from reappearing across tabs after changing handle case matching.
 - Discard pair lookup results after the original handle rule is removed or replaced.
+- Report paired-rule removal failures and restore the block list if saving pair metadata fails.
 
 ### Security
 

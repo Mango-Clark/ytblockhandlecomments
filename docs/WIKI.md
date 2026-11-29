@@ -348,7 +348,8 @@ Pair results:
 
 Removal behavior:
 
-- Removing `handle` also removes paired UID rule and metadata
+- Removing a `handle` also removes its pair metadata and any UID rule that no other pair uses. Handle and UID rules are written together.
+- If deleting pair metadata fails, the extension reports a save failure and attempts to restore the previous rules.
 - `Clear block list` clears rules and pair metadata
 
 ### Performance And Low-Performance Mode

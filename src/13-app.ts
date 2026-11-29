@@ -10,7 +10,8 @@ import {
 	t,
 	type BlockItem,
 	type DialogRefreshContext,
-	type PairRunStats
+	type PairRunStats,
+	type PersistenceResult
 } from './02-utils-i18n.ts';
 import { AppSettingsStorage } from './03-app-settings-storage.ts';
 import { StorageV2 } from './04-storage-v2.ts';
@@ -103,34 +104,36 @@ import { Logger } from './15-logger.ts';
 		}
 
 		removeEntry(item: BlockItem) {
-			if (!this.storage.remove(item)) return false;
-			if (item.type === 'handle') this.pairService.removeHandleArtifacts(item.value);
-			this.refreshAfterStorageChange();
-			return true;
+			return this.removeEntries([item]);
 		}
 
 		removeEntries(items: BlockItem[]) {
-			const selectedItems = (items || []).filter(Boolean);
+			const removeKeys = new Set((items || []).map(getItemKey).filter(Boolean));
+			const currentItems: BlockItem[] = this.storage.all();
+			const selectedItems = currentItems.filter(item => removeKeys.has(getItemKey(item)));
 			if (!selectedItems.length) return false;
-			const removeKeys = new Set(selectedItems.map(getItemKey).filter(Boolean));
 			const handles = selectedItems.filter(item => item.type === 'handle').map(item => item.value);
 			const artifactIds = this.pairService.collectHandleArtifactIds(handles);
-			const nextItems = this.storage.all().filter((item: BlockItem) => {
-				if (removeKeys.has(getItemKey(item))) return false;
-				return item.type !== 'id' || !artifactIds.has(item.value);
-			});
-			this.storage.setAll(nextItems);
-			if (this.storage.getLastSaveError()) return false;
-			this.pairService.removeHandlePairs(handles);
+			const previousRules = handles.length ? this.storage.allStoredRules() : [];
+			const nextItems = currentItems.filter(item => !removeKeys.has(getItemKey(item)) && (item.type !== 'id' || !artifactIds.has(item.value)));
+			if (!this.storage.setAllResult(nextItems).ok) return false;
+			const saved = !handles.length || this._finishPairDeletion(previousRules, this.pairStore.removePairs(handles));
 			this.refreshAfterStorageChange();
-			return true;
+			return saved;
 		}
 
 		clearAllEntries() {
-			if (!this.storage.clear()) return false;
-			this.pairService.clearPairArtifacts();
+			const previousRules = this.storage.allStoredRules();
+			if (!this.storage.setAllResult([]).ok) return false;
+			const saved = this._finishPairDeletion(previousRules, this.pairStore.clearPairs());
 			this.refreshAfterStorageChange();
-			return true;
+			return saved;
+		}
+
+		_finishPairDeletion(previousRules: BlockItem[], result: PersistenceResult<unknown>) {
+			if (result.ok) return true;
+			if (!this.storage.restoreRules(previousRules)) this.logger.warn('Block list rollback failed', { error: String(this.storage.getLastSaveError()) });
+			return false;
 		}
 
 		refreshAfterStorageChange(reason: 'all' | 'storage' = 'storage') {
