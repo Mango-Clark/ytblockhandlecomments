@@ -17,7 +17,10 @@ const COMMENT_AUTHOR_SELECTOR = '#author-text, #author-handle, #author-comment-b
 		}
 
 		static _getAuthorTextHandle(author: Element): string | null {
-			const text = author.matches('#author-handle, #author-comment-badge') ? author.textContent : author.querySelector('span')?.textContent;
+			if (author.matches('#author-comment-badge')) {
+				return sanitizeHandle(author.textContent?.trim().split(/\s+/, 1)[0]);
+			}
+			const text = author.matches('#author-handle') ? author.textContent : author.querySelector('span')?.textContent;
 			return sanitizeHandle(text);
 		}
 

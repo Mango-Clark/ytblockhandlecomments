@@ -45,7 +45,9 @@ test('the visible author badge supports right-click when the legacy author link 
 	badge.id = 'author-comment-badge';
 	const text = document.createElement('span');
 	text.textContent = '@comment-author';
-	badge.append(text);
+	const accessibleCopy = document.createElement('span');
+	accessibleCopy.textContent = ' @comment-author';
+	badge.append(text, accessibleCopy);
 	comment.append(legacyAuthor, badge);
 	document.body.append(comment);
 
