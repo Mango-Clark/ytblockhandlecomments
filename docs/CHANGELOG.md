@@ -32,6 +32,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 - Preserve multiline regular expressions in text exports and imports.
 - Save automatically added handles once per comment batch and keep UID pair matching consistent.
 - Align matching and keyword help with the selected mode and default settings.
+- Check committed generated files against current sources before verification runs tests or writes build outputs.
 
 ### Security
 

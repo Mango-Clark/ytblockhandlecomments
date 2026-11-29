@@ -10,7 +10,7 @@
     "lint:markdown": "markdownlint \"**/*.md\"",
     "test": "node --test",
     "typecheck": "tsc --noEmit && tsc --noEmit -p scripts/tsconfig.json && tsc --noEmit -p tests/tsconfig.json",
-    "verify": "npm run lint && npm run lint:markdown && npm run typecheck && npm test && npm run build && npm run check:build"
+    "verify": "npm run check:build && npm run lint && npm run lint:markdown && npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
