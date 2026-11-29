@@ -30,7 +30,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 - Restart comment host discovery when the video or its page root changes, including after a timeout.
 - Keep a revealed blocked comment from revealing another comment in a reused element.
 - Preserve multiline regular expressions in text backups and accept existing mixed comma-separated imports.
-- Save automatically added handles once per comment batch and keep UID pair matching consistent.
+- Save automatically added handles once per comment batch, applying successful additions to case variants in handle mode.
 - Align matching and keyword help with the selected mode and default settings.
 - Check committed generated files against current sources before verification runs tests or writes build outputs.
 - Preserve whitespace in API status messages, pair results, and downloaded logs when bundling the userscript.

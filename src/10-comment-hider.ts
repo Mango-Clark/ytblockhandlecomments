@@ -19,6 +19,7 @@ import { Extractor } from './09-extractor.ts';
 	export class CommentHider {
 		[key: string]: any;
 		private readonly _pendingRegexHandles = new Map<string, string>();
+		private readonly _pendingRegexUnmatched = new Map<Element, string>();
 		constructor(storage: StorageLike, pairStore: PairStoreLike, settings: SettingsLike, onKeywordMatch: any = null) {
 			this.storage = storage;
 			this.pairStore = pairStore;
@@ -102,18 +103,29 @@ import { Extractor } from './09-extractor.ts';
 			if (!this._pendingRegexHandles.has(handleKey)) this._pendingRegexHandles.set(handleKey, handle);
 		}
 		_flushRegexHandles() {
-			if (!this._pendingRegexHandles.size) return;
+			if (!this._pendingRegexHandles.size) {
+				this._pendingRegexUnmatched.clear();
+				return;
+			}
 			const items: BlockItem[] = this.storage.all();
 			const existing = new Set(items.filter(item => item.type === 'handle').map(item => getHandleCompareKey(item.value, this._caseSensitive)));
 			const additions: BlockItem[] = [];
 			for (const [key, handle] of this._pendingRegexHandles) {
 				if (!existing.has(key)) additions.push({ type: 'handle', value: handle });
 			}
-			if (!additions.length || this.storage.setAllResult([...items, ...additions]).ok) {
+			const saved = !additions.length || this.storage.setAllResult([...items, ...additions]).ok;
+			if (saved) {
 				for (const key of this._pendingRegexHandles.keys()) this._handleSet.add(key);
 				this._metrics.autoAddedRegexHandles += additions.length;
 			}
+			const aliases = saved
+				? [...this._pendingRegexUnmatched].filter(([, key]) => this._pendingRegexHandles.has(key))
+				: [];
 			this._pendingRegexHandles.clear();
+			this._pendingRegexUnmatched.clear();
+			for (const [node] of aliases) {
+				if (this._isNodeConnected(node)) this.applyHide(node);
+			}
 		}
 		_getKeywordMatch(node: Element, meta: any) {
 			const config = this._keywordConfig;
@@ -212,6 +224,9 @@ import { Extractor } from './09-extractor.ts';
 						return true;
 					}
 				}
+			}
+			if (this._draining && this._autoAddRegexHandlesEnabled && !this._caseSensitive && this._regexes.length && this._blockMatchMode === 'handle' && handleKey) {
+				this._pendingRegexUnmatched.set(node, handleKey);
 			}
 			return false;
 		}

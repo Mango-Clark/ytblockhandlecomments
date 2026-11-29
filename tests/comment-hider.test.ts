@@ -434,6 +434,33 @@ test('regex auto-add saves precise matches as one work-batch update and retries 
 	assert.equal(host.children[12].classList.contains('tm-hidden'), false);
 });
 
+test('new regex handles can hide case variants in the same batch after a successful save', () => {
+	const { api, context, document } = loadUserscript();
+	context.IntersectionObserver = undefined;
+	context.performance = { now: () => 0 };
+	const settings = new api.AppSettingsStorage();
+	settings.setAutoAddRegexHandlesEnabled(true);
+	const storage = new api.StorageV2(settings);
+	storage.addRegex('^@promo');
+	const originalSet = storage._setGM.bind(storage);
+	let writes = 0;
+	storage._setGM = (...args: any[]) => ++writes > 1 && originalSet(...args);
+	const hider = new api.CommentHider(storage, new api.PairMetaStorage(settings), settings);
+	const host = document.createElement('div');
+	const firstAlias = createBlockedComment(document, '@PROMO').comment;
+	const lastAlias = createBlockedComment(document, '@PROMO').comment;
+	host.append(firstAlias, createBlockedComment(document, '@promo').comment, lastAlias);
+	document.body.append(host);
+
+	hider.doRefresh(host);
+	assert.equal(firstAlias.classList.contains('tm-hidden'), false);
+	assert.equal(lastAlias.classList.contains('tm-hidden'), false);
+	hider.doRefresh(host);
+	assert.equal(firstAlias.classList.contains('tm-hidden'), true);
+	assert.equal(lastAlias.classList.contains('tm-hidden'), true);
+	assert.equal(writes, 2);
+});
+
 test('keyword automation dislikes once and registers the matching handle', () => {
 	const { api, document } = loadUserscript();
 	const settings = new api.AppSettingsStorage();
