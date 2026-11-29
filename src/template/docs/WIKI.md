@@ -266,7 +266,7 @@ Channel ID lookup:
 1. Default: fetch `https://www.youtube.com/@<url-encoded-handle>` from userscript YouTube origin.
 2. Parse `externalId`, `channelId`, then `itemprop="channelId"` from public channel HTML.
 3. Undocumented parser may break with YouTube HTML changes. HTTP/no-channel-ID failures preserve pair data and show retry/API-fallback guidance.
-4. Page and API lookups have a bounded timeout. Timeout results are classified separately from ordinary network failures, and explicit run cancellation is reported separately as cancelled.
+4. Page and API lookups have a bounded timeout covering the request and response body. Failed UID-only checks appear in the pair results. Timeout results are classified separately from ordinary network failures, and explicit run cancellation is reported separately as cancelled.
 5. Explicit API mode calls `GET https://www.googleapis.com/youtube/v3/channels` with `part=id`, `forHandle=@handle`, and `key=<apiKey>`.
 
 Stored UID verification:

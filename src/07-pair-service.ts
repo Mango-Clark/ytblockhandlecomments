@@ -191,75 +191,36 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 			(error as any).code = code;
 			return error;
 		}
-		async _fetchWithTimeout(input: RequestInfo | URL, init: RequestInit = {}, signal: AbortSignal | null = null) {
+		async _fetchWithTimeout(input: RequestInfo | URL, method: 'text' | 'json', signal: AbortSignal | null = null) {
 			if (signal?.aborted) throw this._lookupError('cancelled');
-			let timer: ReturnType<typeof setTimeout> | null = null;
-			let timedOut = false;
-			let controller: AbortController | null = null;
-			let removeAbortListener = () => {};
-			let requestSignal = signal || undefined;
-			if (typeof AbortController !== 'undefined') {
-				controller = new AbortController();
-				requestSignal = controller.signal;
-				const abort = () => controller?.abort();
-				if (signal) {
-					signal.addEventListener('abort', abort, { once: true });
-					removeAbortListener = () => signal.removeEventListener('abort', abort);
-				}
-			}
-			const request = fetch(input, { ...init, ...(requestSignal ? { signal: requestSignal } : {}) });
-			const timeout = new Promise<never>((_, reject) => {
-				timer = setTimeout(() => {
-					timedOut = true;
-					controller?.abort();
-					reject(this._lookupError('timeout'));
-				}, this._lookupTimeoutMs);
-			});
-			try {
-				return await Promise.race([request, timeout]);
-			} catch (error) {
-				if ((error as any)?.code) throw error;
-				if (timedOut) throw this._lookupError('timeout', error);
-				if (signal?.aborted) throw this._lookupError('cancelled', error);
-				throw error;
-			} finally {
-				if (timer) clearTimeout(timer);
-				removeAbortListener();
-			}
-		}
-		async _readResponseBody(response: Response, method: 'text' | 'json', signal: AbortSignal | null = null) {
-			if (signal?.aborted) throw this._lookupError('cancelled');
-			let timer: ReturnType<typeof setTimeout> | null = null;
-			let timedOut = false;
-			let removeAbortListener = () => {};
-			let rejectCancelled: ((reason: unknown) => void) | null = null;
-			const cancelled = new Promise<never>((_, reject) => { rejectCancelled = reject; });
-			if (signal) {
-				const abort = () => {
-					void response.body?.cancel?.();
-					rejectCancelled?.(this._lookupError('cancelled'));
+			const controller = new AbortController();
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			let cancel: (() => void) | undefined;
+			const cancelled = new Promise<never>((_, reject) => {
+				cancel = () => {
+					reject(this._lookupError('cancelled'));
+					controller.abort();
 				};
-				signal.addEventListener('abort', abort, { once: true });
-				removeAbortListener = () => signal.removeEventListener('abort', abort);
-			}
-			const body = response[method]();
+				signal?.addEventListener('abort', cancel, { once: true });
+			});
 			const timeout = new Promise<never>((_, reject) => {
 				timer = setTimeout(() => {
-					timedOut = true;
-					void response.body?.cancel?.();
 					reject(this._lookupError('timeout'));
+					controller.abort();
 				}, this._lookupTimeoutMs);
 			});
+			const request = async () => {
+				const response = await fetch(input, { cache: 'no-store', referrerPolicy: 'no-referrer', signal: controller.signal });
+				if (method === 'text') return { response, body: response.ok ? await response.text() : '' };
+				let body = null;
+				try { body = await response.json(); } catch (error) { if ((error as any)?.code) throw error; }
+				return { response, body };
+			};
 			try {
-				return await Promise.race([body, timeout, cancelled]);
-			} catch (error) {
-				if ((error as any)?.code) throw error;
-				if (timedOut) throw this._lookupError('timeout', error);
-				if (signal?.aborted) throw this._lookupError('cancelled', error);
-				throw error;
+				return await Promise.race([request(), timeout, cancelled]);
 			} finally {
-				if (timer) clearTimeout(timer);
-				removeAbortListener();
+				clearTimeout(timer);
+				if (cancel) signal?.removeEventListener('abort', cancel);
 			}
 		}
 		async _withLookupSlot<T>(lookup: () => Promise<T>, signal: AbortSignal | null = null): Promise<T> {
@@ -489,7 +450,13 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 						stats.items.push({ handle, outcome: 'updated', uid: existing.uid, message: handleError || undefined });
 						continue;
 					}
-					if (!lookupHandle) continue;
+					if (!lookupHandle) {
+						if (checkStoredUid) {
+							stats.failed += 1;
+							stats.items.push({ handle, outcome: 'failed', uid: existing.uid, message: uidError, reason: uidErrorCode === 'timeout' ? 'timeout' : 'network' });
+						}
+						continue;
+					}
 					const message = handleError || uidError;
 					const fallbackStatus = existing?.uid
 						? (existing.status === 'mismatch'
@@ -561,9 +528,7 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 				url.searchParams.set('id', 'UC_x5XG1OV2P6uZZ5FSM9Ttw');
 				url.searchParams.set('key', apiKey);
 				url.searchParams.set('hl', getLang() === 'ko' ? 'ko' : 'en');
-				const response = await this._fetchWithTimeout(url.toString(), { cache: 'no-store', referrerPolicy: 'no-referrer' }, signal);
-				let payload = null;
-				try { payload = await this._readResponseBody(response, 'json', signal); } catch (error) { if ((error as any)?.code) throw error; }
+				const { response, body: payload } = await this._fetchWithTimeout(url.toString(), 'json', signal);
 				const reason = payload?.error?.errors?.[0]?.reason || '';
 				const message = payload?.error?.message || (response.ok ? 'OK' : `${response.status}`);
 				if (response.ok) {
@@ -615,7 +580,7 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 			if (this.settings?.getHandleLookupMethod?.() !== 'api') {
 				try { result = await this._resolveHandleFromPage(normalized, signal); }
 				catch (error) {
-					if (!this.settings?.isHandleLookupFallbackApiEnabled?.() || !this.apiConfig.hasApiKey()) {
+					if ((error as any)?.code === 'cancelled' || !this.settings?.isHandleLookupFallbackApiEnabled?.() || !this.apiConfig.hasApiKey()) {
 						const message = error instanceof Error ? error.message : String(error);
 						const guidance = getLang() === 'ko'
 							? '다시 시도하거나, 테스트한 API 키로 API fallback을 켜세요.'
@@ -636,9 +601,8 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 			return result;
 		}
 		async _resolveHandleFromPage(handle: string, signal: AbortSignal | null = null) {
-			const response = await this._fetchWithTimeout(`https://www.youtube.com/@${encodeURIComponent(handle.slice(1))}`, { cache: 'no-store', referrerPolicy: 'no-referrer' }, signal);
+			const { response, body: html } = await this._fetchWithTimeout(`https://www.youtube.com/@${encodeURIComponent(handle.slice(1))}`, 'text', signal);
 			if (!response.ok) throw new Error(`${t('pairLookupFailed')} (${response.status})`);
-			const html = await this._readResponseBody(response, 'text', signal);
 			const patterns = [/"externalId":"(UC[0-9A-Za-z_-]{10,})"/, /"channelId":"(UC[0-9A-Za-z_-]{10,})"/, /itemprop="channelId"\s+content="(UC[0-9A-Za-z_-]{10,})"/];
 			const uid = patterns.map(pattern => pattern.exec(html)?.[1]).find(isChannelId);
 			if (!uid) throw new Error(t('pairLookupNoUid'));
@@ -654,9 +618,7 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 			url.searchParams.set('key', apiKey);
 			url.searchParams.set('hl', getLang() === 'ko' ? 'ko' : 'en');
 
-			const response = await this._fetchWithTimeout(url.toString(), { cache: 'no-store', referrerPolicy: 'no-referrer' }, signal);
-			let payload = null;
-			try { payload = await this._readResponseBody(response, 'json', signal); } catch (error) { if ((error as any)?.code) throw error; }
+			const { response, body: payload } = await this._fetchWithTimeout(url.toString(), 'json', signal);
 
 			if (!response.ok) {
 				const message = payload?.error?.message || `${t('pairLookupFailed')} (${response.status})`;
@@ -677,9 +639,7 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 			url.searchParams.set('key', apiKey);
 			url.searchParams.set('hl', getLang() === 'ko' ? 'ko' : 'en');
 
-			const response = await this._fetchWithTimeout(url.toString(), { cache: 'no-store', referrerPolicy: 'no-referrer' }, signal);
-			let payload = null;
-			try { payload = await this._readResponseBody(response, 'json', signal); } catch (error) { if ((error as any)?.code) throw error; }
+			const { response, body: payload } = await this._fetchWithTimeout(url.toString(), 'json', signal);
 
 			if (!response.ok) {
 				const message = payload?.error?.message || `${t('pairLookupFailed')} (${response.status})`;

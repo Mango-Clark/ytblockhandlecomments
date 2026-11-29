@@ -37,6 +37,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 - Keep overlapping builds from overwriting or rolling back each other’s outputs.
 - Prepare release templates and generated files together before writing either set.
 - Publish the release branch, tag, and optional master update together in one atomic push.
+- Report failed UID-only checks and cancel active lookups while reading the response.
 
 ### Security
 

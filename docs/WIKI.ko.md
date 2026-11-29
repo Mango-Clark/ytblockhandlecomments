@@ -267,7 +267,7 @@ channel ID 조회:
 1. 기본: userscript의 YouTube origin에서 `https://www.youtube.com/@<url-encoded-handle>`를 요청.
 2. 공개 채널 HTML에서 `externalId`, `channelId`, `itemprop="channelId"` 순으로 읽음.
 3. undocumented parser라 YouTube HTML 변경 시 실패 가능. HTTP/channel ID 미검출 시 기존 pair 유지, 재시도/API fallback 안내.
-4. 페이지/API 조회에는 제한 시간이 있습니다. 시간 초과는 일반 네트워크 실패와 별도 category로 기록하고, 명시적 작업 취소는 `cancelled`로 구분합니다.
+4. 페이지/API 조회 제한 시간은 요청 전송부터 응답 본문 읽기까지 적용됩니다. UID 단독 검사 실패는 페어 결과에 표시됩니다. 시간 초과는 일반 네트워크 실패와 별도 category로 기록하고, 명시적 작업 취소는 `cancelled`로 구분합니다.
 5. 명시적 API 방식: `GET https://www.googleapis.com/youtube/v3/channels`에 `part=id`, `forHandle=@handle`, `key=<apiKey>` 전송.
 
 저장 UID 확인:

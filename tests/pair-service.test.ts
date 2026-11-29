@@ -173,6 +173,23 @@ test('UID-only pair updates verify the stored UID without handle lookup', async 
 	assert.equal(pairStore.getPair('@alpha').status, 'verified');
 });
 
+test('UID-only lookup failures appear in the result', async () => {
+	const { storage, pairStore, service } = createService();
+	storage.addHandle('@alpha');
+	pairStore.upsertPair({ handle: '@alpha', uid: 'UC1234567890', status: 'verified', verifiedAt: Date.now() });
+	service.settings.setPairUpdateUidCheckEnabled(true);
+	service.settings.setPairUpdateHandleLookupEnabled(false);
+	service.resolveUid = async () => { throw service._lookupError('timeout'); };
+
+	const stats = await service.updatePairsForHandles(['@alpha']);
+
+	assert.equal(stats.failed, 1);
+	assert.equal(stats.refreshed, 0);
+	assert.equal(stats.items[0]?.uid, 'UC1234567890');
+	assert.equal(stats.items[0]?.reason, 'timeout');
+	assert.ok(pairStore.getPair('@alpha'));
+});
+
 test('pair creation always resolves handle to UID', async () => {
 	const { storage, service } = createService();
 	storage.addHandle('@alpha');
@@ -233,6 +250,33 @@ test('stalled response bodies also respect the lookup timeout', async () => {
 	let error: any = null;
 	try { await service.resolveHandle('@alpha', { force: true }); } catch (reason) { error = reason; }
 	assert.equal(error?.code, 'timeout');
+});
+
+test('cancelling a lookup aborts the request while its response is being read', async () => {
+	const { service, context } = createService();
+	const controller = new AbortController();
+	let requestSignal: AbortSignal | undefined;
+	let bodyStarted = () => {};
+	const readingBody = new Promise<void>(resolve => { bodyStarted = resolve; });
+	context.fetch = async (_url: string, init: RequestInit) => {
+		requestSignal = init.signal ?? undefined;
+		return {
+			ok: true,
+			text: () => new Promise((_resolve, reject) => {
+				requestSignal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+				bodyStarted();
+			})
+		};
+	};
+
+	const lookup = service.resolveHandle('@alpha', { signal: controller.signal });
+	await readingBody;
+	controller.abort();
+
+	let error: any = null;
+	try { await lookup; } catch (reason) { error = reason; }
+	assert.equal(error?.code, 'cancelled');
+	assert.equal(requestSignal?.aborted, true);
 });
 
 test('lookup slot waits can be cancelled before a slot opens', async () => {
