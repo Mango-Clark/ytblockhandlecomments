@@ -2,7 +2,6 @@ import {
 	COMMENT_SELECTOR,
 	COMMENTS_HOST_SELECTOR,
 	WATCH_ROOT_SELECTOR,
-	decodeMaybe,
 	findHandleItem,
 	getItemKey,
 	createLanguageSelect,
@@ -264,16 +263,7 @@ import { Logger } from './15-logger.ts';
 
 		_bindGlobalEvents() {
 			document.addEventListener('contextmenu', (ev) => {
-				const el = ev.target?.closest?.('#author-text > span, #author-handle, a[href^="/@"]');
-				if (!el) return;
-				if (!el.closest?.(COMMENT_SELECTOR) || !el.closest?.('#author-text, #author-handle')) return;
-				let hText = el.textContent?.trim();
-				if (!hText?.startsWith?.('@')) {
-					const href = el.getAttribute?.('href');
-					const m = href && /^\/@([^/?#]+)/.exec(href);
-					if (m) hText = '@' + decodeMaybe(m[1]);
-				}
-				const handle = sanitizeHandle(hText);
+				const handle = Extractor.getHandleFromAuthorTarget(ev.target as Element | null);
 				if (!handle) return;
 				const isBlocked = this.hasHandleRule(handle);
 

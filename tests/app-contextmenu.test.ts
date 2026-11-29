@@ -31,6 +31,25 @@ test('comment author text and handle links are the only intercepted context menu
 	assert.equal(dispatchContextMenu(document, author), true);
 });
 
+test('the visible author badge supports right-click when the legacy author link is hidden', () => {
+	const { document } = bindContextMenu();
+	const comment = document.createElement('ytd-comment-view-model');
+	const legacyAuthor = document.createElement('a');
+	legacyAuthor.id = 'author-text';
+	legacyAuthor.hidden = true;
+	legacyAuthor.setAttribute('href', '/@comment-author');
+	const badge = document.createElement('span');
+	badge.id = 'author-comment-badge';
+	const text = document.createElement('span');
+	text.textContent = '@comment-author';
+	badge.append(text);
+	comment.append(legacyAuthor, badge);
+	document.body.append(comment);
+
+	assert.equal(dispatchContextMenu(document, text), true);
+	assert.equal(document.querySelector('.tm-dialog b').textContent, '@comment-author');
+});
+
 test('non-author handle links keep the browser context menu', () => {
 	const { document } = bindContextMenu();
 	const channelLink = document.createElement('a');

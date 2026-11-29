@@ -4,13 +4,15 @@ import {
 	sanitizeHandle
 } from './02-utils-i18n.ts';
 
+const COMMENT_AUTHOR_SELECTOR = '#author-text, #author-handle, #author-comment-badge';
+
 	/* ----------------------------------------------------------
 	 * 8. Handle extractor (robust to DOM changes)
 	 * ---------------------------------------------------------- */
 	export class Extractor {
 		[key: string]: any;
 		static _getAuthorElements(root: Element): Element[] {
-			return Array.from(root.querySelectorAll('#author-text, #author-handle, #author-thumbnail'))
+			return Array.from(root.querySelectorAll(COMMENT_AUTHOR_SELECTOR + ', #author-thumbnail'))
 				.filter(author => Extractor.getCommentRoot(author) === root);
 		}
 
@@ -18,7 +20,7 @@ import {
 			if (!root) return null;
 			const authors = Extractor._getAuthorElements(root);
 			for (const author of authors) {
-				const text = author.matches('#author-handle') ? author.textContent : author.querySelector('span')?.textContent;
+				const text = author.matches('#author-handle, #author-comment-badge') ? author.textContent : author.querySelector('span')?.textContent;
 				const handle = sanitizeHandle(text);
 				if (handle) return handle;
 			}
@@ -29,6 +31,11 @@ import {
 				if (match) return sanitizeHandle('@' + decodeMaybe(match[1]));
 			}
 			return null;
+		}
+
+		static getHandleFromAuthorTarget(target: Element | null): string | null {
+			const author = target?.closest?.(COMMENT_AUTHOR_SELECTOR);
+			return Extractor.getHandle(Extractor.getCommentRoot(author));
 		}
 
 		static getChannelId(root: Element | null | undefined): string | null {

@@ -121,3 +121,7 @@
 - [x] (P) Isolate API test progress from pairing and bind results to the tested key.
   - (0) `090ad03e809e9aa9e4ae04f1531875ecc50e1895`.
   - (1) Verify overlapping operations can finish in either order and key changes prevent stale results and quota guidance from being saved.
+
+- [x] (Q) Support right-click on YouTube’s visible comment-author badge.
+  - (0) Baseline: `f6b18cc658ba0e1d01e1a872bf0626888f42b40e`.
+  - (1) A click on the author badge resolves the author; comment-body handles keep the browser menu.
