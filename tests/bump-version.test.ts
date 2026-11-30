@@ -55,13 +55,15 @@ test('releaseChangelog resets English Unreleased sections without duplicates', (
 });
 
 test('releaseChangelog resets Korean Unreleased sections with Korean empty text', () => {
-	const result = releaseChangelog(makeChangelog('없음'), 'docs/ko-kr/CHANGELOG.md', '0.2.0', '2026-06-24');
-	const unreleased = result.slice(result.indexOf('## [Unreleased]'), result.indexOf('## [0.2.0]'));
+	for (const file of ['docs/ko-kr/CHANGELOG.md', 'src/template/docs/ko-kr/CHANGELOG.md', '/repo/docs/ko-kr/CHANGELOG.md', 'docs\\ko-kr\\CHANGELOG.md']) {
+		const result = releaseChangelog(makeChangelog('없음'), file, '0.2.0', '2026-06-24');
+		const unreleased = result.slice(result.indexOf('## [Unreleased]'), result.indexOf('## [0.2.0]'));
 
-	assert.match(unreleased, /### Added\n\n- 없음\n\n### Changed/);
-	assert.doesNotMatch(unreleased, /- None/);
-	assert.doesNotMatch(unreleased, /- 없음\n- 없음/);
-	assert.match(result, /## \[0.2.0\] - 2026-06-24\n\n### Added\n\n- Added feature\n\n### Changed/);
+		assert.match(unreleased, /### Added\n\n- 없음\n\n### Changed/);
+		assert.doesNotMatch(unreleased, /- None/);
+		assert.doesNotMatch(unreleased, /- 없음\n- 없음/);
+		assert.match(result, /## \[0.2.0\] - 2026-06-24\n\n### Added\n\n- Added feature\n\n### Changed/);
+	}
 });
 
 test('release arguments keep master promotion opt-in and allow the npm separator', () => {
@@ -112,6 +114,7 @@ test('release stages explicit files and publishes all requested refs atomically'
 	assert.ok(releaseFiles.includes('docs/CHANGELOG.md'));
 	assert.ok(releaseFiles.includes('src/template/docs/ko-kr/CHANGELOG.md'));
 	assert.ok(releaseFiles.includes('docs/ko-kr/CHANGELOG.md'));
+	assert.ok(!releaseFiles.includes('src/template/docs/ja-jp/CHANGELOG.md'));
 	assert.deepEqual(releasePushCommand('v1.5.1', false), [
 		'push', '--atomic', 'origin', 'refs/heads/dev', 'refs/tags/v1.5.1'
 	]);

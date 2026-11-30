@@ -15,18 +15,18 @@ Generated files carry a build notice; edit templates only. `docs/AGENTS.md` and 
 ## README
 
 - Edit `src/template/README.md`, then `src/template/docs/<locale>/README.md` for the nine translations, then build. English stays at the root; non-English documentation belongs in `docs/<locale>/`.
-- UI, README, WIKI, CHANGELOG, and CONTRIBUTING support the ten locales in `i18n-mason.toml`; other docs retain their existing languages. Preserve shared language-link and contributor placeholders.
+- UI, README, and CONTRIBUTING support ten locales. WIKI and CHANGELOG support English and Korean. Preserve shared language-link and contributor placeholders.
 - Feature descriptions must match implemented behavior.
 
 ## WIKI
 
-- Keep WIKI translations in `src/template/docs/<locale>/WIKI.md`; for behavior/storage changes, update English first, then all nine translations, then build.
+- For behavior/storage changes, update `src/template/docs/WIKI.md` first, then `src/template/docs/ko-kr/WIKI.md`, then build.
 - Document user behavior, storage effects, and configuration constraints.
 - Keep implementation-only reference details out of README.
 
 ## Changelog
 
-- Keep CHANGELOG translations in `src/template/docs/<locale>/CHANGELOG.md`; update English first, then all nine translations, then build.
+- Update `src/template/docs/CHANGELOG.md` first, then `src/template/docs/ko-kr/CHANGELOG.md`, then build.
 - Record technical changes, including internal implementation, build/tooling, storage, test-affecting, and non-visible behavior changes.
 - Omit only changes with no meaningful technical effect, such as pure formatting or wording cleanup.
 - Follow Keep a Changelog 1.1.0 sections: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`.

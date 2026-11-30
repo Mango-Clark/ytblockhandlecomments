@@ -46,6 +46,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Fixed
 
+- Build and release checks use the available English and Korean changelog and wiki templates.
+
+- Initialize Korean release notes in Korean when given a relative changelog path.
+
 - Refresh the settings import confirmation when the interface language changes.
 
 - Ignore stale settings imports after navigation or a newer file selection.

@@ -18,6 +18,9 @@ test('build generates userscript and all document outputs', async () => {
 
 	assert.ok(outputPaths.some(file => file.endsWith('/ytblockhandlecomments.js')));
 	for (const output of documentOutputs) assert.ok(outputPaths.some(file => file.endsWith(`/${output}`)));
+	for (const document of ['CHANGELOG.md', 'WIKI.md']) {
+		assert.deepEqual(documentOutputs.filter(file => file.endsWith(`/${document}`)), [`docs/${document}`, `docs/ko-kr/${document}`]);
+	}
 	for (const file of files) assert.doesNotMatch(file.content, /\{\{version\}\}/);
 	for (const locale of LOCALES) {
 		assert.equal(locale.readme, locale.code === 'en-us' ? 'README.md' : `docs/${locale.code}/README.md`);

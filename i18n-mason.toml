@@ -4,11 +4,11 @@ locales = ["en-us", "ko-kr", "ja-jp", "de-de", "zh-cn", "zh-tw", "fr-fr", "pt-br
 
 [[scopes]]
 paths = ["src/template/docs/WIKI.md", "src/template/docs/{locale}/WIKI.md"]
-locales = ["ko-kr", "ja-jp", "de-de", "zh-cn", "zh-tw", "fr-fr", "pt-br", "ru-ru", "id-id"]
+locales = ["ko-kr"]
 
 [[scopes]]
 paths = ["src/template/docs/CHANGELOG.md", "src/template/docs/{locale}/CHANGELOG.md"]
-locales = ["ko-kr", "ja-jp", "de-de", "zh-cn", "zh-tw", "fr-fr", "pt-br", "ru-ru", "id-id"]
+locales = ["ko-kr"]
 
 [[scopes]]
 paths = ["src/template/docs/TODO.md"]

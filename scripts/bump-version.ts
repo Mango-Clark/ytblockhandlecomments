@@ -84,8 +84,8 @@ export const releasePushCommand = (tag: string, pushMaster: boolean): string[] =
 ];
 
 export const buildFreshUnreleased = (file: string): string => {
-	const normalized = file.replaceAll('\\', '/');
-	const locale = LOCALES.find(({ code }) => normalized.includes(`/docs/${code}/`))?.code || 'en-us';
+	const directory = path.posix.dirname('/' + file.replaceAll('\\', '/'));
+	const locale = LOCALES.find(({ code }) => directory.endsWith(`/docs/${code}`))?.code || 'en-us';
 	const emptyEntry = ({
 		'en-us': 'None', 'ko-kr': '없음', 'ja-jp': '変更なし', 'de-de': 'Keine', 'zh-cn': '无',
 		'zh-tw': '無', 'fr-fr': 'Aucune', 'pt-br': 'Nenhuma', 'ru-ru': 'Нет', 'id-id': 'Tidak ada'
@@ -139,8 +139,8 @@ const versionFiles = (version: string, check: boolean): VersionFile[] => [
 		path: 'VERSION',
 		replace: text => check && text.trim() === `${version}+` ? text : `${version}\n`
 	},
-	...LOCALES.map(({ code }) => {
-		const path = code === 'en-us' ? 'src/template/docs/CHANGELOG.md' : `src/template/docs/${code}/CHANGELOG.md`;
+	...documentOutputs.filter(file => file.endsWith('/CHANGELOG.md')).map(file => {
+		const path = `src/template/${file}`;
 		return { path, replace: (text: string) => releaseChangelog(text, path, version) };
 	}),
 	{
