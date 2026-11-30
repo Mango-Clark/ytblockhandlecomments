@@ -1686,6 +1686,12 @@ test('settings backup UI exports and confirms valid imports without losing state
 	backup.settings.dislikeMode = 'always';
 	await choose(JSON.stringify(backup));
 	let confirm = document.querySelectorAll('.tm-dialog').at(-1);
+	api.setLanguagePreference('en');
+	api.Dialog.refreshAll();
+	assert.equal(confirm.querySelector('header').textContent, api.t('settingsImport'));
+	assert.equal(confirm.querySelector('.tm-content').textContent, api.t('settingsImportConfirm'));
+	assert.equal(confirm.querySelectorAll('button')[0].textContent, api.t('close'));
+	assert.equal(confirm.querySelectorAll('button')[1].textContent, api.t('settingsImport'));
 	confirm.querySelectorAll('button')[0].click();
 	await Promise.resolve();
 	assert.equal(settings.getDislikeMode(), 'none');

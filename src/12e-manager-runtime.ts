@@ -1184,7 +1184,17 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 					if (!isCurrent()) return;
 					const data = JSON.parse(text);
 					if (!data || data.format !== 'youtube-comment-blocker-settings' || data.version !== 1) throw new Error('invalid format');
-					const confirm = await Dialog.show({ title: t('settingsImport'), body: Object.assign(document.createElement('p'), { textContent: t('settingsImportConfirm') }), buttons: [{ label: t('close'), value: false }, { label: t('settingsImport'), value: true, primary: true, danger: true }] });
+					const confirm = await Dialog.show({
+						title: t('settingsImport'),
+						body: t('settingsImportConfirm'),
+						buttons: [{ label: t('close'), value: false }, { label: t('settingsImport'), value: true, primary: true, danger: true }],
+						onRefresh: (ctx) => {
+							ctx.setTitle(t('settingsImport'));
+							ctx.setBody(t('settingsImportConfirm'));
+							ctx.buttons[0].textContent = t('close');
+							ctx.buttons[1].textContent = t('settingsImport');
+						}
+					});
 					if (confirm !== true || !isCurrent()) return;
 					const result = this.app.settings.importSettings(data.settings);
 					if (result === 'invalid') throw new Error('invalid settings');
