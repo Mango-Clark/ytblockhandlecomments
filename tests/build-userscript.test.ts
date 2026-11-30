@@ -22,6 +22,8 @@ test('build generates userscript and all document outputs', async () => {
 		assert.deepEqual(documentOutputs.filter(file => file.endsWith(`/${document}`)), [`docs/${document}`, `docs/ko-kr/${document}`]);
 	}
 	for (const file of files) assert.doesNotMatch(file.content, /\{\{version\}\}/);
+	const todo = files.find(file => file.path === path.join(root, 'docs/TODO.md'));
+	assert.match(todo?.content || '', /^<!-- Generated from src\/template\/docs\/TODO\.md\. For TODO-only updates, edit both TODO files directly and skip builds and commits\./);
 	for (const locale of LOCALES) {
 		assert.equal(locale.readme, locale.code === 'en-us' ? 'README.md' : `docs/${locale.code}/README.md`);
 		const readme = files.find(file => file.path === path.join(root, locale.readme));

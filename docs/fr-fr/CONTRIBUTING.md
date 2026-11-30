@@ -13,8 +13,9 @@
 
 - Limitez chaque modification à un objectif précis et préservez les changements sans rapport déjà présents dans l’arborescence de travail.
 - Modifiez les sources TypeScript dans `src/` ; `ytblockhandlecomments.js` est généré. Après toute modification des sources, exécutez `npm run build` et incluez le résultat généré.
-- Modifiez la documentation générée dans `src/template/`. Exécutez `npm run build` pour mettre à jour le README et les fichiers générés de `docs/` ; ne modifiez pas directement ces fichiers. `docs/AGENTS.md` est géré directement.
-- Gardez les documents anglais et traduits cohérents. Mettez à jour l’anglais d’abord, puis les neuf traductions. Conservez le même ordre des sections, les liens, commandes, dates et versions.
+- Modifiez la documentation générée dans `src/template/` et exécutez `npm run build`. Gérez `docs/AGENTS.md` directement.
+- Pour une mise à jour limitée à TODO, modifiez directement `src/template/docs/TODO.md` et `docs/TODO.md`. Ignorez la génération et le commit.
+- Mettez à jour l’anglais d’abord, puis les traductions du document indiquées dans `i18n-mason.toml`. Conservez le même ordre des sections, les liens, commandes, dates et versions.
 - L’interface et le README prennent en charge dix langues. Mettez d’abord à jour le contrat des messages anglais, puis tous les catalogues et traductions du README. Préservez les paramètres, commandes et identifiants machine. Les noms natifs, chemins du README et crédits de traduction sont définis dans `src/i18n/locales.ts` ; `i18n-mason.toml` consigne le périmètre.
 - Placez les documents non anglais dans `docs/<locale>/` et leurs modèles générés au chemin correspondant sous `src/template/docs/<locale>/`. Le CONTRIBUTING coréen est géré directement dans `docs/ko-kr/CONTRIBUTING.md`.
 - Consignez les changements techniques significatifs sous `Unreleased` dans les CHANGELOG correspondants, avec les catégories Keep a Changelog existantes.

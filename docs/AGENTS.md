@@ -1,7 +1,7 @@
 # Docs Rules
 
 Generated user docs are built from `src/template/` templates via `npm run build`.
-Generated files carry a build notice; edit templates only. `docs/AGENTS.md` and `docs/ko-kr/CONTRIBUTING.md` are direct-managed.
+Edit templates for generated files. Maintain `docs/AGENTS.md` and `docs/ko-kr/CONTRIBUTING.md` directly. Follow the [TODO exception](#todo) for planning-only edits.
 
 ## Common
 
@@ -38,7 +38,7 @@ Generated files carry a build notice; edit templates only. `docs/AGENTS.md` and 
 
 ## TODO
 
-- `src/template/docs/TODO.md` is planning-only. For TODO-only updates, edit both it and generated `docs/TODO.md` directly; skip builds and commits.
+- For TODO-only updates, edit `src/template/docs/TODO.md` and `docs/TODO.md` directly. Skip builds and commits.
 - Keep exactly these ordered sections: `P0 — Critical`, `P1 — High`, `P2 — Normal`, `P3 — Low`, `Blocked`, `Backlog`, `Done`.
 - Use `- [ ]` for open work and `- [x]` only in `Done`.
 - One concise actionable task per top-level item; nested bullets only for acceptance details.

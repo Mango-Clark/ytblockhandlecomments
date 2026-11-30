@@ -13,8 +13,9 @@
 
 - 每次變更都應聚焦，並保留工作目錄中既有的無關修改。
 - 在 `src/` 中編輯 TypeScript 原始碼；`ytblockhandlecomments.js` 是產生檔案。修改原始碼後執行 `npm run build`，並納入產生結果。
-- 在 `src/template/` 中編輯產生文件。執行 `npm run build` 更新 README 和產生的 `docs/` 檔案；不要直接編輯產生檔案。`docs/AGENTS.md` 由人工直接維護。
-- 保持英文與各語言文件同步。先更新英文，再更新其餘九種譯文；章節順序、連結、命令、日期和版本應一致。
+- 在 `src/template/` 中編輯產生文件並執行 `npm run build`。直接維護 `docs/AGENTS.md`。
+- 只更新 TODO 時，直接編輯 `src/template/docs/TODO.md` 和 `docs/TODO.md`，略過建置與提交。
+- 先更新英文，再更新 `i18n-mason.toml` 為該文件列出的譯文。保持章節順序、連結、指令、日期和版本一致。
 - UI 和 README 支援十種語言。先更新英文訊息契約，再更新所有目錄和 README 譯文。保留參數、命令和機器識別碼。原生語言名稱、README 路徑和譯者資訊由 `src/i18n/locales.ts` 管理，範圍記錄在 `i18n-mason.toml`。
 - 非英語文件放在 `docs/<locale>/`，產生文件的範本放在 `src/template/docs/<locale>/` 對應位置。韓語 CONTRIBUTING 由 `docs/ko-kr/CONTRIBUTING.md` 直接維護。
 - 有意義的技術變更應使用既有 Keep a Changelog 類別，記錄在對應 CHANGELOG 的 `Unreleased` 下。

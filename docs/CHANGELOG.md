@@ -19,6 +19,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Changed
 
+- Clarify the direct-edit workflow for planning-only TODO updates in contribution guidance and the generated TODO notice.
+
 - Add a command that verifies the committed userscript against the build output.
 
 - Group journal entries by handle so large pair imports avoid repeated full-list scans.

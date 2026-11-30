@@ -13,8 +13,9 @@
 
 - Mantenha cada alteração focada e preserve mudanças não relacionadas já existentes na árvore de trabalho.
 - Edite o código-fonte TypeScript em `src/`; `ytblockhandlecomments.js` é gerado. Depois de alterar o código-fonte, execute `npm run build` e inclua a saída gerada.
-- Edite a documentação gerada em `src/template/`. Execute `npm run build` para atualizar o README e os arquivos gerados em `docs/`; não edite esses arquivos diretamente. `docs/AGENTS.md` é mantido diretamente.
-- Mantenha a documentação em inglês e as traduções alinhadas. Atualize primeiro o inglês e depois as outras nove traduções. Preserve a ordem das seções, links, comandos, datas e versões.
+- Edite a documentação gerada em `src/template/` e execute `npm run build`. Mantenha `docs/AGENTS.md` diretamente.
+- Para atualizar apenas o TODO, edite `src/template/docs/TODO.md` e `docs/TODO.md` diretamente. Pule a geração e o commit.
+- Atualize primeiro o inglês e depois as traduções do documento listadas em `i18n-mason.toml`. Preserve a ordem das seções, links, comandos, datas e versões.
 - A interface e o README oferecem suporte a dez idiomas. Atualize primeiro o contrato de mensagens em inglês e, em seguida, todos os catálogos e traduções do README. Preserve parâmetros, comandos e identificadores de máquina. Nomes nativos, caminhos do README e créditos de tradução ficam em `src/i18n/locales.ts`; o escopo é registrado em `i18n-mason.toml`.
 - Coloque documentos que não estejam em inglês em `docs/<locale>/` e os modelos da documentação gerada nos caminhos correspondentes em `src/template/docs/<locale>/`. O CONTRIBUTING em coreano é mantido diretamente em `docs/ko-kr/CONTRIBUTING.md`.
 - Registre mudanças técnicas relevantes em `Unreleased` nos CHANGELOGs correspondentes, usando as categorias Keep a Changelog existentes.
