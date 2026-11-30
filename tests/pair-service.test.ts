@@ -294,13 +294,20 @@ test('lookup slot waits can be cancelled before a slot opens', async () => {
 	service._activeLookups = 0;
 });
 
-test('API test classifies a timeout separately from network failures', async () => {
-	const { service, apiConfig, context } = createService();
+test('API test preserves timeout and cancellation in saved diagnostics', async () => {
+	const { api, service, apiConfig, context } = createService();
 	apiConfig.setApiKey('test-key');
 	service._lookupTimeoutMs = 5;
 	context.fetch = async () => new Promise(() => {});
-	const result = await service.testApiKey();
-	assert.equal(result.category, 'timeout');
+	const controller = new AbortController();
+	controller.abort();
+	for (const [category, signal] of [['timeout', null], ['cancelled', controller.signal]] as const) {
+		const result = await service.testApiKey({ signal });
+		assert.equal(result.category, category);
+		assert.equal(apiConfig.setLastTestResult(result).ok, true);
+		assert.equal(apiConfig.getLastTestResult().category, category);
+		assert.equal(new api.ApiConfigStorage().getLastTestResult().category, category);
+	}
 });
 
 test('cancelled pair runs stop queued lookups and report cancellation', async () => {

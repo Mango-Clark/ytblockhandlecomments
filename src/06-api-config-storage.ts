@@ -23,7 +23,7 @@ import {
 		}
 		_normalizeTestResult(raw: any): ApiTestResult | null {
 			if (!raw || typeof raw !== 'object') return null;
-			const category = ['ok', 'invalid', 'quota', 'forbidden', 'network', 'unknown'].includes(raw.category)
+			const category = ['ok', 'invalid', 'quota', 'forbidden', 'network', 'timeout', 'cancelled', 'unknown'].includes(raw.category)
 				? raw.category
 				: 'unknown';
 			return {

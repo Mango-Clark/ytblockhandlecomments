@@ -47,6 +47,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Fixed
 
+- Preserve timeout and cancellation in saved API key test results.
+
 - Report a save failure when another tab's changes cause a handle addition to be rejected.
 
 - Recover interrupted pair changes with their original matching settings after settings change.
