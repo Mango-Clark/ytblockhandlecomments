@@ -1,6 +1,53 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isValidV3Snapshot, migrateLegacySources, migrateV2Snapshot } from '../src/04c-storage-v3-schema.ts';
+import { isValidV3Snapshot, mergeV2IntoV3, migrateLegacySources, migrateV2Snapshot } from '../src/04c-storage-v3-schema.ts';
+
+test('legacy peer merge preserves independent changes', () => {
+	const a = migrateV2Snapshot({ version: 2, updatedAt: 1, items: [{ type: 'handle', value: '@alpha' }] });
+	const b = { version: 2, updatedAt: 2, items: [{ type: 'handle', value: '@beta' }] };
+	const merged = mergeV2IntoV3(a, b);
+	assert.deepEqual(merged?.items.map(item => item.value).sort(), ['@alpha', '@beta']);
+	assert.equal(merged?.bridge.pending, true);
+	assert.deepEqual(a?.items.map(item => item.value), ['@alpha']);
+});
+
+test('legacy peer merge preserves newer deletion and global clear revisions', () => {
+	const alpha = { type: 'handle', value: '@alpha' };
+	const beta = { type: 'handle', value: '@beta' };
+	const revision = (clock: number) => ({ clock, writer: 'peer' });
+	const initial = migrateV2Snapshot({ version: 2, updatedAt: 3, items: [alpha, beta], sync: {
+		clock: 3, clear: null, entries: {
+			'h:@alpha': { revision: revision(1), deleted: false, item: alpha },
+			'h:@beta': { revision: revision(3), deleted: false, item: beta }
+		}
+	} });
+	const peer = { version: 2, updatedAt: 4, items: [], sync: {
+		clock: 4, clear: revision(2), entries: {
+			'h:@beta': { revision: revision(4), deleted: true, item: beta }
+		}
+	} };
+	const merged = mergeV2IntoV3(initial, peer);
+	assert.deepEqual(merged?.items, []);
+	assert.deepEqual(merged?.sync.clear, revision(2));
+	assert.equal(merged?.sync.entries['h:@beta'].deleted, true);
+	assert.deepEqual(merged?.sync.entries['h:@alpha'].revision, revision(1));
+});
+
+test('legacy peer merge is idempotent and rejects malformed snapshots', () => {
+	const source = { version: 2, updatedAt: 1, items: [{ type: 'handle', value: '@alpha' }] };
+	const snapshot = migrateV2Snapshot(source);
+	assert.equal(mergeV2IntoV3(snapshot, source), snapshot);
+	assert.equal(mergeV2IntoV3(snapshot, { version: 9, items: [] }), null);
+	assert.equal(mergeV2IntoV3({ version: 9 }, source), null);
+});
+
+test('legacy peer merge rejects a different value at an identical revision', () => {
+	const a = migrateV2Snapshot({ version: 2, updatedAt: 1, items: [{ type: 'handle', value: '@alpha' }] });
+	const peer = { version: 2, updatedAt: 1, items: [], sync: { clock: 1, clear: null, entries: {
+		'h:@alpha': { revision: { clock: 1, writer: '' }, deleted: true, item: { type: 'handle', value: '@alpha' } }
+	} } };
+	assert.equal(mergeV2IntoV3(a, peer), null);
+});
 
 test('v2 migration preserves tombstones, revisions, clear and case variants', () => {
 	const source = {

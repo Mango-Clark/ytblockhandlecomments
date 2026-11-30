@@ -11,7 +11,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Added
 
-- Add internal v3 migration and recovery validation primitives.
+- Add internal v3 migration, synchronization, and recovery primitives.
 
 - Export and import app settings as JSON without the API key or block list.
 

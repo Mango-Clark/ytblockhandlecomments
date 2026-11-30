@@ -86,3 +86,31 @@ export function migrateLegacySources(v1: unknown, legacy: unknown): V3Snapshot |
 	const older = legacy === undefined ? [] : Array.isArray(legacy) ? legacy as string[] : String(legacy).split(/[,\n]/).map(value => value.trim()).filter(Boolean);
 	return migrateV2Snapshot({ version: 2, updatedAt: 0, items: [...saved, ...older].map(value => ({ type: 'handle', value: value.trim() })) });
 }
+
+/** Merge a validated legacy peer by revision without discarding tombstones. */
+export function mergeV2IntoV3(target: unknown, source: unknown): V3Snapshot | null {
+	if (!isValidV3Snapshot(target)) return null;
+	const incoming = migrateV2Snapshot(source);
+	if (!incoming) return null;
+	const entries = { ...target.sync.entries };
+	let changed = false;
+	for (const [key, entry] of Object.entries(incoming.sync.entries)) {
+		const existing = entries[key];
+		const order = compareRevision(entry.revision, existing?.revision || null);
+		if (!existing || order > 0) { entries[key] = entry; changed = true; }
+		else if (order === 0 && (entry.deleted !== existing.deleted
+			|| entry.item?.type !== existing.item?.type || entry.item?.value !== existing.item?.value
+			|| (entry.item?.flags || '') !== (existing.item?.flags || ''))) return null;
+	}
+	const clear = compareRevision(incoming.sync.clear, target.sync.clear) > 0 ? incoming.sync.clear : target.sync.clear;
+	if (compareRevision(clear, target.sync.clear) !== 0) changed = true;
+	const clock = Math.max(target.sync.clock, incoming.sync.clock);
+	if (clock !== target.sync.clock) changed = true;
+	if (!changed) return target;
+	// A pending pair operation describes an exact rule state; do not invalidate it.
+	if (target.bridge.operation) return null;
+	const items = Object.values(entries).filter(entry => !entry.deleted && entry.item && compareRevision(entry.revision, clear) > 0).map(entry => entry.item!);
+	const result: V3Snapshot = { ...target, updatedAt: Math.max(target.updatedAt, incoming.updatedAt), items,
+		sync: { clock, clear, entries }, bridge: { ...target.bridge, pending: true } };
+	return isValidV3Snapshot(result) ? result : null;
+}
