@@ -55,6 +55,7 @@ export const I18N_JA_JP: I18nBundle = {
 	"confirmResetSettings": "表示、照合、キーワードのルールとアクション、ログ、チャンネル検索を含むすべてのアプリ設定を初期値に戻しますか？ブロックリスト、UCIDペア、保存済みのAPIキーとログは保持されます。",
 	"settingsReset": "設定をリセットしました",
 	"storageSaveFailed": "変更を保存できませんでした。Tampermonkeyの保存権限や容量を確認し、再試行してください。",
+	storageDataInvalid: "ブロックリストが無効か未対応のバージョンです。元のデータは保持されますが、ブロックは使えません。スクリプトのバージョンを確認するか、Tampermonkeyの保存データを修復してからバックアップを復元してください。",
 	"storageReadFailed": "保存データを読み込めませんでした。Tampermonkeyの保存権限を確認して再読み込みしてください。読み込めるまで変更はできません。",
 	"operationFailed": (message) => `操作に失敗しました。エラーを確認して再試行してください：${message}`,
 	"defaultOption": "（既定）",

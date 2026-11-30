@@ -199,7 +199,7 @@ Saved-log state (`yt_comment_blocker_logs_v1`):
 
 Notes:
 
-- Legacy `blockedHandles` and `blockedHandles_v1` migrate only if `blocked_v2` is missing; an invalid or unknown version blocks writes and preserves the original. Later delete/clear never restores legacy entries.
+- Legacy `blockedHandles` and `blockedHandles_v1` migrate only if `blocked_v2` is missing; invalid rules, synchronization records or unknown versions block writes and preserve the original. The block list is unavailable until the storage is repaired or a supported script can read it. Later delete/clear never restores legacy entries.
 - Cross-tab `blocked_v2` changes carry optional entry revisions, tombstones, and clear revision. Concurrent additions merge; highest revision resolves add/delete/clear conflicts without echo writes.
 - Cross-tab `pair_meta_v1` changes carry per-handle revisions and deletion tombstones. Clear uses a revision that suppresses older pairs; later additions remain visible. UCID detection uses revision ordering, while check and notification timestamps merge monotonically by the greatest timestamp. Repeated remote delivery is idempotent.
 - Default `app_settings_v1.dislikeMode`: `none`

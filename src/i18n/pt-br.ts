@@ -55,6 +55,7 @@ export const I18N_PT_BR: I18nBundle = {
 	"confirmResetSettings": "Restaurar os padrões de todas as configurações do aplicativo, incluindo exibição, correspondência, regras e ações de palavras-chave, registros e busca de canais? A lista de bloqueio, os pares UCID, a chave de API e os registros salvos serão mantidos.",
 	"settingsReset": "Configurações redefinidas",
 	"storageSaveFailed": "Não foi possível salvar. Verifique permissões ou limite de armazenamento do Tampermonkey e tente novamente.",
+	storageDataInvalid: "A lista de bloqueio é inválida ou usa uma versão não suportada. O original foi preservado, mas o bloqueio está indisponível. Verifique a versão do script ou repare o armazenamento do Tampermonkey antes de restaurar um backup.",
 	"storageReadFailed": "Não foi possível ler os dados. Verifique as permissões do Tampermonkey e recarregue a página. Alterações ficam bloqueadas até a leitura funcionar.",
 	"operationFailed": (message) => `A operação falhou. Confira o erro e tente novamente: ${message}`,
 	"defaultOption": "(Padrão)",

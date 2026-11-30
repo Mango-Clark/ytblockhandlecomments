@@ -1,3 +1,4 @@
+import { isValidStoredRule } from './04a-storage-validation.ts';
 import { exportRegexLiteral, isChannelId, parseRegexLiteral, sanitizeHandle, validateRegexSpec, type BlockItem } from './02-utils-i18n.ts';
 
 function formatTextRule(item: BlockItem): string {
@@ -87,7 +88,7 @@ export function parseManagerImport(text: string): BlockItem[] {
 		return trimmed.split(',').map(value => value.trim()).filter(Boolean).map(value => readRegexLiteral(value) ?? ({
 			type: isChannelId(value) ? 'id' : 'handle', value
 		}));
-	});
+	}).filter(isValidStoredRule);
 }
 
 export function parseManagerBackup(text: string): { items: BlockItem[]; pairs: BackupPair[] } {

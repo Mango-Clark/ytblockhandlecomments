@@ -682,3 +682,19 @@ test('pair notice waits after a recent pair check', () => {
 	pairStore.setAllLocal({ ...pairStore.getState(), lastPairCheckAt: now - (8 * dayMs) });
 	assert.equal(service.shouldNotify(), true);
 });
+
+test('invalid handle from UCID lookup preserves existing rules and pair', async () => {
+	const { storage, pairStore, service } = createService();
+	const ucid = 'UC1234567890';
+	storage.addHandle('@alpha');
+	storage.addId(ucid);
+	pairStore.upsertPair({ handle: '@alpha', ucid, verifiedAt: 1, status: 'verified' });
+	service.resolveUcidToHandle = async () => ({ ucid, handle: '@bad handle', source: 'test' });
+	const result = await service.updatePairsForHandles(['@alpha']);
+	assert.equal(result.refreshed, 0);
+	assert.ok(result.failed > 0);
+	assert.ok(storage.all().some((item: any) => item.value === '@alpha'));
+	assert.ok(storage.all().some((item: any) => item.value === ucid));
+	assert.equal(pairStore.getPair('@alpha')?.ucid, ucid);
+	assert.equal(pairStore.getPair('@bad handle'), null);
+});

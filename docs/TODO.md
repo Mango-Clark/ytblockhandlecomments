@@ -21,6 +21,11 @@
   - (1) Verify grouping, ID search and filters, selection, deletion, and shared IDs.
   - (2) Verify JSON and text round trips, conflict lookup, failures and concurrent updates.
 
+- [ ] (D) Migrate validated block-list storage to v3.
+  - (0) Baseline: `038c6be7a699148bd4dc1a671b29bb7b7b876526`.
+  - (1) Verify invalid data and storage failure messages across languages and navigation.
+  - (2) Verify v1/v2 migration, v3 persistence, sync, partial failures, and retries.
+
 ## P3 — Low
 
 ## Blocked

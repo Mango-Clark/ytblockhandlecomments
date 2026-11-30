@@ -68,7 +68,10 @@ test('unsafe regex rules are rejected on add, load, import normalization, and re
 	const items = unsafePatterns.map(value => ({ type: 'regex', value, flags: '' }));
 	const safe = { type: 'regex', value: '^@safe', flags: 'i' };
 	const { api } = loadUserscript({ gmStore: { blocked_v2: { version: 2, items: [...items, safe] } } });
-	const storage = new api.StorageV2(new api.AppSettingsStorage());
+	const invalidStorage = new api.StorageV2(new api.AppSettingsStorage());
+	assert.equal(invalidStorage.getReadStatus().ok, false);
+	const valid = loadUserscript({ gmStore: { blocked_v2: { version: 2, items: [safe] } } });
+	const storage = new valid.api.StorageV2(new valid.api.AppSettingsStorage());
 	const assertSafeOnly = () => assert.deepEqual(Array.from(storage.all(), (item: any) => ({ ...item })), [safe]);
 	assertSafeOnly();
 	for (const pattern of unsafePatterns) assert.equal(storage.addRegex(pattern), false);

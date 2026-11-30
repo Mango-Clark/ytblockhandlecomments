@@ -1,10 +1,10 @@
+import { isValidLegacyHandles, isValidStoredRule, isValidV1Snapshot, isValidV2Snapshot } from './04a-storage-validation.ts';
 import { GMBackedStore } from './03a-gm-backed-store.ts';
 import {
 	getHandleCompareKey,
 	getItemKey,
 	isChannelId,
 	isNonNull,
-	norm,
 	sanitizeHandle,
 	validateRegexSpec,
 	type BlockItem,
@@ -55,11 +55,11 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 			let handles: any[] = [];
 			if (Array.isArray(raw)) handles = raw;
 			else if (typeof raw === 'string') handles = raw.split(/\s*[,\n]\s*/);
-			return handles.map(norm).filter(isNonNull).map((h: string) => ({ type: 'handle', value: h }));
+			return handles.map(sanitizeHandle).filter(isNonNull).map((h: string) => ({ type: 'handle', value: h }));
 		}
 		_loadV1(v = this._getGM<any>(this.KEY_V1, null)) {
 			if (!v || typeof v !== 'object' || v.version !== 1 || !Array.isArray(v.handles)) return [];
-			return v.handles.map(norm).filter(isNonNull).map((h: string) => ({ type: 'handle', value: h }));
+			return v.handles.map(sanitizeHandle).filter(isNonNull).map((h: string) => ({ type: 'handle', value: h }));
 		}
 		_loadV2(v = this._getGM<any>(this.KEY_V2, null)) {
 			if (!v || typeof v !== 'object' || v.version !== 2 || !Array.isArray(v.items)) return [];
@@ -81,7 +81,11 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 			if (a.clock !== b.clock) return a.clock > b.clock ? 1 : -1;
 			return String(a.writer || '').localeCompare(String(b.writer || ''));
 		}
-		_nextRevision() { return { clock: Math.max(this._clock, Date.now()) + 1, writer: this._writerId }; }
+		_nextRevision() {
+			const clock = Math.max(this._clock, Date.now()) + 1;
+			if (!Number.isSafeInteger(clock) || clock >= Number.MAX_SAFE_INTEGER) throw new Error('Block-list revision exhausted');
+			return { clock, writer: this._writerId };
+		}
 		_normalizeRevision(value: any, fallback = 0) {
 			return value && Number.isFinite(value.clock)
 				? { clock: Number(value.clock), writer: String(value.writer || '') }
@@ -91,12 +95,14 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 			const sync = raw?.sync && typeof raw.sync === 'object' ? raw.sync : {};
 			this._clock = Math.max(this._clock, Number(sync.clock) || 0, Number(raw?.updatedAt) || 0);
 			this._clearRevision = sync.clear ? this._normalizeRevision(sync.clear) : null;
+			this._clock = Math.max(this._clock, this._clearRevision?.clock || 0);
 			this._entries = {};
 			for (const [key, value] of Object.entries(sync.entries || {})) {
 				const entry: any = value;
 				// Older snapshots may key the same stored spelling differently after a settings change.
 				const itemKey = getItemKey(entry?.item) || key;
 				const revision = this._normalizeRevision(entry?.revision);
+				this._clock = Math.max(this._clock, revision.clock);
 				const current = this._entries[itemKey];
 				const order = this._compareRevision(revision, current?.revision);
 				if (order > 0 || (order === 0 && entry?.deleted)) {
@@ -134,7 +140,7 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 				if (!it || !it.value) continue;
 				if (it.type === 'handle') {
 					const h = sanitizeHandle(it.value);
-					if (!h) continue;
+					if (!h || !isValidStoredRule({ type: 'handle', value: h })) continue;
 					normed.push({ type: 'handle', value: h });
 				} else if (it.type === 'id') {
 					const id = String(it.value).trim(); if (!isChannelId(id)) continue; normed.push({ type: 'id', value: id });
@@ -157,11 +163,12 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 		_validateWritableV2(): boolean {
 			if (!this.getReadStatus().ok) return false;
 			const current = this._readGM<any>(this.KEY_V2, null);
-			if (current.status === 'present' && (!current.value || current.value.version !== 2 || !Array.isArray(current.value.items))) this._markGMReadInvalid(this.KEY_V2, current.value);
+			if (current.status === 'present' && !isValidV2Snapshot(current.value)) this._markGMReadInvalid(this.KEY_V2, current.value);
 			if (!this.getReadStatus().ok) { this._lastSaveError = new Error('Block-list storage could not be read'); return false; }
 			return true;
 		}
 		_saveV2(items: any[], preserveCaseVariants = false): BlockItem[] {
+			if (!Array.isArray(items) || !items.every(isValidStoredRule)) { this._lastSaveError = new Error('Invalid block-list rule'); return this._items?.slice() || []; }
 			if (!this._validateWritableV2()) return this._items?.slice() || [];
 			this._refreshMatching();
 			const caseSensitive = preserveCaseVariants || this._isCaseSensitive();
@@ -176,7 +183,8 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 			const previous = new Set(previousRules.map(getItemKey));
 			const next = new Map(unique.map(item => [getItemKey(item), item]));
 			const nextComparisonKeys = new Set(unique.map(item => this._comparisonKey(item, caseSensitive)));
-			const revision = this._nextRevision();
+			let revision: RuleRevision;
+			try { revision = this._nextRevision(); } catch (error) { this._lastSaveError = error; return previousRules.slice(); }
 			this._clock = revision.clock;
 			if (!unique.length && previous.size) this._clearRevision = revision;
 			for (const [key, item] of next) {
@@ -211,7 +219,7 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 		setAllLocal(items: any[]) { this._items = this._normalizeItems(items); this._revision += 1; return this.all(); }
 		mergeRemote(raw: any) {
 			if (!this.getReadStatus().ok) return false;
-			if (!raw || raw.version !== 2 || !Array.isArray(raw.items)) return false;
+			if (!isValidV2Snapshot(raw)) { this._validateWritableV2(); return false; }
 			if (!this._validateWritableV2()) return false;
 			this._refreshMatching();
 			const localEntries = this._entries;
@@ -256,7 +264,7 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 		_init() {
 			const v2 = this._readGM<any>(this.KEY_V2, null);
 			const raw = v2.value;
-			if (v2.status === 'present' && raw && typeof raw === 'object' && raw.version === 2 && Array.isArray(raw.items)) {
+			if (v2.status === 'present' && isValidV2Snapshot(raw)) {
 				const items = this._normalizeItems(this._loadV2(raw), true);
 				this._hydrateSync(raw, items);
 				this._rebuildItems();
@@ -266,8 +274,10 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 			if (v2.status === 'failed') return [];
 			const v1 = this._readGM<any>(this.KEY_V1, null);
 			const legacy = this._readGM<unknown>(this.KEY_LEGACY, []);
-			if (v1.status === 'present' && (!v1.value || typeof v1.value !== 'object' || v1.value.version !== 1 || !Array.isArray(v1.value.handles))) { this._markGMReadInvalid(this.KEY_V1, v1.value); return []; }
-			return this._saveV2([...this._loadV1(v1.value), ...this._loadLegacy(legacy.value)]);
+			if (v1.status === 'present' && !isValidV1Snapshot(v1.value)) { this._markGMReadInvalid(this.KEY_V1, v1.value); return []; }
+			if (legacy.status === 'present' && !isValidLegacyHandles(legacy.value)) { this._markGMReadInvalid(this.KEY_LEGACY, legacy.value); return []; }
+			const migrated = this._saveV2([...this._loadV1(v1.value), ...this._loadLegacy(legacy.value)], true);
+			return this._normalizeItems(migrated);
 		}
 		getHandleRuleRevision(handle: string): RuleRevision | null {
 			const entry = this._entries[`h:${handle}`];
@@ -309,7 +319,7 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 		refreshFromStorage(accept?: (value: any) => boolean): boolean {
 			const result = this._readGM<any>(this.KEY_V2, null);
 			if (result.status === 'failed') return false;
-			if (result.status === 'present' && (!result.value || result.value.version !== 2 || !Array.isArray(result.value.items))) { this._markGMReadInvalid(this.KEY_V2, result.value); return false; }
+			if (result.status === 'present' && !isValidV2Snapshot(result.value)) { this._markGMReadInvalid(this.KEY_V2, result.value); return false; }
 			this._lastSaveError = null;
 			if (accept && !accept(result.value)) return false;
 			if (result.status === 'present') {
@@ -338,12 +348,14 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 		}
 		setAll(items: any[]) { return this._saveV2(items); }
 		setAllPreservingVariantsResult(items: any[]): PersistenceResult<BlockItem[]> {
+			if (!Array.isArray(items) || !items.every(isValidStoredRule)) return { ok: false, value: this.all(), error: new Error('Invalid block-list rule') };
 			if (!this.getReadStatus().ok) return { ok: false, value: this.all(), error: new Error('Block-list storage could not be read') };
 			const normalized = this._normalizeItems(items, true);
 			const saved = this._saveV2(normalized, true);
 			return { ok: this.getReadStatus().ok && this._arraysEqual(saved, normalized), value: this.all(), error: this.getLastSaveError() };
 		}
 		setAllResult(items: any[]): PersistenceResult<BlockItem[]> {
+			if (!Array.isArray(items) || !items.every(isValidStoredRule)) return { ok: false, value: this.all(), error: new Error('Invalid block-list rule') };
 			if (!this.getReadStatus().ok) return { ok: false, value: this.all(), error: new Error('Block-list storage could not be read') };
 			this._refreshMatching();
 			const normalized = this._normalizeItems(items);
@@ -357,7 +369,7 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 		}
 		addHandle(h: any) {
 			const v = sanitizeHandle(h);
-			if (!v) return false;
+			if (!v || !isValidStoredRule({ type: 'handle', value: v })) return false;
 			this._refreshMatching();
 			const before = this._items.length;
 			this._saveV2([...this._items, { type: 'handle', value: v }]);

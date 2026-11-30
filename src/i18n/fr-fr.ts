@@ -55,6 +55,7 @@ export const I18N_FR_FR: I18nBundle = {
 	"confirmResetSettings": "Rétablir tous les réglages par défaut, y compris l’affichage, la correspondance, les règles et actions de mots-clés, la journalisation et la recherche de chaînes ? La liste de blocage, les associations UCID, la clé API et les journaux enregistrés sont conservés.",
 	"settingsReset": "Paramètres réinitialisés",
 	"storageSaveFailed": "Impossible d’enregistrer. Vérifiez les autorisations ou le quota de stockage Tampermonkey, puis réessayez.",
+	storageDataInvalid: "La liste de blocage est invalide ou sa version non prise en charge. Les données originales sont conservées, mais le blocage est indisponible. Vérifiez la version du script ou réparez le stockage Tampermonkey avant de restaurer une sauvegarde.",
 	"storageReadFailed": "Impossible de lire les données. Vérifiez les autorisations de stockage Tampermonkey et rechargez la page. Les modifications sont bloquées en attendant.",
 	"operationFailed": (message) => `Échec de l’opération. Vérifiez l’erreur et réessayez : ${message}`,
 	"defaultOption": "(Par défaut)",

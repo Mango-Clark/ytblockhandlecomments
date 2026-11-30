@@ -59,6 +59,7 @@ import type { I18nBundle } from '../02-utils-i18n.ts';
 			confirmResetSettings: "표시, 매칭, 키워드 규칙과 동작, 로깅, 채널 조회를 포함한 모든 앱 설정을 기본값으로 초기화할까요? 차단 목록, UCID 페어, 저장한 API 키와 로그는 유지됩니다.",
 			settingsReset: '설정을 초기화했습니다',
 			storageSaveFailed: '변경을 저장하지 못했습니다. Tampermonkey 저장소 권한 또는 용량을 확인한 뒤 다시 시도하세요.',
+			storageDataInvalid: "차단 목록이 손상되었거나 지원하지 않는 버전입니다. 원본은 보존되지만 차단 기능을 사용할 수 없습니다. 스크립트 버전을 확인하거나 Tampermonkey 저장소를 복구한 뒤 백업을 복원하세요.",
 			storageReadFailed: '저장된 데이터를 읽지 못했습니다. Tampermonkey 저장소 권한을 확인한 뒤 페이지를 새로고침하세요. 데이터를 읽을 수 있을 때까지 변경을 저장하지 않습니다.',
 			operationFailed: (message) => `작업에 실패했습니다. 오류를 확인한 뒤 다시 시도하세요: ${message}`,
 			defaultOption: '(기본)',

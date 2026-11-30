@@ -38,7 +38,7 @@ test('stored app settings normalize invalid values and duplicate keywords', () =
 	assert.equal(settings.getLogging().consolePrefix, '[YTCB]');
 });
 
-test('stored block entries reject malformed values and deduplicate handles', () => {
+test('invalid stored block entries reject the entire snapshot', () => {
 	const { api } = loadUserscript({
 		gmStore: {
 			blocked_v2: {
@@ -58,11 +58,8 @@ test('stored block entries reject malformed values and deduplicate handles', () 
 	});
 	const storage = new api.StorageV2(new api.AppSettingsStorage());
 
-	assert.deepEqual(Array.from(storage.all(), (item: any) => ({ ...item })), [
-		{ type: 'handle', value: '@Alpha' },
-		{ type: 'id', value: CHANNEL_ID },
-		{ type: 'regex', value: '^safe$', flags: 'i' }
-	]);
+	assert.equal(storage.getReadStatus().ok, false);
+	assert.deepEqual(Array.from(storage.all()), []);
 });
 
 test('stored pair metadata drops invalid records and normalizes duplicate handles', () => {

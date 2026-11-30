@@ -648,3 +648,116 @@ test('a stale valid event detects a newer incompatible snapshot', () => {
 	assert.equal(app.storage.all().length, 0);
 	assert.deepEqual(gmStore.get('blocked_v2'), future);
 });
+
+test('v2 snapshots with an invalid rule or sync record are never overwritten', () => {
+	for (const invalid of [
+		{ version: 2, items: [{ type: 'handle', value: '@valid' }, { type: 'id', value: 'bad' }] },
+		{ version: 2, items: [], sync: { entries: { 'h:@x': { revision: { clock: 'bad', writer: 'w' }, deleted: true } } } }
+	]) {
+		const { api, gmStore } = loadUserscript({ gmStore: { blocked_v2: invalid } });
+		const storage = new api.StorageV2(new api.AppSettingsStorage());
+		assert.equal(storage.getReadStatus().ok, false);
+		assert.equal(storage.addHandle('@new'), false);
+		assert.deepEqual(gmStore.get('blocked_v2'), invalid);
+	}
+});
+
+test('v2 sync rejects mismatched keys and unsafe clocks without writing', () => {
+	for (const sync of [
+		{ entries: { 'h:@innocent': { revision: { clock: 1, writer: 'w' }, deleted: true, item: { type: 'handle', value: '@victim' } } } },
+		{ entries: { invalid: { revision: { clock: 1, writer: 'w' }, deleted: true } } },
+		{ clock: Number.MAX_SAFE_INTEGER, entries: {} },
+		{ clear: { clock: Number.MAX_SAFE_INTEGER, writer: 'w' }, entries: {} }
+	]) {
+		const raw = { version: 2, items: [], sync };
+		const { api, gmStore } = loadUserscript({ gmStore: { blocked_v2: raw } });
+		const storage = new api.StorageV2(new api.AppSettingsStorage());
+		assert.equal(storage.getReadStatus().ok, false);
+		assert.equal(storage.addHandle('@new'), false);
+		assert.deepEqual(gmStore.get('blocked_v2'), raw);
+	}
+});
+
+test('invalid v2 remote rule triggers read protection, while stale invalid events refresh valid state', () => {
+	for (const actualInvalid of [true, false]) {
+		const { api, gmStore, dispatchGMValueChange } = loadUserscript();
+		const app = new api.App();
+		const bad = { version: 2, items: [{ type: 'id', value: 'invalid' }] };
+		gmStore.set('blocked_v2', actualInvalid ? bad : { version: 2, items: [{ type: 'handle', value: '@latest' }] });
+		dispatchGMValueChange('blocked_v2', bad);
+		assert.equal(app.storage.getReadStatus().ok, !actualInvalid);
+		assert.equal(app.storage.all().length, actualInvalid ? 0 : 1);
+	}
+});
+
+test('revision clock exhaustion rejects edits rather than reusing a revision', () => {
+	const raw = { version: 2, items: [{ type: 'handle', value: '@old' }], sync: { clock: Number.MAX_SAFE_INTEGER - 1, entries: { 'h:@old': { revision: { clock: Number.MAX_SAFE_INTEGER - 1, writer: 'w' }, item: { type: 'handle', value: '@old' } } } } };
+	const { api, gmStore } = loadUserscript({ gmStore: { blocked_v2: raw } });
+	const storage = new api.StorageV2(new api.AppSettingsStorage());
+	assert.equal(storage.remove({ type: 'handle', value: '@old' }), false);
+	assert.ok(storage.getLastSaveError());
+	assert.deepEqual(gmStore.get('blocked_v2'), raw);
+});
+
+test('ambiguous case-folded tombstones block migration without resurrecting rules', () => {
+	const raw = { version: 2, items: [{ type: 'handle', value: '@Mixed' }], sync: { entries: { 'h:@mixed': { deleted: true, revision: { clock: 3, writer: 'w' } } } } };
+	const { api, gmStore } = loadUserscript({ gmStore: { blocked_v2: raw } });
+	const storage = new api.StorageV2(new api.AppSettingsStorage());
+	assert.equal(storage.getReadStatus().ok, false);
+	assert.equal(storage.addHandle('@new'), false);
+	assert.deepEqual(gmStore.get('blocked_v2'), raw);
+});
+
+test('invalid legacy handles prevent partial migration and preserve originals', () => {
+	for (const legacy of [
+		{ blockedHandles_v1: { version: 1, handles: ['@valid', 'invalid'] } },
+		{ blockedHandles: ['@valid', 42] },
+		{ blockedHandles: { unknown: '@valid' } }
+	]) {
+		const { api, gmStore } = loadUserscript({ gmStore: legacy });
+		const storage = new api.StorageV2(new api.AppSettingsStorage());
+		assert.equal(storage.getReadStatus().ok, false);
+		assert.equal(gmStore.has('blocked_v2'), false);
+		assert.equal(storage.addHandle('@new'), false);
+	}
+});
+
+test('normalized sync keys do not bypass ambiguous tombstone detection', () => {
+	const raw = { version: 2, items: [{ type: 'handle', value: '@Mixed' }], sync: { entries: {
+		'h:@Mixed': { item: { type: 'handle', value: '@mixed' }, revision: { clock: 1, writer: 'w' } },
+		'h:@mixed': { deleted: true, revision: { clock: 3, writer: 'w' } }
+	} } };
+	const { api, gmStore } = loadUserscript({ gmStore: { blocked_v2: raw } });
+	const storage = new api.StorageV2(new api.AppSettingsStorage());
+	assert.equal(storage.getReadStatus().ok, false);
+	assert.equal(storage.addHandle('@new'), false);
+	assert.deepEqual(gmStore.get('blocked_v2'), raw);
+});
+
+test('invalid new handles cannot create a snapshot that locks future writes', () => {
+	const { api } = loadUserscript();
+	const settings = new api.AppSettingsStorage();
+	const storage = new api.StorageV2(settings);
+	for (const handle of ['@', '@invalid handle']) assert.equal(storage.addHandle(handle), false);
+	storage.setAll([{ type: 'handle', value: '@invalid handle' }]);
+	assert.equal(storage.addHandle('@valid'), true);
+	assert.equal(new api.StorageV2(settings).all()[0].value, '@valid');
+	assert.equal(storage.addHandle('@next'), true);
+});
+
+test('invalid block-list storage reports that protection is unavailable', () => {
+	const { api, document } = loadUserscript({ gmStore: { blocked_v2: { version: 9, items: [] } } });
+	new api.App();
+	assert.equal(document.querySelector('.tm-toast').textContent, api.t('storageDataInvalid'));
+});
+
+test('case-mismatched tombstones with an item cannot revive an ambiguous rule', () => {
+	const raw = { version: 2, items: [{ type: 'handle', value: '@mixed' }], sync: { entries: {
+		'h:@mixed': { deleted: true, item: { type: 'handle', value: '@Mixed' }, revision: { clock: 3, writer: 'w' } }
+	} } };
+	const { api, gmStore } = loadUserscript({ gmStore: { blocked_v2: raw } });
+	const storage = new api.StorageV2(new api.AppSettingsStorage());
+	assert.equal(storage.getReadStatus().ok, false);
+	assert.equal(storage.addHandle('@new'), false);
+	assert.deepEqual(gmStore.get('blocked_v2'), raw);
+});

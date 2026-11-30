@@ -1,3 +1,4 @@
+import { isValidV2Snapshot } from './04a-storage-validation.ts';
 import {
 	COMMENT_SELECTOR,
 	COMMENTS_HOST_SELECTOR,
@@ -62,7 +63,8 @@ import { Logger } from './15-logger.ts';
 			this._syncAcrossTabs();
 			this._registerMenu();
 			this._schedulePageSync();
-			if ([this.settings, this.logger, this.storage, this.pairStore, this.apiConfig].some((store: any) => !store.getReadStatus?.().ok)) Toast.show(t('storageReadFailed'), 6000);
+			if (this.storage.getReadStatus().invalid.length) Toast.show(t('storageDataInvalid'), 10000);
+			else if ([this.settings, this.logger, this.storage, this.pairStore, this.apiConfig].some((store: any) => !store.getReadStatus?.().ok)) Toast.show(t('storageReadFailed'), 6000);
 			if ([this.settings, this.pairStore].some(store => store.getLastSaveError())) Toast.show(t('storageSaveFailed'), 6000);
 			this.logger.info('Application started');
 		}
@@ -609,16 +611,16 @@ import { Logger } from './15-logger.ts';
 			if (typeof GM_addValueChangeListener === 'function') {
 				GM_addValueChangeListener('blocked_v2', (_k, _old, val, remote) => {
 					if (!remote) return;
-					if (!val || val.version !== 2 || !Array.isArray(val.items)) {
+					if (!isValidV2Snapshot(val)) {
 						const refreshed = this.storage.refreshFromStorage?.();
-						if (this.storage.getReadStatus?.().ok === false) Toast.show(t('storageReadFailed'));
+						if (this.storage.getReadStatus?.().ok === false) Toast.show(t(this.storage.getReadStatus().invalid.length ? 'storageDataInvalid' : 'storageReadFailed'));
 						else if (!refreshed && this.storage.getLastSaveError?.()) Toast.show(t('storageSaveFailed'));
 						else if (refreshed) this.refreshAfterStorageChange();
 						return;
 					}
 					if (val && val.version === 2 && Array.isArray(val.items)) {
 						if (this.storage.mergeRemote(val) === false) {
-							if (this.storage.getReadStatus?.().ok === false) Toast.show(t('storageReadFailed'));
+							if (this.storage.getReadStatus?.().ok === false) Toast.show(t(this.storage.getReadStatus().invalid.length ? 'storageDataInvalid' : 'storageReadFailed'));
 							else if (this.storage.getLastSaveError?.()) Toast.show(t('storageSaveFailed'));
 							return;
 						}

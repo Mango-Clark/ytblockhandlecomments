@@ -137,3 +137,30 @@ test('legacy v2 snapshots preserve handle spelling on reload and remote merge', 
 		assert.deepEqual(Array.from(reopened.storage.all(), (item: any) => item.value), ['@Mixed', '@mixed', '@new']);
 	}
 });
+
+test('entry revision above snapshot clock cannot resurrect a deleted rule', () => {
+	const stale = { version: 2, updatedAt: 1, items: [{ type: 'handle', value: '@old' }], sync: { clock: 1, entries: { 'h:@old': { revision: { clock: 9000000000000, writer: 'old' }, item: { type: 'handle', value: '@old' } } } } };
+	const { storage, store } = createStorage({ blocked_v2: stale });
+	assert.equal(storage.remove({ type: 'handle', value: '@old' }), true);
+	storage.mergeRemote(stale);
+	assert.deepEqual(Array.from(storage.all()), []);
+	assert.equal((store.get('blocked_v2') as any).items.length, 0);
+});
+
+test('v1 migration preserves case variants for later exact matching', () => {
+	const { api, store, settings, storage } = createStorage({ blockedHandles_v1: { version: 1, handles: ['@Mixed', '@mixed'] } });
+	assert.equal(storage.all().length, 1);
+	assert.equal(storage.addHandle('@new'), true);
+	settings.setHandleCaseSensitive(true);
+	assert.deepEqual(Array.from(storage.all(), (item: any) => item.value).sort(), ['@Mixed', '@mixed', '@new']);
+	const reloaded = new api.StorageV2(settings);
+	assert.deepEqual(Array.from(reloaded.all(), (item: any) => item.value).sort(), ['@Mixed', '@mixed', '@new']);
+	assert.ok(store.has('blocked_v2'));
+});
+
+test('high clear revision advances the clock before adding a new rule', () => {
+	const source = { version: 2, updatedAt: 1, items: [], sync: { clock: 1, clear: { clock: 9000000000000, writer: 'old' }, entries: {} } };
+	const { api, storage, settings } = createStorage({ blocked_v2: source });
+	assert.equal(storage.addHandle('@new'), true);
+	assert.equal(new api.StorageV2(settings).all()[0].value, '@new');
+});
