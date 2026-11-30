@@ -33,6 +33,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Fixed
 
+- Ignore stale settings imports after navigation or a newer file selection.
+
 - Validate legacy block-list rules and synchronization revisions before use; preserve invalid snapshots and explain recovery.
 
 - Preserve unknown block-list storage versions and reject writes instead of overwriting them during migration.

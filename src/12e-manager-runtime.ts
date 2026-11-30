@@ -1169,17 +1169,23 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 				if (!this.app.settings.getReadStatus().ok) { Toast.show(t('storageReadFailed')); return; }
 				this._downloadExport('youtube-comment-blocker-settings.json', JSON.stringify({ format: 'youtube-comment-blocker-settings', version: 1, settings: this.app.settings.getState() }, null, 2), 'application/json');
 			});
+			let settingsImportGeneration = 0;
+			let settingsOpen = true;
 			importSettingsBtn.addEventListener('click', () => settingsFile.click());
 			settingsFile.addEventListener('change', async () => {
 				const file = settingsFile.files?.[0];
 				settingsFile.value = '';
 				if (!file) return;
+				const generation = ++settingsImportGeneration;
+				const isCurrent = () => settingsOpen && generation === settingsImportGeneration;
 				try {
 					if (file.size > 1024 * 1024) throw new Error('too large');
-					const data = JSON.parse(await file.text());
+					const text = await file.text();
+					if (!isCurrent()) return;
+					const data = JSON.parse(text);
 					if (!data || data.format !== 'youtube-comment-blocker-settings' || data.version !== 1) throw new Error('invalid format');
 					const confirm = await Dialog.show({ title: t('settingsImport'), body: Object.assign(document.createElement('p'), { textContent: t('settingsImportConfirm') }), buttons: [{ label: t('close'), value: false }, { label: t('settingsImport'), value: true, primary: true, danger: true }] });
-					if (confirm !== true) return;
+					if (confirm !== true || !isCurrent()) return;
 					const result = this.app.settings.importSettings(data.settings);
 					if (result === 'invalid') throw new Error('invalid settings');
 					if (result === 'failed') { Toast.show(t('storageSaveFailed')); return; }
@@ -1187,7 +1193,7 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 					this.app.refreshAfterStorageChange();
 					renderAll();
 					Toast.show(t('settingsImportSuccess'));
-				} catch { Toast.show(t('settingsImportInvalid')); }
+				} catch { if (isCurrent()) Toast.show(t('settingsImportInvalid')); }
 			});
 			resetSettingsBtn.addEventListener('click', () => {
 				Dialog.show({
@@ -1273,6 +1279,8 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 					applyLanguage();
 				},
 				onBeforeClose: (value: any) => {
+					settingsOpen = false;
+					settingsImportGeneration++;
 					apiState.dispose();
 					return value;
 				}

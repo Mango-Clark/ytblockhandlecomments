@@ -1579,3 +1579,56 @@ test('backup preserves distinct case spellings of paired rule and metadata', () 
 	assert.equal(backup.pairs[0].handle, '@foo');
 	assert.equal(backup.pairs[0].ruleHandle, '@Foo');
 });
+
+test('settings imports ignore stale file reads and closed dialogs', async () => {
+	const { api, document } = loadUserscript();
+	const settings = new api.AppSettingsStorage();
+	const storage = new api.StorageV2(settings);
+	const pairStore = new api.PairMetaStorage(settings);
+	const apiConfig = new api.ApiConfigStorage();
+	const manager = new api.BlockListManager({
+		settings, storage, pairStore, apiConfig,
+		pairService: new api.PairService(storage, pairStore, apiConfig, settings),
+		getLastPairRunResult: () => null,
+		refreshAfterStorageChange: () => {}
+	});
+	const backup = (mode: string) => JSON.stringify({ format: 'youtube-comment-blocker-settings', version: 1, settings: { ...settings.getState(), dislikeMode: mode } });
+	let resolveFirst: (text: string) => void = () => {};
+	manager.openSettings();
+	let input = document.querySelectorAll('#tm-settings-reset input').find((item: any) => item.type === 'file');
+	input.files = [{ size: 1, text: () => new Promise(resolve => { resolveFirst = resolve; }) }];
+	input.dispatchEvent({ type: 'change' });
+	input.files = [{ size: 1, text: async () => backup('always') }];
+	input.dispatchEvent({ type: 'change' });
+	await new Promise(resolve => setTimeout(resolve, 0));
+	resolveFirst(backup('new-hidden'));
+	await new Promise(resolve => setTimeout(resolve, 0));
+	assert.equal(document.querySelectorAll('.tm-dialog').length, 2);
+	document.querySelectorAll('.tm-dialog').at(-1).querySelectorAll('button')[1].click();
+	await Promise.resolve();
+	assert.equal(settings.getDislikeMode(), 'always');
+	input.files = [{ size: 1, text: async () => backup('new-hidden') }];
+	input.dispatchEvent({ type: 'change' });
+	await new Promise(resolve => setTimeout(resolve, 0));
+	const oldConfirmation = document.querySelectorAll('.tm-dialog').at(-1);
+	let resolveNewer: (text: string) => void = () => {};
+	input.files = [{ size: 1, text: () => new Promise(resolve => { resolveNewer = resolve; }) }];
+	input.dispatchEvent({ type: 'change' });
+	oldConfirmation.querySelectorAll('button')[1].click();
+	await Promise.resolve();
+	assert.equal(settings.getDislikeMode(), 'always');
+	api.Dialog.closeAll();
+	resolveNewer(backup('new-hidden'));
+	await Promise.resolve();
+
+	manager.openSettings();
+	input = document.querySelectorAll('#tm-settings-reset input').find((item: any) => item.type === 'file');
+	let resolveAfterClose: (text: string) => void = () => {};
+	input.files = [{ size: 1, text: () => new Promise(resolve => { resolveAfterClose = resolve; }) }];
+	input.dispatchEvent({ type: 'change' });
+	api.Dialog.closeAll('navigate');
+	resolveAfterClose(backup('new-hidden'));
+	await Promise.resolve();
+	assert.equal(document.querySelectorAll('.tm-dialog').length, 0);
+	assert.equal(settings.getDislikeMode(), 'always');
+});
