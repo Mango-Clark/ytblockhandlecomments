@@ -54,12 +54,13 @@ export function preparePairOperation(
 	};
 }
 
-export function recoverPairOperation(snapshot: V3Snapshot, current: PairJournalSnapshot, caseSensitive: boolean) {
+export function recoverPairOperation(snapshot: V3Snapshot, current: PairJournalSnapshot) {
 	const operation = snapshot.bridge.operation;
 	const pairs = createPairFingerprint(current.entries);
 	const rules = ruleEntries(snapshot);
 	const fingerprint = createRuleFingerprint(rules);
 	if (!operation || pairs === null || fingerprint === null) return { status: 'conflict' as const };
+	const { caseSensitive } = operation;
 	return decideJournalRecovery(operation, {
 		caseSensitive, blockClear: snapshot.sync.clear, pairClear: current.clear,
 		pairFingerprint: pairs, ruleFingerprint: fingerprint,

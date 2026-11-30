@@ -198,15 +198,16 @@ type RuleRevision = { clock: number; writer: string };
 				const matching = () => JSON.stringify(io.read('blocked_v2')) === JSON.stringify(projectV2(snapshot))
 					&& JSON.stringify(io.read(this.KEY_V3)) === JSON.stringify(snapshot);
 				if (!matching()) return { status: 'conflict' as const };
-				const current = pairStore.readJournalState();
-				const decision = recoverPairOperation(snapshot, current.snapshot, this._isCaseSensitive());
+				const { caseSensitive } = snapshot.bridge.operation;
+				const current = pairStore.readJournalState(caseSensitive);
+				const decision = recoverPairOperation(snapshot, current.snapshot);
 				if (decision.status === 'conflict' || !matching()) return { status: 'conflict' as const };
 				if (decision.status === 'apply' && !pairStore.writeJournalTarget(pairJournalTarget(snapshot.bridge.operation), current.raw)) {
 					return { status: 'pending' as const, error: pairStore.getLastSaveError() };
 				}
 				if (!matching()) return { status: 'conflict' as const };
-				const applied = pairStore.readJournalState();
-				if (recoverPairOperation(snapshot, applied.snapshot, this._isCaseSensitive()).status !== 'complete') return { status: 'conflict' as const };
+				const applied = pairStore.readJournalState(caseSensitive);
+				if (recoverPairOperation(snapshot, applied.snapshot).status !== 'complete') return { status: 'conflict' as const };
 				let confirmed = snapshot;
 				if (snapshot.bridge.operation.phase === 'prepared') {
 					if (!matching()) return { status: 'conflict' as const };
@@ -215,7 +216,7 @@ type RuleRevision = { clock: number; writer: string };
 				}
 				if (JSON.stringify(io.read('blocked_v2')) !== JSON.stringify(projectV2(confirmed))
 					|| JSON.stringify(io.read(this.KEY_V3)) !== JSON.stringify(confirmed)
-					|| recoverPairOperation(confirmed, pairStore.readJournalState().snapshot, this._isCaseSensitive()).status !== 'complete') {
+					|| recoverPairOperation(confirmed, pairStore.readJournalState(caseSensitive).snapshot).status !== 'complete') {
 					return { status: 'conflict' as const };
 				}
 				// Tampermonkey provides no conditional write across the rule and pair keys.

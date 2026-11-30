@@ -47,6 +47,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Fixed
 
+- Recover interrupted pair changes with their original matching settings after settings change.
+
 - Preserve other channels' rules and pairs when updating a handle under case-insensitive matching.
 
 - Build and release checks use the available English and Korean changelog and wiki templates.

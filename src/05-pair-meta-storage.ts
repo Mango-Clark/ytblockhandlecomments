@@ -103,9 +103,8 @@ function isJournalPairSource(raw: unknown): boolean {
 			normalized.status = this._normalizeStatus(normalized, now);
 			return normalized;
 		}
-		_normalizeState(raw: any) {
+		_normalizeState(raw: any, caseSensitive = this.settings?.isHandleCaseSensitive?.() || false) {
 			const src = raw && typeof raw === 'object' ? raw : {};
-			const caseSensitive = this.settings?.isHandleCaseSensitive?.() || false;
 			const next = {
 				version: 2,
 				enableUcidDetection: !!(Object.prototype.hasOwnProperty.call(src, 'enableUcidDetection') ? src.enableUcidDetection : src.enableUidDetection),
@@ -131,7 +130,10 @@ function isJournalPairSource(raw: unknown): boolean {
 			this._hydrateSync(raw, state);
 			this._state = state;
 			this._rebuildFromSync();
-			if (raw && typeof raw === 'object' && Array.isArray(raw.pairs) && raw.version !== 2 && isJournalPairSource(raw)) this._setGM(this.KEY, this._snapshot());
+			if (raw && typeof raw === 'object' && Array.isArray(raw.pairs) && raw.version !== 2 && isJournalPairSource(raw)) {
+				const head = this._readGM<unknown>('blocked_v3', undefined);
+				if (head.status === 'missing' || (isValidV3Snapshot(head.value) && !head.value.bridge.operation)) this._setGM(this.KEY, this._snapshot());
+			}
 			return this._state;
 		}
 		_compareRevision(a: any, b: any) {
@@ -149,10 +151,10 @@ function isJournalPairSource(raw: unknown): boolean {
 				? { clock: Number(value.clock), writer: String(value.writer || '') }
 			: { clock: fallback, writer: '' };
 		}
-		_pairKey(handle: any) {
-			return getHandleCompareKey(handle, this.settings?.isHandleCaseSensitive?.() || false) || '';
+		_pairKey(handle: any, caseSensitive = this.settings?.isHandleCaseSensitive?.() || false) {
+			return getHandleCompareKey(handle, caseSensitive) || '';
 		}
-		_hydrateSync(raw: any, state: any) {
+		_hydrateSync(raw: any, state: any, caseSensitive?: boolean) {
 			const sync = raw?.sync && typeof raw.sync === 'object' ? raw.sync : {};
 			const fallback = Number(raw?.updatedAt) || 0;
 			this._clock = Math.max(this._clock, Number(sync.clock) || 0, fallback);
@@ -169,7 +171,7 @@ function isJournalPairSource(raw: unknown): boolean {
 			const representedHandles = new Set(Object.values(this._pairEntries).map(entry => entry.item?.handle));
 			for (const pair of state.pairs as PairRecord[]) {
 				if (representedHandles.has(pair.handle)) continue;
-				const key = this._pairKey(pair.handle);
+				const key = this._pairKey(pair.handle, caseSensitive);
 				if (!this._pairEntries[key]) this._pairEntries[key] = { revision: this._normalizeRevision(null, fallback), deleted: false, item: pair };
 				else if (!this._pairEntries[key].item) this._pairEntries[key].item = pair;
 			}
@@ -292,13 +294,13 @@ function isJournalPairSource(raw: unknown): boolean {
 				return target;
 			} finally { this._previewPairWrite = undefined; }
 		}
-		readJournalState() {
+		readJournalState(caseSensitive?: boolean) {
 			const result = this._readGM<any>(this.KEY, undefined);
 			if (result.status === 'failed') throw result.error;
 			const raw = result.value;
 			if (!isJournalPairSource(raw)) throw new Error('Invalid pair metadata');
-			const state = this._normalizeState(raw);
-			this._hydrateSync(raw, state);
+			const state = this._normalizeState(raw, caseSensitive);
+			this._hydrateSync(raw, state, caseSensitive);
 			this._rebuildFromSync();
 			return { raw, snapshot: this.journalSnapshot() };
 		}

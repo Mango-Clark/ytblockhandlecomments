@@ -414,16 +414,15 @@ test('failed pair rename planning preserves rules and can retry', async () => {
 	assert.equal((await service.updatePairsForHandles(['@alpha'])).refreshed, 1);
 });
 
-test('failed pair rename resumes on restart and serializes other tabs', async () => {
-	const shared = new Map<string, unknown>();
+test('failed pair rename resumes on restart after a matching setting change and serializes other tabs', async () => {
+	const shared = new Map<string, unknown>([['pair_meta_v1', { version: 2, pairs: [storedPair('@Alpha')] }]]);
 	const access = {
 		gmGetValue: (key: string, fallback: unknown) => shared.has(key) ? structuredClone(shared.get(key)) : fallback,
 		gmSetValue: (key: string, value: unknown) => shared.set(key, structuredClone(value))
 	};
-	const { context, service, storage, pairs } = setup(access);
-	storage.addHandle('@alpha');
+	const { context, service, storage, settings } = setup(access);
+	storage.addHandle('@Alpha');
 	storage.addId(UCID);
-	pairs.upsertPair(storedPair());
 	service.resolveUcidToHandle = async () => ({ ucid: UCID, handle: '@latest', source: 'page' });
 	const { storage: peer, context: peerContext } = setup(access);
 	peerContext.GM_setValue = (key: string, value: unknown) => {
@@ -439,14 +438,20 @@ test('failed pair rename resumes on restart and serializes other tabs', async ()
 		throw new Error('pair metadata rejected');
 	};
 
-	const stats = await service.updatePairsForHandles(['@alpha']);
+	const stats = await service.updatePairsForHandles(['@Alpha']);
 
 	assert.equal(rejected, true);
 	assert.equal(stats.refreshed, 0);
 	assert.equal(stats.persistenceFailures, 1);
 	assert.deepEqual(Array.from(storage.all(), (item: any) => item.value).sort(), ['@latest', UCID]);
-	const { storage: reloaded } = setup(access);
+	settings.setHandleCaseSensitive(true);
+	assert.equal(settings.isHandleCaseSensitive(), true);
+	const { storage: reloaded, settings: reloadedSettings, pairs: reloadedPairs } = setup(access);
+	assert.equal(reloadedSettings.isHandleCaseSensitive(), true);
+	assert.equal(reloaded.getSynchronizationStatus(), 'committed');
 	assert.deepEqual(Array.from(reloaded.all(), (item: any) => item.value).sort(), ['@latest', UCID]);
+	assert.equal(reloadedPairs.getPair('@latest')?.ucid, UCID);
+	assert.equal(reloaded.addHandle('@new'), true);
 });
 
 test('update without a stored UCID reports its creation direction on failure', async () => {
