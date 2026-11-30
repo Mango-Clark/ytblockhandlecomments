@@ -39,12 +39,41 @@ test('a stale tab cannot overwrite v3 with a replacement built from its old rule
 	const settings = new api.AppSettingsStorage();
 	const first = new api.StorageV2(settings);
 	const second = new api.StorageV2(settings);
+	const stale = new api.StorageV2(settings);
 	assert.equal(first.addHandle('@first'), true);
+	assert.equal(stale.addHandle('@missed'), false);
+	assert.equal(stale.all()[0].value, '@first');
 	assert.equal(second.setAllResult([{ type: 'handle', value: '@second' }]).ok, false);
-	assert.equal((gmStore.get('blocked_v3') as any).items[0].value, '@first');
+	assert.deepEqual(Array.from((gmStore.get('blocked_v3') as any).items, (item: any) => item.value), ['@first']);
 	assert.equal(second.addHandle('@second'), true);
 	first.mergeRemote();
 	assert.deepEqual(Array.from(first.all(), (item: any) => item.value), ['@first', '@second']);
+});
+
+test('adding a handle reports the durable v3 save while projection is pending', () => {
+	const { api, context, document, gmStore } = loadUserscript();
+	const app = new api.App();
+	const write = context.GM_setValue;
+	context.GM_setValue = (key: string, value: unknown) => {
+		if (key === 'blocked_v2') throw new Error('projection unavailable');
+		write(key, value);
+	};
+	assert.equal(app.addHandleRule('@committed'), true);
+	assert.equal((gmStore.get('blocked_v3') as any).items[0].value, '@committed');
+	assert.equal(document.querySelector('.tm-toast')?.textContent, api.t('storageSyncIncomplete'));
+});
+
+test('adding a handle reports failure if the durable head changes during projection', () => {
+	const { api, context, gmStore } = loadUserscript();
+	const storage = new api.StorageV2(new api.AppSettingsStorage());
+	const prior = gmStore.get('blocked_v3');
+	const write = context.GM_setValue;
+	context.GM_setValue = (key: string, value: unknown) => {
+		if (key === 'blocked_v2') gmStore.set('blocked_v3', prior);
+		else write(key, value);
+	};
+	assert.equal(storage.addHandle('@overridden'), false);
+	assert.equal((gmStore.get('blocked_v3') as any).items.length, 0);
 });
 
 test('pair acknowledgement failure retains the journal and retries without rewriting pairs', () => {

@@ -205,6 +205,7 @@ Notes:
 - New script tabs reread both saved snapshots when a change arrives. They keep v2 in sync for older tabs, preserving entry and deletion revisions.
 - If synchronization is interrupted, reload YouTube to retry. The script retains a pending pair change and pauses further edits while it verifies both stores. Close older script tabs if conflicts persist. Simultaneous writes can still race because Tampermonkey cannot conditionally replace multiple values.
 - Recovery uses the matching settings recorded with the pending pair change. New edits use the current settings once recovery completes.
+- If another tab updates the list before a handle can be saved, the current list is loaded and the addition reports a save failure. Retry the addition from the refreshed list.
 - Cross-tab `pair_meta_v1` changes carry per-handle revisions and deletion tombstones. Clear uses a revision that suppresses older pairs; later additions remain visible. UCID detection uses revision ordering, while check and notification timestamps merge monotonically by the greatest timestamp. Repeated remote delivery is idempotent.
 - Default `app_settings_v1.dislikeMode`: `none`
 - Default `app_settings_v1.commentBlockMode`: `hide`

@@ -415,9 +415,13 @@ type RuleRevision = { clock: number; writer: string };
 			const v = sanitizeHandle(h);
 			if (!v || !isValidStoredRule({ type: 'handle', value: v })) return false;
 			this._refreshMatching();
-			const before = this._items.length;
+			const before = this.getHandleRuleRevision(v);
 			this._saveRules([...this._items, { type: 'handle', value: v }]);
-			return this._items.length > before;
+			const after = this.getHandleRuleRevision(v);
+			// A durable v3 write can succeed before its v2 projection does.
+			if (after?.writer !== this._writerId || this._compareRevision(after, before) <= 0) return false;
+			const durable = this._readGM<unknown>(this.KEY_V3, undefined);
+			return durable.status === 'present' && this._rawHandleRuleMatches(durable.value, v, after);
 		}
 		addId(id: any) {
 			return this.addIdResult(id).value.added;
