@@ -380,16 +380,19 @@ test('import aborts if rules change while resolving a conflicting UCID', async (
 	assert.equal(app.pairStore.getPair('@old').ucid, ucid);
 });
 
-test('a rejected pair write rolls back imported rules', async () => {
+test('a rejected pair write preserves the imported rules and retries pairing on restart', async () => {
 	const { api, gmStore } = loadUserscript({ gmSetValue: (key: string, value: unknown) => {
 		if (key === 'pair_meta_v1') throw new Error('quota');
 		gmStore.set(key, value);
 	} });
 	const app = new api.App();
 	app.storage.addHandle('@existing');
-	const before = JSON.stringify(app.storage.allStoredRules());
 	await assert.rejects(persistManagerBackup(app, { items: [], pairs: [{ handle: '@new', ucid: 'UC12345678901234567890' }] }));
-	assert.equal(JSON.stringify(app.storage.allStoredRules()), before);
+	assert.ok(app.storage.all().some((item: any) => item.value === '@new'));
+	assert.equal(app.pairStore.getPair('@new'), null);
+	const { api: reopened } = loadUserscript({ gmStore: Object.fromEntries(gmStore) });
+	const reloaded = new reopened.App();
+	assert.equal(reloaded.pairStore.getPair('@new')?.ucid, 'UC12345678901234567890');
 });
 
 test('cancellation stops remaining conflict lookups and preserves rules', async () => {

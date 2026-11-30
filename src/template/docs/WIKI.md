@@ -33,7 +33,7 @@ Source layout:
 - Generated userscript compacted for smaller install/update payload.
 - Behavior-changing commits include changed `src/` files + rebuilt `ytblockhandlecomments.js`.
 
-Supported rule types in `blocked_v2`:
+Supported rule types in `blocked_v3`:
 
 - `handle`
 - `id`
@@ -41,6 +41,7 @@ Supported rule types in `blocked_v2`:
 
 Supported local stores:
 
+- `blocked_v3`
 - `blocked_v2`
 - `pair_meta_v1`
 - `app_settings_v1`
@@ -199,8 +200,9 @@ Saved-log state (`yt_comment_blocker_logs_v1`):
 
 Notes:
 
-- Legacy `blockedHandles` and `blockedHandles_v1` migrate only if `blocked_v2` is missing; invalid rules, synchronization records or unknown versions block writes and preserve the original. The block list is unavailable until the storage is repaired or a supported script can read it. Later delete/clear never restores legacy entries.
-- Cross-tab `blocked_v2` changes carry optional entry revisions, tombstones, and clear revision. Concurrent additions merge; highest revision resolves add/delete/clear conflicts without echo writes.
+- `blocked_v3` is the primary block list. Valid v2 rules migrate first. Older handle stores are used only when v2 and v3 are both absent. Invalid snapshots are preserved and block writes.
+- New script tabs reread both saved snapshots when a change arrives. They keep v2 in sync for older tabs, preserving entry and deletion revisions.
+- If synchronization is interrupted, reload YouTube to retry. The script retains a pending pair change and pauses further edits while it verifies both stores. Close older script tabs if conflicts persist. Simultaneous writes can still race because Tampermonkey cannot conditionally replace multiple values.
 - Cross-tab `pair_meta_v1` changes carry per-handle revisions and deletion tombstones. Clear uses a revision that suppresses older pairs; later additions remain visible. UCID detection uses revision ordering, while check and notification timestamps merge monotonically by the greatest timestamp. Repeated remote delivery is idempotent.
 - Default `app_settings_v1.dislikeMode`: `none`
 - Default `app_settings_v1.commentBlockMode`: `hide`
@@ -411,6 +413,7 @@ Comment observation:
 
 Remote Tampermonkey changes refresh local state for:
 
+- `blocked_v3`
 - `blocked_v2`
 - `pair_meta_v1`
 - `youtube_data_api_v3_config`

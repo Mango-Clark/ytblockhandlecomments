@@ -46,8 +46,10 @@ test('concurrent block-list additions converge without dropping either entry', (
 	left.storage.addHandle('@alpha');
 	right.storage.addHandle('@beta');
 
-	right.storage.mergeRemote(snapshot(left.store));
-	left.storage.mergeRemote(snapshot(right.store));
+	right.store.set('blocked_v2', snapshot(left.store));
+	right.storage.mergeRemote();
+	left.store.set('blocked_v2', snapshot(right.store));
+	left.storage.mergeRemote();
 
 	assert.equal(Array.from(left.storage.all(), (item: any) => item.value).sort().join(','), '@alpha,@beta');
 	assert.equal(Array.from(right.storage.all(), (item: any) => item.value).sort().join(','), '@alpha,@beta');
@@ -59,16 +61,20 @@ test('concurrent add, delete, and clear operations converge deterministically', 
 	const right = createStorage(initial);
 	left.storage.remove({ type: 'handle', value: '@base' });
 	right.storage.addHandle('@new');
-	right.storage.mergeRemote(snapshot(left.store));
-	left.storage.mergeRemote(snapshot(right.store));
+	right.store.set('blocked_v2', snapshot(left.store));
+	right.storage.mergeRemote();
+	left.store.set('blocked_v2', snapshot(right.store));
+	left.storage.mergeRemote();
 	assert.equal(Array.from(left.storage.all(), (item: any) => item.value).sort().join(','), Array.from(right.storage.all(), (item: any) => item.value).sort().join(','));
 
 	const clearer = createStorage({ blocked_v2: snapshot(left.store) as any });
 	const adder = createStorage({ blocked_v2: snapshot(left.store) as any });
 	clearer.storage.clear();
 	adder.storage.addHandle('@after-clear');
-	adder.storage.mergeRemote(snapshot(clearer.store));
-	clearer.storage.mergeRemote(snapshot(adder.store));
+	adder.store.set('blocked_v2', snapshot(clearer.store));
+	adder.storage.mergeRemote();
+	clearer.store.set('blocked_v2', snapshot(adder.store));
+	clearer.storage.mergeRemote();
 	assert.equal(Array.from(clearer.storage.all(), (item: any) => item.value).sort().join(','), Array.from(adder.storage.all(), (item: any) => item.value).sort().join(','));
 });
 
@@ -126,7 +132,8 @@ test('legacy v2 snapshots preserve handle spelling on reload and remote merge', 
 	};
 	const reloaded = createStorage({ blocked_v2: legacy });
 	const remote = createStorage({});
-	assert.equal(remote.storage.mergeRemote(legacy), true);
+	remote.store.set('blocked_v2', legacy);
+	assert.equal(remote.storage.mergeRemote(), true);
 
 	for (const { store, settings, storage } of [reloaded, remote]) {
 		assert.deepEqual(Array.from(storage.all(), (item: any) => item.value), ['@Mixed']);

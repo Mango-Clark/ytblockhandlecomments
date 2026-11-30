@@ -34,7 +34,7 @@ watch/Shorts 페이지 YouTube 댓글을 채널 식별자로 숨기는 사용자
 - 생성 파일은 설치/업데이트 payload 축소 위해 압축.
 - 동작 변경 커밋: 변경된 `src/` + 재빌드된 `ytblockhandlecomments.js` 포함.
 
-`blocked_v2` 규칙 타입:
+`blocked_v3` 규칙 타입:
 
 - `handle`
 - `id`
@@ -42,6 +42,7 @@ watch/Shorts 페이지 YouTube 댓글을 채널 식별자로 숨기는 사용자
 
 로컬 저장소:
 
+- `blocked_v3`
 - `blocked_v2`
 - `pair_meta_v1`
 - `app_settings_v1`
@@ -200,8 +201,9 @@ API 설정:
 
 참고:
 
-- `blocked_v2`가 없을 때만 레거시 `blockedHandles`, `blockedHandles_v1`을 이전합니다. 규칙이나 동기화 기록이 잘못됐거나 알 수 없는 버전이면 원본을 보존하고 쓰기를 차단합니다. 저장소를 복구하거나 해당 형식을 지원하는 스크립트로 읽기 전에는 차단 목록을 사용할 수 없습니다. 이후 삭제/전체 초기화 시 레거시 항목을 복원하지 않습니다.
-- 탭 간 `blocked_v2` 변경에 선택적 항목별 revision, tombstone, clear revision 저장. 동시 추가 병합. 추가/삭제/전체 초기화 충돌은 높은 revision 기준, echo write 없이 수렴.
+- `blocked_v3`에 차단 목록을 저장합니다. 유효한 v2 목록을 먼저 이전하며 v2와 v3가 모두 없을 때만 이전 핸들 저장소를 읽습니다. 잘못된 원본은 보존하고 쓰기를 차단합니다.
+- 새 스크립트는 변경 알림을 받으면 두 저장본을 다시 읽습니다. 규칙과 삭제 기록을 보존하면서 이전 탭용 v2를 동기화합니다.
+- 동기화가 중단되면 YouTube를 새로고침해 재시도하세요. 스크립트는 대기 중인 페어 변경을 보존하고 두 저장소를 확인하는 동안 추가 편집을 막습니다. 충돌이 계속되면 이전 스크립트 탭을 닫으세요. Tampermonkey는 여러 저장값을 조건부로 함께 기록할 수 없어 동시 쓰기 경합이 남습니다.
 - 탭 간 `pair_meta_v1` 변경은 handle별 revision과 삭제 tombstone을 저장. 전체 초기화는 clear 시점보다 오래된 pair를 숨기고 이후 추가는 유지. UCID 감지는 revision 순서, 검사 시각과 알림 dismiss 시각은 더 큰 timestamp가 승리하여 뒤로 가지 않음. 같은 remote 전달은 멱등 처리.
 - 기본 `app_settings_v1.dislikeMode`: `none`.
 - 기본 `app_settings_v1.commentBlockMode`: `hide`.
@@ -411,6 +413,7 @@ Pair 결과:
 
 다른 탭에서 다음 Tampermonkey 값 변경 시 로컬 상태 갱신:
 
+- `blocked_v3`
 - `blocked_v2`
 - `pair_meta_v1`
 - `youtube_data_api_v3_config`

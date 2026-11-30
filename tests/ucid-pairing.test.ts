@@ -330,14 +330,14 @@ test('queued creation skips a pair completed by an earlier request', async () =>
 	assert.equal(calls, 1);
 });
 
-test('failed pair rename rolls back only its rules and can retry', async () => {
+test('failed pair rename planning preserves rules and can retry', async () => {
 	const { service, storage, pairs } = setup();
 	const events: Array<{ message: string; detail: any }> = [];
 	service.logger = { warn: (message: string, detail: any) => events.push({ message, detail }) };
 	storage.addHandle('@alpha'); storage.addId(UCID); pairs.upsertPair(storedPair());
 	service.resolveUcidToHandle = async () => ({ ucid: UCID, handle: '@latest', source: 'page' });
 	const replacePair = pairs.replacePair.bind(pairs);
-	pairs.replacePair = () => { storage.addHandle('@unrelated'); return { ok: false, error: new Error('pair write failed') }; };
+	pairs.replacePair = () => ({ ok: false, error: new Error('pair planning failed') });
 	const first = await service.updatePairsForHandles(['@alpha']);
 	assert.equal(first.refreshed, 0);
 	assert.equal(first.items[0].direction, 'ucid-to-handle');
@@ -347,13 +347,12 @@ test('failed pair rename rolls back only its rules and can retry', async () => {
 	assert.equal(failure?.detail.direction, 'ucid-to-handle');
 	assert.ok(first.persistenceFailures >= 1);
 	assert.ok(storage.all().some((item: any) => item.value === '@alpha'));
-	assert.ok(storage.all().some((item: any) => item.value === '@unrelated'));
 	assert.equal(storage.all().some((item: any) => item.value === '@latest'), false);
 	pairs.replacePair = replacePair;
 	assert.equal((await service.updatePairsForHandles(['@alpha'])).refreshed, 1);
 });
 
-test('failed pair rename respects a newer clear and a new rule from another tab', async () => {
+test('failed pair rename resumes on restart and serializes other tabs', async () => {
 	const shared = new Map<string, unknown>();
 	const access = {
 		gmGetValue: (key: string, fallback: unknown) => shared.has(key) ? structuredClone(shared.get(key)) : fallback,
@@ -364,14 +363,17 @@ test('failed pair rename respects a newer clear and a new rule from another tab'
 	storage.addId(UCID);
 	pairs.upsertPair(storedPair());
 	service.resolveUcidToHandle = async () => ({ ucid: UCID, handle: '@latest', source: 'page' });
-	const { storage: peer } = setup(access);
+	const { storage: peer, context: peerContext } = setup(access);
+	peerContext.GM_setValue = (key: string, value: unknown) => {
+		if (key === 'pair_meta_v1') throw new Error('pair metadata rejected');
+		access.gmSetValue(key, value);
+	};
 	let rejected = false;
 	context.GM_setValue = (key: string, value: unknown) => {
 		if (key !== 'pair_meta_v1' || rejected) return access.gmSetValue(key, value);
 		rejected = true;
-		peer.refreshFromStorage();
-		peer.clear();
-		peer.addHandle('@new');
+		assert.equal(peer.clear(), false);
+		assert.equal(peer.addHandle('@new'), false);
 		throw new Error('pair metadata rejected');
 	};
 
@@ -380,9 +382,9 @@ test('failed pair rename respects a newer clear and a new rule from another tab'
 	assert.equal(rejected, true);
 	assert.equal(stats.refreshed, 0);
 	assert.equal(stats.persistenceFailures, 1);
-	assert.deepEqual(Array.from(storage.all(), (item: any) => item.value), ['@new']);
+	assert.deepEqual(Array.from(storage.all(), (item: any) => item.value).sort(), ['@latest', UCID]);
 	const { storage: reloaded } = setup(access);
-	assert.deepEqual(Array.from(reloaded.all(), (item: any) => item.value), ['@new']);
+	assert.deepEqual(Array.from(reloaded.all(), (item: any) => item.value).sort(), ['@latest', UCID]);
 });
 
 test('update without a stored UCID reports its creation direction on failure', async () => {

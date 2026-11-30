@@ -471,7 +471,10 @@ test('regex auto-add saves precise matches as one work-batch update and retries 
 	storage.addRegex('^@promo');
 	const originalSet = storage._setGM.bind(storage);
 	let writes = 0;
-	storage._setGM = (...args: any[]) => ++writes > 1 && originalSet(...args);
+	storage._setGM = (key: string, value: any) => {
+		if (key === 'blocked_v3' && value.bridge.pending && ++writes === 1) return false;
+		return originalSet(key, value);
+	};
 	const hider = new api.CommentHider(storage, new api.PairMetaStorage(settings), settings);
 	const host = document.createElement('div');
 	for (let i = 0; i < 12; i++) host.append(createBlockedComment(document, '@promo' + i).comment);
@@ -501,7 +504,10 @@ test('new regex handles can hide case variants in the same batch after a success
 	storage.addRegex('^@promo');
 	const originalSet = storage._setGM.bind(storage);
 	let writes = 0;
-	storage._setGM = (...args: any[]) => ++writes > 1 && originalSet(...args);
+	storage._setGM = (key: string, value: any) => {
+		if (key === 'blocked_v3' && value.bridge.pending && ++writes === 1) return false;
+		return originalSet(key, value);
+	};
 	const hider = new api.CommentHider(storage, new api.PairMetaStorage(settings), settings);
 	const host = document.createElement('div');
 	const firstAlias = createBlockedComment(document, '@PROMO').comment;

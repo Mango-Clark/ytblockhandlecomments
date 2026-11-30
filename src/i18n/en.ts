@@ -59,6 +59,7 @@ import type { I18nMessages } from '../02-utils-i18n.ts';
 			confirmResetSettings: "Reset all app settings to defaults, including display, matching, keyword rules and actions, logging, and channel lookup? The block list, UCID pairs, saved API key, and saved logs are kept.",
 			settingsReset: 'Settings reset',
 			storageSaveFailed: 'Could not save the change. Check Tampermonkey storage permissions or quota, then retry.',
+			storageSyncIncomplete: "Block-list synchronization is incomplete. Reload YouTube to retry. If it persists, close older script tabs and check Tampermonkey storage.",
 			storageDataInvalid: "Block-list data is invalid or from an unsupported version. The original is preserved and blocking is unavailable. Check the script version or repair Tampermonkey storage before restoring a backup.",
 			storageReadFailed: 'Could not read saved data. Reload the page after checking Tampermonkey storage permissions; changes are blocked until the data can be read.',
 			operationFailed: (message) => `Operation failed. Retry after checking the error: ${message}`,

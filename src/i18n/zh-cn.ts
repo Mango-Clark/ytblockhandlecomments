@@ -55,6 +55,7 @@ export const I18N_ZH_CN: I18nBundle = {
 	"confirmResetSettings": "将所有应用设置恢复为默认值，包括显示、匹配、关键词规则和操作、日志记录及频道查询？屏蔽列表、UCID 配对、已保存的 API 密钥和日志会保留。",
 	"settingsReset": "设置已重置",
 	"storageSaveFailed": "无法保存更改。请检查Tampermonkey存储权限或配额后重试。",
+	storageSyncIncomplete: "屏蔽列表尚未同步完成。请刷新 YouTube 重试。如果问题持续，请关闭运行旧脚本的标签页并检查 Tampermonkey 存储。",
 	storageDataInvalid: "屏蔽列表无效或版本不受支持。原始数据已保留，但屏蔽功能不可用。请检查脚本版本，或修复 Tampermonkey 存储后恢复备份。",
 	"storageReadFailed": "无法读取保存的数据。请检查Tampermonkey存储权限后刷新页面；读取成功前无法修改。",
 	"operationFailed": (message) => `操作失败。检查错误后重试：${message}`,

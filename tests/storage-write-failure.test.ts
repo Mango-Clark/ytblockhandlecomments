@@ -314,7 +314,7 @@ test('pair metadata is unchanged when the block-list deletion is rejected', () =
 	const write = context.GM_setValue;
 	let pairWrites = 0;
 	context.GM_setValue = (key: string, value: any) => {
-		if (key === 'blocked_v2') throw new Error('quota exceeded');
+		if (key === 'blocked_v3') throw new Error('quota exceeded');
 		if (key === 'pair_meta_v1') pairWrites += 1;
 		write(key, value);
 	};
@@ -325,7 +325,7 @@ test('pair metadata is unchanged when the block-list deletion is rejected', () =
 	assert.equal(pairWrites, 0);
 });
 
-test('single, bulk, and full deletion preserve rules when pair storage rejects a write', () => {
+test('single, bulk, and full deletion recover the pair journal after a write failure', () => {
 	for (const operation of ['remove', 'bulk', 'clear']) {
 		const { api, context, gmStore } = loadUserscript();
 		const app = new api.App();
@@ -345,55 +345,45 @@ test('single, bulk, and full deletion preserve rules when pair storage rejects a
 			: operation === 'bulk' ? app.removeEntries(app.storage.all()) : app.removeHandleRule('@Alpha');
 
 		assert.equal(remove(), false, operation);
-		assert.deepEqual(Array.from(app.storage.allStoredRules(), (item: any) => item.value), ['@Alpha', '@alpha', uid], operation);
-		assert.equal(app.pairStore.allPairs().length, 1, operation);
-		const { api: reopened } = loadUserscript({ gmStore: { blocked_v2: gmStore.get('blocked_v2') } });
-		assert.deepEqual(Array.from(new reopened.StorageV2(new reopened.AppSettingsStorage()).allStoredRules(), (item: any) => item.value), ['@Alpha', '@alpha', uid], operation);
-
-		context.GM_setValue = write;
-		assert.equal(remove(), true, operation);
 		assert.equal(app.storage.allStoredRules().length, 0, operation);
-		assert.equal(app.pairStore.allPairs().length, 0, operation);
+		assert.equal(app.pairStore.allPairs().length, 1, operation);
+		assert.ok((gmStore.get('blocked_v3') as any).bridge.operation, operation);
+		const { api: reopened, gmStore: reloadedStore } = loadUserscript({ gmStore: Object.fromEntries(gmStore) });
+		const reloaded = new reopened.App();
+		assert.equal(reloaded.storage.allStoredRules().length, 0, operation);
+		assert.equal(reloaded.pairStore.allPairs().length, 0, operation);
+		assert.equal((reloadedStore.get('blocked_v3') as any).bridge.operation, null, operation);
 	}
 });
 
-test('recovering a failed paired deletion preserves subsequent writes from another tab', () => {
-	for (const operation of ['bulk', 'clear', 'clear-then-peer-clear']) {
-		const shared = new Map<string, unknown>();
-		const access = {
-			gmGetValue: (key: string, fallback: unknown) => shared.has(key) ? structuredClone(shared.get(key)) : fallback,
-			gmSetValue: (key: string, value: unknown) => shared.set(key, structuredClone(value))
-		};
-		const { api, context } = loadUserscript(access);
-		const app = new api.App();
-		const ucid = 'UC1234567890';
-		app.storage.addHandle('@alpha');
-		app.storage.addHandle('@keep');
-		app.storage.addId(ucid);
-		app.pairStore.upsertPair({ handle: '@alpha', ucid, status: 'verified', verifiedAt: Date.now() });
-		const { api: peerApi } = loadUserscript(access);
-		const peer = new peerApi.StorageV2(new peerApi.AppSettingsStorage());
-		context.GM_setValue = (key: string, value: unknown) => {
-			if (key !== 'pair_meta_v1') return access.gmSetValue(key, value);
-			peer.refreshFromStorage();
-			if (operation === 'clear-then-peer-clear') {
-				peer.addHandle('@temporary');
-				peer.clear();
-			}
-			peer.addHandle('@peer');
-			throw new Error('pair metadata rejected');
-		};
-
-		const result = operation === 'bulk'
-			? app.removeEntries([{ type: 'handle', value: '@alpha' }])
-			: app.clearAllEntries();
-
-		assert.equal(result, false, operation);
-		const expected = operation === 'clear-then-peer-clear' ? ['@peer'] : ['@alpha', '@keep', '@peer', ucid].sort();
-		assert.deepEqual(Array.from(app.storage.all(), (item: any) => item.value).sort(), expected, operation);
-		assert.equal(peer.refreshFromStorage(), true, operation);
-		assert.deepEqual(Array.from(peer.all(), (item: any) => item.value).sort(), expected, operation);
-	}
+test('pending paired deletion blocks unrelated rule writes in another tab', () => {
+	const shared = new Map<string, unknown>();
+	const access = {
+		gmGetValue: (key: string, fallback: unknown) => shared.has(key) ? structuredClone(shared.get(key)) : fallback,
+		gmSetValue: (key: string, value: unknown) => shared.set(key, structuredClone(value))
+	};
+	const { api, context } = loadUserscript(access);
+	const app = new api.App();
+	const ucid = 'UC1234567890';
+	app.storage.addHandle('@alpha');
+	app.storage.addHandle('@keep');
+	app.storage.addId(ucid);
+	app.pairStore.upsertPair({ handle: '@alpha', ucid, status: 'verified', verifiedAt: Date.now() });
+	const { api: peerApi } = loadUserscript(access);
+	const peer = new peerApi.StorageV2(new peerApi.AppSettingsStorage());
+	context.GM_setValue = (key: string, value: unknown) => {
+		if (key !== 'pair_meta_v1') return access.gmSetValue(key, value);
+		assert.equal(peer.addHandle('@peer'), false);
+		assert.equal(peer.clear(), false);
+		throw new Error('pair metadata rejected');
+	};
+	assert.equal(app.removeHandleRule('@alpha'), false);
+	assert.deepEqual(Array.from(app.storage.all(), (item: any) => item.value), ['@keep']);
+	assert.equal(peer.hasPendingProjection(), true);
+	context.GM_setValue = access.gmSetValue;
+	assert.equal(app.storage.refreshFromStorage(), true);
+	assert.equal(peer.refreshFromStorage(), true);
+	assert.equal(peer.addHandle('@peer'), true);
 });
 
 test('pair updates report metadata persistence failures without success counts', async () => {
@@ -428,15 +418,19 @@ test('pair updates report failed check timestamp persistence', async () => {
 	assert.equal(pairStore.getPair('@alpha')?.ucid, 'UC1234567890');
 });
 
-test('pair updates roll back metadata when the UCID block write fails', async () => {
-	const { api } = loadUserscript();
+test('pair updates leave metadata unchanged when the v3 commit fails', async () => {
+	const { api, context } = loadUserscript();
 	const settings = new api.AppSettingsStorage();
 	const storage = new api.StorageV2(settings);
 	const pairStore = new api.PairMetaStorage(settings);
 	const service = new api.PairService(storage, pairStore, new api.ApiConfigStorage(), settings);
 	storage.addHandle('@alpha');
 	service.resolveHandleToUcid = async () => ({ ucid: 'UC1234567890', source: 'test' });
-	storage.setAllResult = () => ({ ok: false, value: storage.all(), error: new Error('quota exceeded') });
+	const write = context.GM_setValue;
+	context.GM_setValue = (key: string, value: unknown) => {
+		if (key === 'blocked_v3') throw new Error('quota exceeded');
+		write(key, value);
+	};
 
 	const stats = await service.createPairsForHandles(['@alpha']);
 	assert.equal(stats.created, 0);
@@ -445,22 +439,6 @@ test('pair updates roll back metadata when the UCID block write fails', async ()
 	assert.equal(pairStore.getPair('@alpha'), null);
 });
 
-test('pair updates report rollback persistence failures', async () => {
-	const { api } = loadUserscript();
-	const settings = new api.AppSettingsStorage();
-	const storage = new api.StorageV2(settings);
-	const pairStore = new api.PairMetaStorage(settings);
-	const service = new api.PairService(storage, pairStore, new api.ApiConfigStorage(), settings);
-	storage.addHandle('@alpha');
-	service.resolveHandleToUcid = async () => ({ ucid: 'UC1234567890', source: 'test' });
-	pairStore.replacePair = () => ({ ok: false, value: pairStore.getState(), error: new Error('rollback quota exceeded') });
-
-	storage.restoreTouchedItems = () => ({ ok: false, error: new Error('rollback failed') });
-	const stats = await service.createPairsForHandles(['@alpha']);
-	assert.equal(stats.created, 0);
-	assert.ok((stats.persistenceFailures || 0) >= 2);
-	assert.equal(pairStore.getPair('@alpha'), null);
-});
 
 test('pair updates can retry after a transient metadata write failure', async () => {
 	const { api } = loadUserscript();
@@ -694,9 +672,12 @@ test('revision clock exhaustion rejects edits rather than reusing a revision', (
 	const raw = { version: 2, items: [{ type: 'handle', value: '@old' }], sync: { clock: Number.MAX_SAFE_INTEGER - 1, entries: { 'h:@old': { revision: { clock: Number.MAX_SAFE_INTEGER - 1, writer: 'w' }, item: { type: 'handle', value: '@old' } } } } };
 	const { api, gmStore } = loadUserscript({ gmStore: { blocked_v2: raw } });
 	const storage = new api.StorageV2(new api.AppSettingsStorage());
+	const migratedV2 = JSON.stringify(gmStore.get('blocked_v2'));
+	const migratedV3 = JSON.stringify(gmStore.get('blocked_v3'));
 	assert.equal(storage.remove({ type: 'handle', value: '@old' }), false);
 	assert.ok(storage.getLastSaveError());
-	assert.deepEqual(gmStore.get('blocked_v2'), raw);
+	assert.equal(JSON.stringify(gmStore.get('blocked_v2')), migratedV2);
+	assert.equal(JSON.stringify(gmStore.get('blocked_v3')), migratedV3);
 });
 
 test('ambiguous case-folded tombstones block migration without resurrecting rules', () => {

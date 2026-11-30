@@ -1,10 +1,15 @@
+import { pairJournalTarget, preparePairOperation, recoverPairOperation } from './04f-storage-v3-pairs.ts';
+import type { PairMetaStorage } from './05-pair-meta-storage.ts';
+import type { JournalOperation } from './04b-storage-v3-journal.ts';
 import { isValidLegacyHandles, isValidStoredRule, isValidV1Snapshot, isValidV2Snapshot } from './04a-storage-validation.ts';
+import { isValidV3Snapshot, type V3Snapshot } from './04c-storage-v3-schema.ts';
+import { projectV2, recoverV3Projection, type V3BridgeIO, type V3BridgeResult } from './04d-storage-v3-bridge.ts';
+import { initializeV3 } from './04e-storage-v3-initialize.ts';
 import { GMBackedStore } from './03a-gm-backed-store.ts';
 import {
 	getHandleCompareKey,
 	getItemKey,
 	isChannelId,
-	isNonNull,
 	sanitizeHandle,
 	validateRegexSpec,
 	type BlockItem,
@@ -13,16 +18,16 @@ import {
 } from './02-utils-i18n.ts';
 
 type RuleRevision = { clock: number; writer: string };
-type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 
 	/* ----------------------------------------------------------
 	 * 3. Storage V2 (id/handle/regex) + migration
 	 * ---------------------------------------------------------- */
 	export class StorageV2 extends GMBackedStore {
 		declare settings: SettingsLike;
-		declare KEY_LEGACY: string;
-		declare KEY_V1: string;
-		declare KEY_V2: string;
+		readonly KEY_V3 = 'blocked_v3';
+		private _loadedV3: V3Snapshot | null = null;
+		private _projectionStatus: V3BridgeResult['status'] = 'committed';
+		private _pairStore?: PairMetaStorage;
 		declare _writerId: string;
 		declare _clock: number;
 		declare _revision: number;
@@ -34,9 +39,6 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 		constructor(settings: SettingsLike) {
 			super();
 			this.settings = settings;
-			this.KEY_LEGACY = 'blockedHandles';
-			this.KEY_V1 = 'blockedHandles_v1';
-			this.KEY_V2 = 'blocked_v2';
 			this._writerId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 			this._lastSaveError = null;
 			this._clock = 0;
@@ -50,20 +52,6 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 		getReadStatus() {
 			const status = super.getReadStatus();
 			return { ...status, ok: status.ok && status.invalid.length === 0 };
-		}
-		_loadLegacy(raw = this._getGM<unknown>(this.KEY_LEGACY, [])) {
-			let handles: any[] = [];
-			if (Array.isArray(raw)) handles = raw;
-			else if (typeof raw === 'string') handles = raw.split(/\s*[,\n]\s*/);
-			return handles.map(sanitizeHandle).filter(isNonNull).map((h: string) => ({ type: 'handle', value: h }));
-		}
-		_loadV1(v = this._getGM<any>(this.KEY_V1, null)) {
-			if (!v || typeof v !== 'object' || v.version !== 1 || !Array.isArray(v.handles)) return [];
-			return v.handles.map(sanitizeHandle).filter(isNonNull).map((h: string) => ({ type: 'handle', value: h }));
-		}
-		_loadV2(v = this._getGM<any>(this.KEY_V2, null)) {
-			if (!v || typeof v !== 'object' || v.version !== 2 || !Array.isArray(v.items)) return [];
-			return v.items.filter((it: any) => it && typeof it.value === 'string' && ['id', 'handle', 'regex'].includes(it.type));
 		}
 		_isCaseSensitive() { return !!this.settings?.isHandleCaseSensitive?.(); }
 		_comparisonKey(item: BlockItem, caseSensitive = this._isCaseSensitive()) {
@@ -116,10 +104,11 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 		}
 		_snapshot() {
 			return {
-				version: 2,
+				version: 3 as const,
 				updatedAt: Date.now(),
-				items: this._items,
-				sync: { clock: this._clock, clear: this._clearRevision, entries: this._entries }
+				items: this._activeItems(),
+				bridge: { legacyComplete: true as const, pending: true, operation: null },
+				sync: { clock: this._clock, clear: this._clearRevision, entries: { ...this._entries } }
 			};
 		}
 		_activeItems(): BlockItem[] {
@@ -160,22 +149,138 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 			}
 			return unique;
 		}
-		_validateWritableV2(): boolean {
-			if (!this.getReadStatus().ok) return false;
-			const current = this._readGM<any>(this.KEY_V2, null);
-			if (current.status === 'present' && !isValidV2Snapshot(current.value)) this._markGMReadInvalid(this.KEY_V2, current.value);
-			if (!this.getReadStatus().ok) { this._lastSaveError = new Error('Block-list storage could not be read'); return false; }
+		_v3IO(): V3BridgeIO {
+			return {
+				read: key => {
+					const result = this._readGM<unknown>(key, undefined);
+					if (result.status === 'failed') throw result.error;
+					const validator = key === this.KEY_V3 ? isValidV3Snapshot : key === 'blocked_v2' ? isValidV2Snapshot
+						: key === 'blockedHandles_v1' ? isValidV1Snapshot : isValidLegacyHandles;
+					if (result.status === 'present' && !validator(result.value)) this._markGMReadInvalid(key);
+					return result.value;
+				},
+				write: (key, value) => {
+					if (!this._setGM(key, value)) throw this.getLastSaveError();
+				}
+			};
+		}
+		hasPendingProjection() { return this._projectionStatus === 'pending' || this._projectionStatus === 'conflict'; }
+		getSynchronizationStatus() { return this._projectionStatus; }
+		_loadCurrentV3(accept?: (value: V3Snapshot) => boolean): boolean {
+			const io = this._v3IO();
+			const prepared = initializeV3(io);
+			const projection = prepared.status === 'pending' ? this._recoverV3(io) : prepared;
+			const result = this._readGM<unknown>(this.KEY_V3, undefined);
+			const raw = result.value;
+			if (result.status === 'present' && !isValidV3Snapshot(raw)) this._markGMReadInvalid(this.KEY_V3);
+			this._projectionStatus = projection.status;
+			this._lastSaveError = projection.status !== 'committed' ? projection.error || new Error('Block-list synchronization incomplete') : null;
+			if (!isValidV3Snapshot(raw) || (accept && !accept(raw))) return false;
+			if (JSON.stringify(raw) === JSON.stringify(this._loadedV3)) return projection.status === 'committed';
+			const before = this._items;
+			this._hydrateSync(raw, raw.items);
+			this._rebuildItems();
+			this._loadedV3 = raw;
+			if (!this._arraysEqual(before, this._items)) this._revision += 1;
+			return projection.status === 'committed';
+		}
+		attachPairStore(store: PairMetaStorage) {
+			this._pairStore = store;
+			if (this._loadedV3?.bridge.operation) this._loadCurrentV3();
+		}
+		_recoverV3(io: V3BridgeIO) {
+			const projection = recoverV3Projection(io);
+			const pairStore = this._pairStore;
+			if (!pairStore || projection.status !== 'pending' || projection.error) return projection;
+			try {
+				const snapshot = io.read(this.KEY_V3);
+				if (!isValidV3Snapshot(snapshot) || !snapshot.bridge.operation) return projection;
+				const matching = () => JSON.stringify(io.read('blocked_v2')) === JSON.stringify(projectV2(snapshot))
+					&& JSON.stringify(io.read(this.KEY_V3)) === JSON.stringify(snapshot);
+				if (!matching()) return { status: 'conflict' as const };
+				const current = pairStore.readJournalState();
+				const decision = recoverPairOperation(snapshot, current.snapshot, this._isCaseSensitive());
+				if (decision.status === 'conflict' || !matching()) return { status: 'conflict' as const };
+				if (decision.status === 'apply' && !pairStore.writeJournalTarget(pairJournalTarget(snapshot.bridge.operation), current.raw)) {
+					return { status: 'pending' as const, error: pairStore.getLastSaveError() };
+				}
+				if (!matching()) return { status: 'conflict' as const };
+				const applied = pairStore.readJournalState();
+				if (recoverPairOperation(snapshot, applied.snapshot, this._isCaseSensitive()).status !== 'complete') return { status: 'conflict' as const };
+				let confirmed = snapshot;
+				if (snapshot.bridge.operation.phase === 'prepared') {
+					if (!matching()) return { status: 'conflict' as const };
+					confirmed = { ...snapshot, bridge: { ...snapshot.bridge, operation: { ...snapshot.bridge.operation, phase: 'pairs-applied' } } };
+					io.write(this.KEY_V3, confirmed);
+				}
+				if (JSON.stringify(io.read('blocked_v2')) !== JSON.stringify(projectV2(confirmed))
+					|| JSON.stringify(io.read(this.KEY_V3)) !== JSON.stringify(confirmed)
+					|| recoverPairOperation(confirmed, pairStore.readJournalState().snapshot, this._isCaseSensitive()).status !== 'complete') {
+					return { status: 'conflict' as const };
+				}
+				// Tampermonkey provides no conditional write across the rule and pair keys.
+				if (JSON.stringify(io.read(this.KEY_V3)) !== JSON.stringify(confirmed)) return { status: 'conflict' as const };
+				const acknowledged = { ...confirmed, bridge: { ...confirmed.bridge, pending: false, operation: null } };
+				io.write(this.KEY_V3, acknowledged);
+				if (JSON.stringify(io.read(this.KEY_V3)) !== JSON.stringify(acknowledged)) return { status: 'conflict' as const };
+				return { status: 'committed' as const };
+			} catch (error) { return { status: 'pending' as const, error }; }
+		}
+		saveWithPairs(items: BlockItem[], kind: JournalOperation['kind'], change: () => PersistenceResult<unknown>, preserveVariants = false): PersistenceResult<BlockItem[]> {
+			const store = this._pairStore;
+			if (!store) return { ok: false, value: this.all(), error: new Error('Pair store unavailable') };
+			this._saveRules(items, preserveVariants, target => {
+				const expected = store.journalSnapshot();
+				const before = store.readJournalState().snapshot;
+				if (JSON.stringify(expected) !== JSON.stringify(before)) throw new Error('Pair metadata changed in another tab');
+				return preparePairOperation(this._loadedV3!, target, before, store.previewPairWrite(change), kind, this._isCaseSensitive());
+			}, kind === 'clear');
+			return { ok: !this.getLastSaveError(), value: this.all(), error: this.getLastSaveError() };
+		}
+		_validateWritableV3(): boolean {
+			const previous = this._loadedV3;
+			if (!this._loadCurrentV3() || !this.getReadStatus().ok) return false;
+			// Callers may have constructed their replacement against a stale view.
+			if (previous && JSON.stringify(previous.sync) !== JSON.stringify(this._loadedV3?.sync)) {
+				this._lastSaveError = new Error('Block list changed in another tab');
+				return false;
+			}
 			return true;
 		}
-		_saveV2(items: any[], preserveCaseVariants = false): BlockItem[] {
+		_commitV3(next: V3Snapshot): boolean {
+			const io = this._v3IO();
+			try {
+				if (!this._loadedV3 || JSON.stringify(io.read(this.KEY_V3)) !== JSON.stringify(this._loadedV3)
+					|| JSON.stringify(io.read('blocked_v2')) !== JSON.stringify(projectV2(this._loadedV3))) throw new Error('Block-list storage changed before commit');
+				const before = JSON.stringify(this._loadedV3);
+				if (JSON.stringify(io.read(this.KEY_V3)) !== before) throw new Error('Block list changed in another tab');
+				if (!isValidV3Snapshot(next)) throw new Error('Invalid v3 snapshot');
+				io.write(this.KEY_V3, next);
+			} catch (error) {
+				this._lastSaveError = error;
+			}
+			const stored = this._readGM<unknown>(this.KEY_V3, undefined);
+			if (JSON.stringify(stored.value) !== JSON.stringify(next)) {
+				if (stored.status === 'failed') this._projectionStatus = 'pending';
+				this._lastSaveError ||= new Error('Unable to verify block-list commit');
+				return false;
+			}
+			const projection = this._recoverV3(io);
+			this._projectionStatus = projection.status;
+			this._lastSaveError = projection.status !== 'committed' ? projection.error || new Error('Block-list synchronization incomplete') : null;
+			const head = this._readGM<unknown>(this.KEY_V3, undefined).value;
+			this._loadedV3 = isValidV3Snapshot(head) && JSON.stringify(head.sync) === JSON.stringify(next.sync) ? head : next;
+			return true;
+		}
+		_saveRules(items: any[], preserveCaseVariants = false, preparePair?: (snapshot: V3Snapshot) => JournalOperation, clearPairs = false): BlockItem[] {
 			if (!Array.isArray(items) || !items.every(isValidStoredRule)) { this._lastSaveError = new Error('Invalid block-list rule'); return this._items?.slice() || []; }
-			if (!this._validateWritableV2()) return this._items?.slice() || [];
+			if (!this._validateWritableV3()) return this._items?.slice() || [];
 			this._refreshMatching();
 			const caseSensitive = preserveCaseVariants || this._isCaseSensitive();
 			const unique = this._normalizeItems(items, caseSensitive);
 			const previousItems = Array.isArray(this._items) ? this._items : [];
 			const previousRules = preserveCaseVariants ? this.allStoredRules() : previousItems;
-			if (this._arraysEqual(previousRules, unique)) return unique;
+			if (!preparePair && this._arraysEqual(previousRules, unique)) return unique;
 			// Entries are replaced, never mutated: retain only touched entries for rollback.
 			const previousEntries = new Map<string, any>();
 			const previousClearRevision = this._clearRevision;
@@ -186,14 +291,15 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 			let revision: RuleRevision;
 			try { revision = this._nextRevision(); } catch (error) { this._lastSaveError = error; return previousRules.slice(); }
 			this._clock = revision.clock;
-			if (!unique.length && previous.size) this._clearRevision = revision;
+			const clear = !unique.length && previous.size && (!preparePair || clearPairs);
+			if (clear) this._clearRevision = revision;
 			for (const [key, item] of next) {
 				if (key && !previous.has(key)) {
 					previousEntries.set(key, this._entries[key]);
 					this._entries[key] = { revision, deleted: false, item };
 				}
 			}
-			if (unique.length) {
+			if (!clear) {
 				for (const [key, entry] of Object.entries(this._entries)) {
 					if (!entry.item || entry.deleted || next.has(key) || this._compareRevision(entry.revision, this._clearRevision) <= 0) continue;
 					if (!previous.has(key) && nextComparisonKeys.has(this._comparisonKey(entry.item, caseSensitive))) continue;
@@ -202,7 +308,13 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 				}
 			}
 			this._items = preserveCaseVariants ? this._normalizeItems(unique) : unique;
-			if (!this._setGM(this.KEY_V2, this._snapshot())) {
+			let committed = false;
+			try {
+				const snapshot: V3Snapshot = this._snapshot();
+				if (preparePair) snapshot.bridge.operation = preparePair(snapshot);
+				committed = this._commitV3(snapshot);
+			} catch (error) { this._lastSaveError = error; }
+			if (!committed) {
 				this._items = previousItems;
 				for (const [key, entry] of previousEntries) {
 					if (entry === undefined) delete this._entries[key];
@@ -217,38 +329,10 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 		}
 
 		setAllLocal(items: any[]) { this._items = this._normalizeItems(items); this._revision += 1; return this.all(); }
-		mergeRemote(raw: any) {
-			if (!this.getReadStatus().ok) return false;
-			if (!isValidV2Snapshot(raw)) { this._validateWritableV2(); return false; }
-			if (!this._validateWritableV2()) return false;
-			this._refreshMatching();
-			const localEntries = this._entries;
-			const localClear = this._clearRevision;
-			const localItems = this._items;
-			const localClock = this._clock;
-			const remoteItems = this._normalizeItems(raw.items, true);
-			this._hydrateSync(raw, remoteItems);
-			const remoteEntries = this._entries;
-			const remoteClear = this._clearRevision;
-			this._entries = { ...remoteEntries };
-			this._clearRevision = this._compareRevision(localClear, remoteClear) > 0 ? localClear : remoteClear;
-			for (const [key, local] of Object.entries(localEntries) as any[]) {
-				const remote = this._entries[key];
-				if (!remote || this._compareRevision(local.revision, remote.revision) > 0) this._entries[key] = local;
-			}
-			for (const entry of Object.values(this._entries) as any[]) this._clock = Math.max(this._clock, Number(entry.revision?.clock) || 0);
-			this._rebuildItems();
-			const changed = this._compareRevision(localClear, remoteClear) > 0 || Object.keys(localEntries).some(key => !remoteEntries[key] || this._compareRevision(localEntries[key].revision, remoteEntries[key].revision) > 0);
-			if (changed && (!this._validateWritableV2() || !this._setGM(this.KEY_V2, this._snapshot()))) {
-				this._entries = localEntries;
-				this._clearRevision = localClear;
-				this._items = localItems;
-				this._clock = localClock;
-				return false;
-			}
-			const itemsChanged = !this._arraysEqual(localItems, this._items);
-			if (itemsChanged) this._revision += 1;
-			return changed || itemsChanged;
+		mergeRemote() {
+			const revision = this._revision;
+			this._loadCurrentV3();
+			return revision !== this._revision;
 		}
 
 		_arraysEqual(a: BlockItem[], b: BlockItem[]) {
@@ -262,22 +346,9 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 			return true;
 		}
 		_init() {
-			const v2 = this._readGM<any>(this.KEY_V2, null);
-			const raw = v2.value;
-			if (v2.status === 'present' && isValidV2Snapshot(raw)) {
-				const items = this._normalizeItems(this._loadV2(raw), true);
-				this._hydrateSync(raw, items);
-				this._rebuildItems();
-				return this._items;
-			}
-			if (v2.status === 'present') { this._markGMReadInvalid(this.KEY_V2, raw); return []; }
-			if (v2.status === 'failed') return [];
-			const v1 = this._readGM<any>(this.KEY_V1, null);
-			const legacy = this._readGM<unknown>(this.KEY_LEGACY, []);
-			if (v1.status === 'present' && !isValidV1Snapshot(v1.value)) { this._markGMReadInvalid(this.KEY_V1, v1.value); return []; }
-			if (legacy.status === 'present' && !isValidLegacyHandles(legacy.value)) { this._markGMReadInvalid(this.KEY_LEGACY, legacy.value); return []; }
-			const migrated = this._saveV2([...this._loadV1(v1.value), ...this._loadLegacy(legacy.value)], true);
-			return this._normalizeItems(migrated);
+			this._items = [];
+			this._loadCurrentV3();
+			return this._items;
 		}
 		getHandleRuleRevision(handle: string): RuleRevision | null {
 			const entry = this._entries[`h:${handle}`];
@@ -287,7 +358,7 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 			return this._compareRevision(this.getHandleRuleRevision(handle), revision) === 0;
 		}
 		_rawHandleRuleMatches(raw: any, handle: string, revision: RuleRevision): boolean {
-			if (raw?.version !== 2 || !Array.isArray(raw.items)) return false;
+			if (raw?.version !== 3 || !Array.isArray(raw.items)) return false;
 			if (raw.sync?.clear && this._compareRevision(revision, this._normalizeRevision(raw.sync.clear)) <= 0) return false;
 			const key = `h:${handle}`;
 			let current = null;
@@ -315,54 +386,26 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 		}
 		all(): BlockItem[] { this._refreshMatching(); return this._items.slice(); }
 		allStoredRules(): BlockItem[] { return this._normalizeItems(this._activeItems(), true); }
-		restoreRules(items: BlockItem[]): boolean { return this._arraysEqual(this._saveV2(items, true), items); }
-		refreshFromStorage(accept?: (value: any) => boolean): boolean {
-			const result = this._readGM<any>(this.KEY_V2, null);
-			if (result.status === 'failed') return false;
-			if (result.status === 'present' && !isValidV2Snapshot(result.value)) { this._markGMReadInvalid(this.KEY_V2, result.value); return false; }
-			this._lastSaveError = null;
-			if (accept && !accept(result.value)) return false;
-			if (result.status === 'present') {
-				this.mergeRemote(result.value);
-			}
-			return !this.getLastSaveError();
+		restoreRules(items: BlockItem[]): boolean { return this._arraysEqual(this._saveRules(items, true), items); }
+		refreshFromStorage(accept?: (value: V3Snapshot) => boolean): boolean {
+			return this._loadCurrentV3(accept);
 		}
-		captureRuleChanges(previousItems: BlockItem[]): RuleChanges {
-			const before = new Set(previousItems.map(getItemKey));
-			const after = new Set(this.allStoredRules().map(getItemKey));
-			const entries = new Map<string, string>();
-			for (const key of new Set([...before, ...after])) {
-				if (key && before.has(key) !== after.has(key)) entries.set(key, JSON.stringify(this._entries[key]));
-			}
-			return { entries, clearRevision: JSON.stringify(this._clearRevision) };
-		}
-		restoreTouchedItems(previousItems: BlockItem[], { entries, clearRevision }: RuleChanges): PersistenceResult<BlockItem[]> {
-			if (!this.refreshFromStorage()) return { ok: false, value: this.all(), error: new Error('Unable to refresh block rules before rollback') };
-			if (JSON.stringify(this._clearRevision) !== clearRevision) return { ok: true, value: this.all() };
-			const keys = new Set(Array.from(entries).filter(([key, entry]) => JSON.stringify(this._entries[key]) === entry).map(([key]) => key));
-			const restored = this.restoreRules([
-				...this.allStoredRules().filter(item => !keys.has(getItemKey(item) || '')),
-				...previousItems.filter(item => keys.has(getItemKey(item) || ''))
-			]);
-			return { ok: restored, value: this.all(), error: this.getLastSaveError() };
-		}
-		setAll(items: any[]) { return this._saveV2(items); }
+		setAll(items: any[]) { return this._saveRules(items); }
 		setAllPreservingVariantsResult(items: any[]): PersistenceResult<BlockItem[]> {
 			if (!Array.isArray(items) || !items.every(isValidStoredRule)) return { ok: false, value: this.all(), error: new Error('Invalid block-list rule') };
 			if (!this.getReadStatus().ok) return { ok: false, value: this.all(), error: new Error('Block-list storage could not be read') };
 			const normalized = this._normalizeItems(items, true);
-			const saved = this._saveV2(normalized, true);
-			return { ok: this.getReadStatus().ok && this._arraysEqual(saved, normalized), value: this.all(), error: this.getLastSaveError() };
+			const saved = this._saveRules(normalized, true);
+			return { ok: this.getReadStatus().ok && !this.getLastSaveError() && this._arraysEqual(saved, normalized), value: this.all(), error: this.getLastSaveError() };
 		}
 		setAllResult(items: any[]): PersistenceResult<BlockItem[]> {
 			if (!Array.isArray(items) || !items.every(isValidStoredRule)) return { ok: false, value: this.all(), error: new Error('Invalid block-list rule') };
 			if (!this.getReadStatus().ok) return { ok: false, value: this.all(), error: new Error('Block-list storage could not be read') };
 			this._refreshMatching();
 			const normalized = this._normalizeItems(items);
-			const changed = !this._arraysEqual(this._items, normalized);
-			const value = this._saveV2(items);
+			const value = this._saveRules(items);
 			return {
-				ok: this.getReadStatus().ok && (!changed || this._arraysEqual(value, normalized)),
+				ok: this.getReadStatus().ok && !this.getLastSaveError() && this._arraysEqual(value, normalized),
 				value: this.all(),
 				error: this.getLastSaveError()
 			};
@@ -372,7 +415,7 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 			if (!v || !isValidStoredRule({ type: 'handle', value: v })) return false;
 			this._refreshMatching();
 			const before = this._items.length;
-			this._saveV2([...this._items, { type: 'handle', value: v }]);
+			this._saveRules([...this._items, { type: 'handle', value: v }]);
 			return this._items.length > before;
 		}
 		addId(id: any) {
@@ -391,7 +434,7 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 			if (!spec) return false;
 			this._refreshMatching();
 			const before = this._items.length;
-			this._saveV2([...this._items, { type: 'regex', value: spec.pattern, flags: spec.flags }]);
+			this._saveRules([...this._items, { type: 'regex', value: spec.pattern, flags: spec.flags }]);
 			return this._items.length > before;
 		}
 		remove(item: BlockItem) {

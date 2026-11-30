@@ -55,6 +55,7 @@ export const I18N_DE_DE: I18nBundle = {
 	"confirmResetSettings": "Alle App-Einstellungen auf die Standardwerte zurücksetzen, einschließlich Anzeige, Abgleich, Schlüsselwortregeln und -aktionen, Protokollierung und Kanalsuche? Sperrliste, UCID-Paare, gespeicherter API-Schlüssel und gespeicherte Protokolle bleiben erhalten.",
 	"settingsReset": "Einstellungen zurückgesetzt",
 	"storageSaveFailed": "Änderung konnte nicht gespeichert werden. Tampermonkey-Speicherrechte oder Kontingent prüfen und erneut versuchen.",
+	storageSyncIncomplete: "Die Synchronisierung der Sperrliste ist unvollständig. Laden Sie YouTube neu. Schließen Sie ältere Skript-Tabs und prüfen Sie den Tampermonkey-Speicher, falls das Problem bleibt.",
 	storageDataInvalid: "Die Sperrliste ist ungültig oder hat eine nicht unterstützte Version. Das Original bleibt erhalten; die Sperre ist nicht verfügbar. Skriptversion prüfen oder Tampermonkey-Speicher reparieren, bevor ein Backup wiederhergestellt wird.",
 	"storageReadFailed": "Gespeicherte Daten konnten nicht gelesen werden. Tampermonkey-Speicherrechte prüfen und Seite neu laden. Änderungen bleiben bis zum erfolgreichen Lesen gesperrt.",
 	"operationFailed": (message) => `Vorgang fehlgeschlagen. Fehler prüfen und erneut versuchen: ${message}`,

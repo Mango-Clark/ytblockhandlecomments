@@ -357,6 +357,7 @@ test('cross-tab listeners ignore local value changes', () => {
 
 	assert.deepEqual(Array.from(listeners.keys()), [
 		'blocked_v2',
+		'blocked_v3',
 		'pair_meta_v1',
 		'youtube_data_api_v3_config',
 		'app_settings_v1',
@@ -375,7 +376,7 @@ test('cross-tab listeners apply remote state before refreshing UI', () => {
 	const calls: string[] = [];
 	let pairMerges = 0;
 	const app = Object.assign(Object.create(api.App.prototype), {
-		storage: { mergeRemote: (value: any) => { calls.push(`blocked:${value.items[0].value}`); } },
+		storage: { mergeRemote: () => { calls.push('blocked:@remote'); return true; }, getReadStatus: () => ({ ok: true }), hasPendingProjection: () => false },
 		pairStore: { mergeRemote: (value: any) => { calls.push(`pairs:${value.pairs[0].handle}`); pairMerges += 1; return pairMerges === 1; } },
 		apiConfig: { setAllLocal: (value: any) => { calls.push(`api:${value.apiKey}`); } },
 		settings: { setAllLocal: (value: any) => { calls.push(`settings:${value.dislikeMode}`); } },

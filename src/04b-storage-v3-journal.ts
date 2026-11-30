@@ -11,6 +11,7 @@ export type JournalOperation = {
 	kind: 'remove' | 'clear' | 'rename' | 'import';
 	phase: 'prepared' | 'pairs-applied';
 	caseSensitive: boolean;
+	exactPairHandles?: true;
 	previousBlockClear: JournalRevision | null;
 	blockClear: JournalRevision | null;
 	pairClear: JournalRevision | null;
@@ -142,7 +143,7 @@ function samePair(left: PairRecord | null, right: PairRecord | null): boolean {
 export function isValidJournalOperation(value: any): value is JournalOperation {
 	if (!value || typeof value !== 'object' || Array.isArray(value) || value.version !== 1
 		|| typeof value.id !== 'string' || !value.id || !['remove', 'clear', 'rename', 'import'].includes(value.kind)
-		|| !['prepared', 'pairs-applied'].includes(value.phase) || typeof value.caseSensitive !== 'boolean'
+		|| !['prepared', 'pairs-applied'].includes(value.phase) || typeof value.caseSensitive !== 'boolean' || (value.exactPairHandles !== undefined && value.exactPairHandles !== true)
 		|| !(value.previousBlockClear === null || isRevision(value.previousBlockClear)) || !(value.blockClear === null || isRevision(value.blockClear)) || !(value.pairClear === null || isRevision(value.pairClear))
 		|| !(value.targetPairClear === null || isRevision(value.targetPairClear))
 		|| !isFingerprint(value.pairFingerprint) || !isFingerprint(value.targetPairFingerprint) || !isRuleFingerprint(value.previousRuleFingerprint) || !isRuleFingerprint(value.targetRuleFingerprint)
@@ -186,14 +187,15 @@ export function isValidJournalOperation(value: any): value is JournalOperation {
 	for (const change of value.pairs) {
 		if (!change || !isValidStoredRule({ type: 'handle', value: change.handle }) || change.handle !== change.handle.trim()
 			|| !isPairRevision(change.previousRevision) || handles.has(change.handle) || !isPair(change.previous) || !isPair(change.target)
-			|| (change.previous && change.previous.handle !== change.handle) || (change.target && change.target.handle !== change.handle)) return false;
+			|| (change.previous && getHandleCompareKey(change.previous.handle, value.exactPairHandles || value.caseSensitive) !== getHandleCompareKey(change.handle, value.exactPairHandles || value.caseSensitive))
+			|| (change.target && getHandleCompareKey(change.target.handle, value.exactPairHandles || value.caseSensitive) !== getHandleCompareKey(change.handle, value.exactPairHandles || value.caseSensitive))) return false;
 		handles.add(change.handle);
 	}
 	const decodePairs = (fingerprint: string): JournalPairEntry[] => (JSON.parse(fingerprint) as any[]).map(entry => ({ key: entry[0], revision: entry[1], deleted: entry[2], item: entry[3] }));
 	const oldPairs = decodePairs(value.pairFingerprint), newPairs = decodePairs(value.targetPairFingerprint);
 	if (value.kind === 'clear' && (value.pairFingerprint !== value.targetPairFingerprint
 		|| newPairs.some(entry => !entry.deleted && entry.item && compareRevision(entry.revision, value.targetPairClear) > 0))) return false;
-	const pairKey = (handle: string) => getHandleCompareKey(handle, value.caseSensitive);
+	const pairKey = (handle: string) => getHandleCompareKey(handle, value.exactPairHandles || value.caseSensitive);
 	const revisionFor = (entries: JournalPairEntry[], handle: string) => JSON.stringify(entries
 		.filter(entry => (entry.item ? pairKey(entry.item.handle) : entry.key) === pairKey(handle))
 		.map(entry => [entry.key, entry.revision, entry.deleted]));
@@ -240,6 +242,5 @@ export function decideJournalRecovery(operation: JournalOperation, state: Journa
 	}
 	if (operation.phase === 'pairs-applied' && (changes.length > 0 || !targetPairs || (operation.kind === 'clear' && !ownClear))) return { status: 'conflict' };
 	if (changes.length && !beforePairs) return { status: 'conflict' };
-	if (!changes.length && !targetPairs) return { status: 'conflict' };
-	return changes.length || (operation.kind === 'clear' && !ownClear) ? { status: 'apply', changes } : { status: 'complete' };
+	return changes.length || !targetPairs || (operation.kind === 'clear' && !ownClear) ? { status: 'apply', changes } : { status: 'complete' };
 }

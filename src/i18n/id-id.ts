@@ -55,6 +55,7 @@ export const I18N_ID_ID: I18nBundle = {
 	"confirmResetSettings": "Kembalikan semua pengaturan aplikasi ke nilai bawaan, termasuk tampilan, pencocokan, aturan dan tindakan kata kunci, pencatatan, serta pencarian kanal? Daftar blokir, pasangan UCID, kunci API, dan log yang tersimpan akan dipertahankan.",
 	"settingsReset": "Pengaturan direset",
 	"storageSaveFailed": "Perubahan tidak dapat disimpan. Periksa izin atau kuota penyimpanan Tampermonkey, lalu coba lagi.",
+	storageSyncIncomplete: "Sinkronisasi daftar blokir belum selesai. Muat ulang YouTube. Jika masalah berlanjut, tutup tab dengan skrip lama dan periksa penyimpanan Tampermonkey.",
 	storageDataInvalid: "Daftar blokir tidak valid atau versinya tidak didukung. Data asli disimpan, tetapi pemblokiran tidak tersedia. Periksa versi skrip atau perbaiki penyimpanan Tampermonkey sebelum memulihkan cadangan.",
 	"storageReadFailed": "Data tersimpan tidak dapat dibaca. Periksa izin Tampermonkey dan muat ulang halaman. Perubahan diblokir sampai data dapat dibaca.",
 	"operationFailed": (message) => `Operasi gagal. Periksa kesalahan lalu coba lagi: ${message}`,

@@ -36,6 +36,7 @@ const logFailureReason = (error: unknown) => {
 		constructor(storage: StorageLike, pairStore: PairStoreLike, apiConfig: ApiConfigLike, settings: SettingsLike, logger: any = null) {
 			this.storage = storage;
 			this.pairStore = pairStore;
+			this.storage.attachPairStore?.(pairStore);
 			this.apiConfig = apiConfig;
 			this.settings = settings;
 			this.logger = logger;
@@ -259,10 +260,6 @@ const logFailureReason = (error: unknown) => {
 			stats.failed += 1;
 			if (handle) stats.items.push({ handle, outcome: 'failed', ...(direction ? { direction } : {}), message: error instanceof Error ? error.message : String(error) });
 		}
-		_recordRollbackFailure(stats: PairRunStats) {
-			stats.persistenceFailures = (stats.persistenceFailures || 0) + 1;
-			this.logger?.warn?.('Pair rollback failed', { reason: 'persistence' });
-		}
 		_saveResolvedPair(stats: PairRunStats, job: PairJob, existing: PairRecord | null, next: PairRecord, pairRevision: string, trace: PairLogTrace) {
 			const { handle, rule, revision } = job;
 			const direction = existing?.ucid ? 'ucid-to-handle' : 'handle-to-ucid';
@@ -283,20 +280,12 @@ const logFailureReason = (error: unknown) => {
 			const nextKey = getHandleCompareKey(next.handle, caseSensitive);
 			const destination = this.pairStore.getPair(next.handle);
 			if (nextKey !== key && destination && destination.ucid !== next.ucid) throw new Error(t('pairHandleConflict'));
-			const previousItems: BlockItem[] = this.storage.allStoredRules();
 			const nextItems: BlockItem[] = currentItems.map((item: BlockItem) => item.type === 'handle' && item.value === rule ? { type: 'handle', value: next.handle } : item);
 			const addedId = !this.hasBlockedId(next.ucid);
 			if (addedId) nextItems.push({ type: 'id', value: next.ucid });
-			const blockWrite = this.storage.setAllResult(nextItems);
-			if (!blockWrite.ok) {
-				this._recordPersistenceFailure(stats, handle, blockWrite.error || 'Block list could not be saved.', direction, trace);
-				return false;
-			}
-			const changes = this.storage.captureRuleChanges(previousItems);
-			const pairWrite = this.pairStore.replacePair(handle, next);
-			if (!pairWrite.ok) {
-				if (changes.entries.size && !this.storage.restoreTouchedItems(previousItems, changes).ok) this._recordRollbackFailure(stats);
-				this._recordPersistenceFailure(stats, handle, pairWrite.error || 'Pair metadata could not be saved.', direction, trace);
+			const result = this.storage.saveWithPairs(nextItems, 'rename', () => this.pairStore.replacePair(handle, next));
+			if (!result.ok) {
+				this._recordPersistenceFailure(stats, handle, result.error || 'Pair change could not be synchronized.', direction, trace);
 				return false;
 			}
 			if (addedId) stats.addedIds += 1;
@@ -394,7 +383,7 @@ const logFailureReason = (error: unknown) => {
 				this._busy = false;
 				this._idlePromise = null;
 				resolveIdle();
-				if (!automatic || stats.items.length) {
+				if ((!automatic || stats.items.length) && !this.storage.hasPendingProjection?.()) {
 					const result = this.pairStore.setLastPairCheckAt(Date.now());
 					if (!result.ok) this._recordPersistenceFailure(stats, null, result.error);
 					const statuses = this.pairStore.refreshStatuses();

@@ -1464,7 +1464,9 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 			toolbar.append(topToolbarRow, middleToolbarRow, bottomToolbarRow);
 			const list = Object.assign(document.createElement('ul'), { className: 'tm-block-list' });
 			const pagination = document.createElement('div');
-			listSection.append(listTitle, toolbar, list, pagination);
+			const syncNotice = document.createElement('p');
+			syncNotice.setAttribute('role', 'status');
+			listSection.append(listTitle, syncNotice, toolbar, list, pagination);
 			wrap.append(versionSection, settingsActions, pairSection, form, listSection);
 			const persistViewState = (scrollTop = this._listViewState?.scrollTop || 0) => {
 				this._listViewState = {
@@ -1728,6 +1730,8 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 				syncActionState(viewState);
 			};
 			const renderAll = () => {
+				syncNotice.hidden = !this.app.storage.hasPendingProjection?.();
+				syncNotice.textContent = syncNotice.hidden ? '' : t('storageSyncIncomplete');
 				invalidateViewState({ clearRegex: true });
 				renderSummary();
 				renderList();

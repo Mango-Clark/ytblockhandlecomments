@@ -30,6 +30,10 @@ function coversV2(target: V3Snapshot, current: unknown): boolean {
 	return true;
 }
 
+export function projectV2(snapshot: V3Snapshot) {
+	return { version: 2, updatedAt: snapshot.updatedAt, items: snapshot.items, sync: snapshot.sync };
+}
+
 export function recoverV3Projection(io: V3BridgeIO): V3BridgeResult {
 	let snapshot: unknown;
 	try { snapshot = io.read('blocked_v3'); } catch (error) { return { status: 'failed-before-commit', error }; }
@@ -41,11 +45,12 @@ export function recoverV3Projection(io: V3BridgeIO): V3BridgeResult {
 	try {
 		if (JSON.stringify(io.read('blocked_v2')) !== JSON.stringify(current)) return { status: 'conflict' };
 		if (JSON.stringify(io.read('blocked_v3')) !== initial) return { status: 'conflict' };
-		const projection = { version: 2, updatedAt: snapshot.updatedAt, items: snapshot.items, sync: snapshot.sync };
+		const projection = projectV2(snapshot);
 		const projected = JSON.stringify(projection);
-		io.write('blocked_v2', projection);
+		if (JSON.stringify(current) !== projected) io.write('blocked_v2', projection);
 		if (JSON.stringify(io.read('blocked_v2')) !== projected || JSON.stringify(io.read('blocked_v3')) !== initial) return { status: 'conflict' };
 		if (snapshot.bridge.operation !== null) return { status: 'pending' };
+		if (!snapshot.bridge.pending) return { status: 'committed' };
 		if (JSON.stringify(io.read('blocked_v2')) !== projected) return { status: 'conflict' };
 		const completed = { ...snapshot, bridge: { ...snapshot.bridge, pending: false } };
 		io.write('blocked_v3', completed);

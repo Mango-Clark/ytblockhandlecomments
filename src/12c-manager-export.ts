@@ -186,13 +186,10 @@ export async function persistManagerBackup(app: any, backup: { items: BlockItem[
 	const next = [...previous.filter((item: BlockItem) => item.type !== 'handle' || !removeHandles.has(key(item.value))), ...backup.items,
 		...Array.from(new Set([...importedHandles, ...activeResolvedHandles]), (value: string) => ({ type: 'handle' as const, value })),
 		...backup.pairs.filter(pair => pair.idBlocked !== false).map(pair => ({ type: 'id' as const, value: pair.ucid }))];
-	const saved = storage.setAllPreservingVariantsResult(next);
-	if (!saved.ok) throw new Error('Unable to save block rules');
-	const changes = storage.captureRuleChanges(previous);
-	const pairSaved = pairStore.replacePairs(Array.from(affected, (item: BackupPair) => item.handle), records);
-	if (!pairSaved.ok) {
-		if (changes.entries.size && !storage.restoreTouchedItems(previous, changes).ok) throw new Error('Unable to save pairs or restore block rules');
-		throw new Error('Unable to save pairs');
+	const saved = storage.saveWithPairs(next, 'import', () => pairStore.replacePairs(Array.from(affected, (item: BackupPair) => item.handle), records), true);
+	if (!saved.ok) {
+		app.refreshAfterStorageChange();
+		throw saved.error || new Error('Unable to synchronize imported rules and pairs');
 	}
 	return { ok: true, count: Math.max(0, storage.all().length - beforeCount) };
 }

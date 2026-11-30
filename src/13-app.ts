@@ -1,4 +1,3 @@
-import { isValidV2Snapshot } from './04a-storage-validation.ts';
 import {
 	COMMENT_SELECTOR,
 	COMMENTS_HOST_SELECTOR,
@@ -13,8 +12,7 @@ import {
 	t,
 	type BlockItem,
 	type DialogRefreshContext,
-	type PairRunStats,
-	type PersistenceResult
+	type PairRunStats
 } from './02-utils-i18n.ts';
 import { AppSettingsStorage } from './03-app-settings-storage.ts';
 import { StorageV2 } from './04-storage-v2.ts';
@@ -64,6 +62,7 @@ import { Logger } from './15-logger.ts';
 			this._registerMenu();
 			this._schedulePageSync();
 			if (this.storage.getReadStatus().invalid.length) Toast.show(t('storageDataInvalid'), 10000);
+			else if (this.storage.hasPendingProjection()) Toast.show(t('storageSyncIncomplete'), 10000);
 			else if ([this.settings, this.logger, this.storage, this.pairStore, this.apiConfig].some((store: any) => !store.getReadStatus?.().ok)) Toast.show(t('storageReadFailed'), 6000);
 			if ([this.settings, this.pairStore].some(store => store.getLastSaveError())) Toast.show(t('storageSaveFailed'), 6000);
 			this.logger.info('Application started');
@@ -81,7 +80,8 @@ import { Logger } from './15-logger.ts';
 			const ok = this.storage.addHandle(handle);
 			if (ok) {
 				this.refreshAfterStorageChange();
-				this._resolveAddedHandle(handle);
+				if (this.storage.hasPendingProjection()) Toast.show(t('storageSyncIncomplete'));
+				else this._resolveAddedHandle(handle);
 			}
 			return ok;
 		}
@@ -119,30 +119,18 @@ import { Logger } from './15-logger.ts';
 			if (!selectedItems.length) return false;
 			const handles = selectedItems.filter(item => item.type === 'handle').map(item => item.value);
 			const artifactIds = this.pairService.collectHandleArtifactIds(handles);
-			const previousRules = handles.length ? this.storage.allStoredRules() : [];
 			const nextItems = currentItems.filter(item => !removeKeys.has(getItemKey(item)) && (item.type !== 'id' || !artifactIds.has(item.value)));
-			if (!this.storage.setAllResult(nextItems).ok) return false;
-			const saved = !handles.length || this._finishPairDeletion(previousRules, () => this.pairStore.removePairs(handles));
+			const result = handles.length
+				? this.storage.saveWithPairs(nextItems, 'remove', () => this.pairStore.removePairs(handles))
+				: this.storage.setAllResult(nextItems);
 			this.refreshAfterStorageChange();
-			return saved;
+			return result.ok;
 		}
 
 		clearAllEntries() {
-			const previousRules = this.storage.allStoredRules();
-			if (!this.storage.setAllResult([]).ok) return false;
-			const saved = this._finishPairDeletion(previousRules, () => this.pairStore.clearPairs());
+			const result = this.storage.saveWithPairs([], 'clear', () => this.pairStore.clearPairs(), true);
 			this.refreshAfterStorageChange();
-			return saved;
-		}
-
-		_finishPairDeletion(previousRules: BlockItem[], deletePairs: () => PersistenceResult<unknown>) {
-			const changes = this.storage.captureRuleChanges(previousRules);
-			if (deletePairs().ok) return true;
-			if (changes.entries.size) {
-				const rollback = this.storage.restoreTouchedItems(previousRules, changes);
-				if (!rollback.ok) this.logger.warn('Block list rollback failed', { error: String(rollback.error) });
-			}
-			return false;
+			return result.ok;
 		}
 
 		refreshAfterStorageChange(reason: 'all' | 'storage' = 'storage') {
@@ -609,27 +597,26 @@ import { Logger } from './15-logger.ts';
 
 		_syncAcrossTabs() {
 			if (typeof GM_addValueChangeListener === 'function') {
-				GM_addValueChangeListener('blocked_v2', (_k, _old, val, remote) => {
-					if (!remote) return;
-					if (!isValidV2Snapshot(val)) {
-						const refreshed = this.storage.refreshFromStorage?.();
-						if (this.storage.getReadStatus?.().ok === false) Toast.show(t(this.storage.getReadStatus().invalid.length ? 'storageDataInvalid' : 'storageReadFailed'));
-						else if (!refreshed && this.storage.getLastSaveError?.()) Toast.show(t('storageSaveFailed'));
-						else if (refreshed) this.refreshAfterStorageChange();
-						return;
-					}
-					if (val && val.version === 2 && Array.isArray(val.items)) {
-						if (this.storage.mergeRemote(val) === false) {
-							if (this.storage.getReadStatus?.().ok === false) Toast.show(t(this.storage.getReadStatus().invalid.length ? 'storageDataInvalid' : 'storageReadFailed'));
-							else if (this.storage.getLastSaveError?.()) Toast.show(t('storageSaveFailed'));
-							return;
+				for (const key of ['blocked_v2', 'blocked_v3']) {
+					GM_addValueChangeListener(key, (_key, _old, _value, remote) => {
+						if (!remote) return;
+						const pending = this.storage.hasPendingProjection();
+						const changed = this.storage.mergeRemote();
+						const status = this.storage.getReadStatus();
+						if (!status.ok) Toast.show(t(status.invalid.length ? 'storageDataInvalid' : 'storageReadFailed'));
+						else if (this.storage.hasPendingProjection()) Toast.show(t('storageSyncIncomplete'));
+						if (changed || pending !== this.storage.hasPendingProjection()) {
+							this.refreshAfterStorageChange();
+							if (status.ok && !this.storage.hasPendingProjection()) Toast.show(t('syncToast'));
 						}
-						this.refreshAfterStorageChange();
-						Toast.show(t('syncToast'));
-					}
-				});
+					});
+				}
 				GM_addValueChangeListener('pair_meta_v1', (_k, _old, val, remote) => {
 					if (!remote) return;
+					if (this.storage.hasPendingProjection?.()) {
+						if (this.storage.mergeRemote()) this.refreshAfterStorageChange();
+						return;
+					}
 					if (!val || (val.version != null && ![1, 2].includes(val.version)) || !Array.isArray(val.pairs)) return;
 					const changed = this.pairStore.mergeRemote
 						? this.pairStore.mergeRemote(val)

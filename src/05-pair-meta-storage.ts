@@ -1,3 +1,5 @@
+import { isValidV3Snapshot } from './04c-storage-v3-schema.ts';
+import type { PairJournalSnapshot } from './04f-storage-v3-pairs.ts';
 import { GMBackedStore } from './03a-gm-backed-store.ts';
 import {
 	PAIR_STALE_MS,
@@ -10,6 +12,25 @@ import {
 	type PersistenceResult,
 	type SettingsLike
 } from './02-utils-i18n.ts';
+
+const pairObject = (value: unknown): value is Record<string, any> => !!value && typeof value === 'object' && !Array.isArray(value);
+const pairClock = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0 && Number(value) < Number.MAX_SAFE_INTEGER;
+const pairRevision = (value: unknown): boolean => pairObject(value) && pairClock(value.clock) && typeof value.writer === 'string';
+function isJournalPairSource(raw: unknown): boolean {
+	if (raw === undefined) return true;
+	if (!pairObject(raw) || ![undefined, 1, 2].includes(raw.version) || !Array.isArray(raw.pairs)) return false;
+	const pair = (item: unknown) => pairObject(item) && !!sanitizeHandle(item.handle)
+		&& [item.ucid ?? item.uid, item.lastResolvedUcid ?? item.lastResolvedUid].every(id => id == null || id === '' || isChannelId(id))
+		&& (item.verifiedAt == null || (pairClock(item.verifiedAt) && item.verifiedAt > 0));
+	if (!raw.pairs.every(pair) || (raw.updatedAt !== undefined && !pairClock(raw.updatedAt))) return false;
+	if (raw.sync === undefined) return true;
+	const sync = raw.sync;
+	return pairObject(sync) && Object.keys(sync).every(key => ['clock', 'clear', 'pairs', 'scalars'].includes(key)) && pairClock(sync.clock) && (sync.clear == null || pairRevision(sync.clear))
+		&& pairObject(sync.pairs) && Object.entries(sync.pairs).every(([key, entry]) => !!key && pairObject(entry)
+			&& pairRevision(entry.revision) && (entry.deleted === undefined || typeof entry.deleted === 'boolean') && (entry.item == null ? entry.deleted === true : pair(entry.item)))
+		&& pairObject(sync.scalars) && Object.entries(sync.scalars).every(([name, entry]) => ['enableUcidDetection', 'enableUidDetection', 'lastPairCheckAt', 'pairNotificationDismissedAt'].includes(name)
+			&& pairObject(entry) && pairRevision(entry.revision) && Object.hasOwn(entry, 'value'));
+}
 
 	/* ----------------------------------------------------------
 	 * 4. Pair metadata storage
@@ -110,7 +131,7 @@ import {
 			this._hydrateSync(raw, state);
 			this._state = state;
 			this._rebuildFromSync();
-			if (raw && typeof raw === 'object' && Array.isArray(raw.pairs) && raw.version !== 2) this._setGM(this.KEY, this._snapshot());
+			if (raw && typeof raw === 'object' && Array.isArray(raw.pairs) && raw.version !== 2 && isJournalPairSource(raw)) this._setGM(this.KEY, this._snapshot());
 			return this._state;
 		}
 		_compareRevision(a: any, b: any) {
@@ -145,7 +166,9 @@ import {
 					item: entry?.item ? this._normalizePair(entry.item) : undefined
 				};
 			}
+			const representedHandles = new Set(Object.values(this._pairEntries).map(entry => entry.item?.handle));
 			for (const pair of state.pairs as PairRecord[]) {
+				if (representedHandles.has(pair.handle)) continue;
 				const key = this._pairKey(pair.handle);
 				if (!this._pairEntries[key]) this._pairEntries[key] = { revision: this._normalizeRevision(null, fallback), deleted: false, item: pair };
 				else if (!this._pairEntries[key].item) this._pairEntries[key].item = pair;
@@ -158,6 +181,10 @@ import {
 					value: entry && Object.prototype.hasOwnProperty.call(entry, 'value') ? entry.value : state[name]
 				};
 			}
+			for (const entry of [...Object.values(this._pairEntries), ...Object.values(this._scalarEntries)]) {
+				this._clock = Math.max(this._clock, entry.revision.clock);
+			}
+			this._clock = Math.max(this._clock, this._clearRevision?.clock || 0);
 		}
 		_orderedEntries(entries: Record<string, any>) {
 			return Object.fromEntries(Object.keys(entries).sort().map(key => [key, entries[key]]));
@@ -249,7 +276,49 @@ import {
 			}
 			return true;
 		}
+		private _previewPairWrite?: (snapshot: PairJournalSnapshot) => void;
+		journalSnapshot(): PairJournalSnapshot {
+			return {
+				clear: this._clearRevision,
+				entries: Object.entries(this._pairEntries).map(([key, entry]) => ({ key, revision: entry.revision, deleted: entry.deleted, item: entry.item || null }))
+			};
+		}
+		previewPairWrite(change: () => PersistenceResult<unknown>): PairJournalSnapshot {
+			let target = this.journalSnapshot();
+			this._previewPairWrite = snapshot => { target = snapshot; };
+			try {
+				const result = change();
+				if (!result.ok) throw result.error || new Error('Unable to plan pair change');
+				return target;
+			} finally { this._previewPairWrite = undefined; }
+		}
+		readJournalState() {
+			const result = this._readGM<any>(this.KEY, undefined);
+			if (result.status === 'failed') throw result.error;
+			const raw = result.value;
+			if (!isJournalPairSource(raw)) throw new Error('Invalid pair metadata');
+			const state = this._normalizeState(raw);
+			this._hydrateSync(raw, state);
+			this._rebuildFromSync();
+			return { raw, snapshot: this.journalSnapshot() };
+		}
+		writeJournalTarget(target: PairJournalSnapshot, raw: unknown): boolean {
+			const result = this._readGM<unknown>(this.KEY, undefined);
+			if (result.status === 'failed' || JSON.stringify(result.value) !== JSON.stringify(raw)) return false;
+			const entries = Object.fromEntries(target.entries.map(entry => [entry.key, { revision: entry.revision, deleted: entry.deleted, item: entry.item || undefined }]));
+			const clock = target.entries.reduce((highest, entry) => Math.max(highest, entry.revision.clock), Math.max(this._clock, target.clear?.clock || 0));
+			const snapshot = { ...this._snapshot(), sync: { ...this._snapshot().sync, clock, clear: target.clear, pairs: entries } };
+			const pairs = target.entries.filter(entry => !entry.deleted && entry.item && (!target.clear || this._compareRevision(entry.revision, target.clear) > 0));
+			snapshot.pairs = pairs.map(entry => entry.item);
+			return this._setGM(this.KEY, snapshot);
+		}
 		_saveState(nextState: any, options: { pairChanges?: Array<{ key: string; item?: PairRecord; deleted?: boolean }>; clearPairs?: boolean; scalars?: string[] } = {}): PersistenceResult<any> {
+			if (!this._previewPairWrite) {
+				const head = this._readGM<unknown>('blocked_v3', undefined);
+				if (head.status === 'failed' || (head.status === 'present' && (!isValidV3Snapshot(head.value) || head.value.bridge.operation))) {
+					return this._result(false, head.error || new Error('A block-list change is awaiting recovery'));
+				}
+			}
 			const normalized = this._normalizeState(nextState);
 			const metadataChange = !!options.clearPairs || !!options.pairChanges?.length;
 			if (this._statesEqual(this._state, normalized) && !metadataChange) {
@@ -267,17 +336,20 @@ import {
 			this._scalarEntries = { ...this._scalarEntries };
 			for (const name of options.scalars || []) this._scalarEntries[name] = { revision, value: (normalized as any)[name] };
 			for (const change of options.pairChanges || []) {
+				if (this._previewPairWrite && change.deleted && !change.item && !this._pairEntries[change.key]) continue;
 				this._pairEntries[change.key] = { revision, deleted: !!change.deleted, item: change.item };
 			}
 			if (options.clearPairs) this._clearRevision = revision;
-			if (!this._setGM(this.KEY, this._snapshot())) {
+			const preview = this._previewPairWrite;
+			if (preview) preview(this.journalSnapshot());
+			if (preview || !this._setGM(this.KEY, this._snapshot())) {
 				this._state = previousState;
 				this._clock = previousClock;
 				this._clearRevision = previousClear;
 				this._pairEntries = previousPairs;
 				this._scalarEntries = previousScalars;
 				this._rebuildPairIndex();
-				return { ok: false, value: this.getState(), error: this.getLastSaveError() };
+				return { ok: !!preview, value: this.getState(), error: preview ? undefined : this.getLastSaveError() };
 			}
 			this._revision += 1;
 			this._rebuildPairIndex();

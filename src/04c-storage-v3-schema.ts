@@ -59,7 +59,7 @@ export function migrateV2Snapshot(raw: any): V3Snapshot | null {
 	const sync = raw.sync || {};
 	const clear = sync.clear ? { clock: sync.clear.clock, writer: sync.clear.writer } : null;
 	const entries: Record<string, StoredEntry> = Object.create(null);
-	let clock = Math.max(fallback, Number(sync.clock) || 0, clear?.clock || 0);
+	let clock = Math.max(sync.clock ?? fallback, clear?.clock || 0);
 	for (const [storedKey, source] of Object.entries(sync.entries || {}) as Array<[string, any]>) {
 		const key = getItemKey(source.item) || storedKey;
 		const revision = source.revision ? { clock: source.revision.clock, writer: source.revision.writer } : { clock: 0, writer: '' };
@@ -72,7 +72,10 @@ export function migrateV2Snapshot(raw: any): V3Snapshot | null {
 	}
 	for (const item of raw.items as BlockItem[]) {
 		const key = getItemKey(item);
-		if (key && !entries[key]) entries[key] = { revision: { clock: fallback, writer: '' }, deleted: false, item: { ...item, value: item.type === 'regex' ? item.value : item.value.trim() } };
+		if (key && !entries[key]) {
+			clock = Math.max(clock, fallback);
+			entries[key] = { revision: { clock: fallback, writer: '' }, deleted: false, item: { ...item, value: item.type === 'regex' ? item.value : item.value.trim() } };
+		}
 	}
 	const items = Object.values(entries).filter(entry => !entry.deleted && entry.item && compareRevision(entry.revision, clear) > 0).map(entry => entry.item!);
 	const result: V3Snapshot = { version: 3, updatedAt: fallback, items, sync: { clock, clear, entries }, bridge: { legacyComplete: true, pending: true, operation: null } };
