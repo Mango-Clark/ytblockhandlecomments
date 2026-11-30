@@ -19,6 +19,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Changed
 
+- Test invalid block-list import and storage feedback across all interface languages.
+
 - Export unpaired and empty block lists using the v3 backup format.
 
 - Group paired block rules and preserve pair links in JSON and text backups, verifying conflicting UCIDs on import.

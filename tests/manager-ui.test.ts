@@ -1632,3 +1632,20 @@ test('settings imports ignore stale file reads and closed dialogs', async () => 
 	assert.equal(document.querySelectorAll('.tm-dialog').length, 0);
 	assert.equal(settings.getDislikeMode(), 'always');
 });
+
+test('invalid block list JSON keeps the import dialog open in every language', () => {
+	const { api, document } = loadUserscript();
+	const manager = new api.BlockListManager({});
+	for (const locale of ['en', 'ko', 'ja-jp', 'de-de', 'zh-cn', 'zh-tw', 'fr-fr', 'pt-br', 'ru-ru', 'id-id']) {
+		api.setLanguagePreference(locale);
+		manager.importList();
+		const dialog = document.querySelector('.tm-dialog');
+		const input = dialog.querySelector('textarea');
+		input.value = '{"version":3,"items":[invalid]}';
+		dialog.querySelectorAll('button')[1].click();
+		assert.equal(document.querySelector('.tm-dialog'), dialog);
+		assert.equal(input.value, '{"version":3,"items":[invalid]}');
+		assert.equal(document.querySelector('.tm-toast').textContent, api.t('blockListImportInvalid'));
+		dialog.querySelectorAll('button')[0].click();
+	}
+});
