@@ -82,7 +82,7 @@ Out of scope:
   `GM_registerMenuCommand`, `GM_unregisterMenuCommand`
 - Runtime starts at `document-idle`
 
-Comment matching intentionally limited to watch/Shorts comments. Matches can be fully hidden, replaced by gray placeholder, or click-to-reveal placeholder. Auto dislike defaults off; modes: off, newly hidden only, or always while hidden. Already pressed dislike buttons never toggle.
+Comment matching intentionally limited to watch/Shorts comments. Matches can be fully hidden, replaced by gray placeholder, or click-to-reveal placeholder; revealed comments can be hidden again with the same button. Auto dislike defaults off; modes: off, newly hidden only, or always while hidden. Already pressed dislike buttons never toggle.
 
 Comment automation identity derives channel ID, handle, body, and pinned label. Reused element identity changes invalidate cached metadata and one-time keyword, dislike, and blocked-display state.
 

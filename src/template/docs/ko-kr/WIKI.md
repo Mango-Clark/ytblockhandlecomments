@@ -81,7 +81,7 @@ page 동기화: `yt-navigate-finish`, `yt-page-data-updated`, `popstate`, `histo
   `GM_registerMenuCommand`, `GM_unregisterMenuCommand`
 - 실행: `document-idle`
 
-댓글 매칭 범위: watch/Shorts 댓글. 매칭 댓글 처리: 완전 숨김, 회색 대체 문구, 클릭 공개 대체 문구. 자동 싫어요 기본 안함. 새로 숨길 때만/차단 댓글이 숨겨진 동안 항상 선택 가능. 이미 눌린 싫어요는 재토글 안 함.
+댓글 매칭 범위: watch/Shorts 댓글. 매칭 댓글 처리: 완전 숨김, 회색 대체 문구, 클릭 공개 대체 문구. 공개된 댓글은 같은 버튼으로 다시 숨길 수 있음. 자동 싫어요 기본 안함. 새로 숨길 때만/차단 댓글이 숨겨진 동안 항상 선택 가능. 이미 눌린 싫어요는 재토글 안 함.
 
 자동 처리는 channel ID, handle, 본문, 고정 문구 기반 identity 사용. 재사용 comment element identity 변경 시 새 댓글 metadata와 1회 keyword/dislike/차단 표시 상태 무효화.
 

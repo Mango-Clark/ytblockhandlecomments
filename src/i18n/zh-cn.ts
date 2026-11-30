@@ -322,6 +322,7 @@ export const I18N_ZH_CN: I18nBundle = {
 	"displayLevelHelp": "级别2对应旧大小，默认为级别3。",
 	"blockedCommentPlaceholder": "已屏蔽评论",
 	"blockedCommentReveal": "已屏蔽评论。点击显示。",
+	blockedCommentRestore: "再次隐藏评论",
 	"typeFilterLabel": "类型",
 	"typeAll": "全部",
 	"typeHandle": "账号名",

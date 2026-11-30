@@ -135,6 +135,12 @@ test('language menu opens the shared selector and refreshes existing script labe
 	select.dispatchEvent({ type: 'change' });
 	assert.equal(gmStore.get('lang'), 'zh-tw');
 	assert.equal(placeholder.textContent, api.t('blockedCommentReveal'));
+	const revealedComment = document.createElement('div');
+	revealedComment.className = 'tm-block-revealed';
+	document.body.appendChild(revealedComment);
+	revealedComment.appendChild(placeholder);
+	api.App.prototype.refreshLanguageUi.call({ _registerMenu() {}, _syncPairBanner() {} });
+	assert.equal(placeholder.textContent, api.t('blockedCommentRestore'));
 	assert.equal(label.textContent, api.t('menuUnhide'));
 	assert.equal(item.lang, 'zh-tw');
 	assert.equal(document.querySelector('.tm-dialog').lang, 'zh-tw');

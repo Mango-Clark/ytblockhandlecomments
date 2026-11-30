@@ -150,7 +150,7 @@ import { Logger } from './15-logger.ts';
 			this._registerMenu();
 			this._syncPairBanner();
 			for (const placeholder of document.querySelectorAll<HTMLElement>('.tm-block-placeholder')) {
-				placeholder.textContent = t(placeholder.tagName.toLowerCase() === 'button' ? 'blockedCommentReveal' : 'blockedCommentPlaceholder');
+				placeholder.textContent = t(placeholder.tagName.toLowerCase() === 'button' ? (placeholder.closest('.tm-block-revealed') ? 'blockedCommentRestore' : 'blockedCommentReveal') : 'blockedCommentPlaceholder');
 				placeholder.lang = getLang();
 			}
 			for (const item of document.querySelectorAll<HTMLElement>('.tm-hide-channel')) {

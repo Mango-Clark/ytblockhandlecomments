@@ -328,6 +328,7 @@ import type { I18nBundle } from '../02-utils-i18n.ts';
 			displayLevelHelp: '2단계는 이전 크기와 같고, 3단계가 기본값입니다.',
 			blockedCommentPlaceholder: '차단되었습니다',
 			blockedCommentReveal: '차단되었습니다. 클릭해서 보기',
+			blockedCommentRestore: "댓글 다시 숨기기",
 			typeFilterLabel: '타입',
 			typeAll: 'all',
 			typeHandle: 'handle',

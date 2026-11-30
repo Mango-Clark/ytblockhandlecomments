@@ -413,6 +413,19 @@ test('placeholder reveal mode toggles revealed state', () => {
 
 	assert.equal(placeholder.tagName.toLowerCase(), 'button');
 	assert.equal(comment.classList.contains('tm-block-revealed'), true);
+	assert.equal(placeholder.textContent, api.t('blockedCommentRestore'));
+	placeholder.click();
+	assert.equal(comment.classList.contains('tm-block-revealed'), false);
+	assert.equal(placeholder.textContent, api.t('blockedCommentReveal'));
+	placeholder.click();
+	assert.equal(comment.classList.contains('tm-block-revealed'), true);
+	settings.setCommentBlockMode('placeholder');
+	hider.applyHide(comment);
+	assert.equal(comment.classList.contains('tm-block-revealed'), false);
+	assert.equal(comment.querySelector('.tm-block-placeholder').tagName.toLowerCase(), 'div');
+	settings.setCommentBlockMode('placeholder-reveal');
+	hider.applyHide(comment);
+	assert.equal(comment.querySelector('.tm-block-placeholder').textContent, api.t('blockedCommentReveal'));
 });
 
 test('recycled blocked comments do not inherit the reveal state', () => {

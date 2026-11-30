@@ -144,7 +144,6 @@
     .tm-hidden{display:none !important}
     .tm-block-placeholder-mode > :not(.tm-block-placeholder){display:none !important}
     .tm-block-placeholder-mode.tm-block-revealed > :not(.tm-block-placeholder){display:revert !important}
-    .tm-block-placeholder-mode.tm-block-revealed > .tm-block-placeholder{display:none !important}
     .tm-block-placeholder{display:block;width:100%;box-sizing:border-box;padding:10px 12px;margin:6px 0;border:1px solid #d0d7de;border-radius:8px;background:#f1f3f4;color:#5f6368;font:inherit;text-align:left}
     button.tm-block-placeholder{cursor:pointer}
     button.tm-block-placeholder:hover{background:#e8eaed;color:#202124}

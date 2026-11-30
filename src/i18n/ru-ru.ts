@@ -322,6 +322,7 @@ export const I18N_RU_RU: I18nBundle = {
 	"displayLevelHelp": "Уровень 2 соответствует прежнему размеру. По умолчанию — 3.",
 	"blockedCommentPlaceholder": "Заблокированный комментарий",
 	"blockedCommentReveal": "Заблокированный комментарий. Нажмите для показа.",
+	blockedCommentRestore: "Снова скрыть комментарий",
 	"typeFilterLabel": "Тип",
 	"typeAll": "Все",
 	"typeHandle": "Handle",

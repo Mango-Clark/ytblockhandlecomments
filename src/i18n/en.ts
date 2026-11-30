@@ -328,6 +328,7 @@ import type { I18nMessages } from '../02-utils-i18n.ts';
 			displayLevelHelp: 'Level 2 matches the previous size. Level 3 is the default.',
 			blockedCommentPlaceholder: 'Blocked comment',
 			blockedCommentReveal: 'Blocked comment. Click to show.',
+			blockedCommentRestore: "Hide comment again.",
 			typeFilterLabel: 'Type',
 			typeAll: 'all',
 			typeHandle: 'handle',

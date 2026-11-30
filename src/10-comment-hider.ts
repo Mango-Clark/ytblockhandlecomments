@@ -279,13 +279,14 @@ import { Extractor } from './09-extractor.ts';
 				placeholder.className = 'tm-block-placeholder';
 				node.appendChild(placeholder);
 			}
-			const placeholderText = mode === 'placeholder-reveal' ? t('blockedCommentReveal') : t('blockedCommentPlaceholder');
+			const placeholderText = mode === 'placeholder-reveal' ? t(node.classList.contains('tm-block-revealed') ? 'blockedCommentRestore' : 'blockedCommentReveal') : t('blockedCommentPlaceholder');
 			placeholder.lang = getLang();
 			if (placeholder.textContent !== placeholderText) placeholder.textContent = placeholderText;
 			if (mode === 'placeholder-reveal' && !placeholder.__tmRevealBound) {
 				placeholder.__tmRevealBound = true;
 				placeholder.addEventListener('click', () => {
 					node.classList.toggle('tm-block-revealed');
+					placeholder.textContent = t(node.classList.contains('tm-block-revealed') ? 'blockedCommentRestore' : 'blockedCommentReveal');
 				});
 			}
 			return placeholder;

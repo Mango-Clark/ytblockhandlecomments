@@ -10,6 +10,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Added
 
+- Hide a revealed blocked comment again using its button.
+
 - Save block lists in v3, migrate valid older stores, and resume interrupted pair changes on reload.
 
 - Export and import app settings as JSON without the API key or block list.

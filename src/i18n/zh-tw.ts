@@ -322,6 +322,7 @@ export const I18N_ZH_TW: I18nBundle = {
 	"displayLevelHelp": "等級2對應舊大小，預設為等級3。",
 	"blockedCommentPlaceholder": "已封鎖留言",
 	"blockedCommentReveal": "已封鎖留言。點擊顯示。",
+	blockedCommentRestore: "再次隱藏留言",
 	"typeFilterLabel": "類型",
 	"typeAll": "全部",
 	"typeHandle": "帳號代碼",

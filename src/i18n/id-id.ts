@@ -322,6 +322,7 @@ export const I18N_ID_ID: I18nBundle = {
 	"displayLevelHelp": "Level 2 sama dengan ukuran sebelumnya. Default adalah level 3.",
 	"blockedCommentPlaceholder": "Komentar diblokir",
 	"blockedCommentReveal": "Komentar diblokir. Klik untuk menampilkan.",
+	blockedCommentRestore: "Sembunyikan komentar lagi",
 	"typeFilterLabel": "Jenis",
 	"typeAll": "Semua",
 	"typeHandle": "Handle",

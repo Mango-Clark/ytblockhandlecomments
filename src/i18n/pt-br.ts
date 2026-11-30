@@ -322,6 +322,7 @@ export const I18N_PT_BR: I18nBundle = {
 	"displayLevelHelp": "O nível 2 corresponde ao tamanho anterior. O padrão é o nível 3.",
 	"blockedCommentPlaceholder": "Comentário bloqueado",
 	"blockedCommentReveal": "Comentário bloqueado. Clique para mostrar.",
+	blockedCommentRestore: "Ocultar comentário novamente",
 	"typeFilterLabel": "Tipo",
 	"typeAll": "Todos",
 	"typeHandle": "Identificador",

@@ -322,6 +322,7 @@ export const I18N_DE_DE: I18nBundle = {
 	"displayLevelHelp": "Stufe 2 entspricht der früheren Größe. Stufe 3 ist Standard.",
 	"blockedCommentPlaceholder": "Gesperrter Kommentar",
 	"blockedCommentReveal": "Gesperrter Kommentar. Zum Anzeigen klicken.",
+	blockedCommentRestore: "Kommentar wieder ausblenden",
 	"typeFilterLabel": "Typ",
 	"typeAll": "Alle",
 	"typeHandle": "Handle",

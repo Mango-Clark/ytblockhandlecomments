@@ -322,6 +322,7 @@ export const I18N_JA_JP: I18nBundle = {
 	"displayLevelHelp": "レベル2は以前のサイズです。既定はレベル3です。",
 	"blockedCommentPlaceholder": "ブロックしたコメント",
 	"blockedCommentReveal": "ブロックしたコメント。クリックで表示。",
+	blockedCommentRestore: "コメントを再び非表示",
 	"typeFilterLabel": "種類",
 	"typeAll": "すべて",
 	"typeHandle": "ハンドル",
