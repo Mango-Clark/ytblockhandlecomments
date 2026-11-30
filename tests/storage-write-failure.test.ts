@@ -745,8 +745,10 @@ test('case-mismatched tombstones with an item cannot revive an ambiguous rule', 
 
 test('invalid block-list storage reports protection failure in every language', () => {
 	for (const locale of ['en', 'ko', 'ja-jp', 'de-de', 'zh-cn', 'zh-tw', 'fr-fr', 'pt-br', 'ru-ru', 'id-id']) {
-		const { api, document } = loadUserscript({ gmStore: { lang: locale, blocked_v2: { version: 9, items: [] } } });
-		new api.App();
-		assert.equal(document.querySelector('.tm-toast').textContent, api.t('storageDataInvalid'));
+		for (const key of ['blocked_v2', 'blocked_v3']) {
+			const { api, document } = loadUserscript({ gmStore: { lang: locale, [key]: { version: 9, items: [] } } });
+			new api.App();
+			assert.equal(document.querySelector('.tm-toast').textContent, api.t('storageDataInvalid'));
+		}
 	}
 });

@@ -19,6 +19,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Changed
 
+- Test imported settings synchronization and localized invalid v3 storage feedback.
+
 - Test settings import failure feedback and state preservation.
 
 - Test settings backup export, confirmation, and invalid-file handling in the settings UI.

@@ -405,6 +405,25 @@ test('cross-tab listeners apply remote state before refreshing UI', () => {
 	]);
 });
 
+test('imported settings reach another tab through the storage listener', () => {
+	const { api, context, gmStore } = loadUserscript();
+	const source = new api.AppSettingsStorage();
+	const target = new api.AppSettingsStorage();
+	const listeners = new Map<string, (...args: any[]) => void>();
+	context.GM_addValueChangeListener = (key: string, listener: (...args: any[]) => void) => listeners.set(key, listener);
+	let refreshes = 0;
+	const app = Object.assign(Object.create(api.App.prototype), {
+		settings: target,
+		refreshAfterStorageChange: () => { refreshes += 1; }
+	});
+	app._syncAcrossTabs();
+	const imported = { ...source.getState(), dislikeMode: 'always' };
+	assert.equal(source.importSettings(imported), 'ok');
+	listeners.get('app_settings_v1')?.('app_settings_v1', null, gmStore.get('app_settings_v1'), true);
+	assert.equal(target.getDislikeMode(), 'always');
+	assert.equal(refreshes, 1);
+});
+
 test('UI-only refresh does not rebuild or rescan comments', () => {
 	const { api } = loadUserscript();
 	const app = Object.assign(Object.create(api.App.prototype), {
