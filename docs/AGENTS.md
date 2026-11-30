@@ -34,7 +34,7 @@ Generated files carry a build notice; edit templates only. `docs/AGENTS.md` and 
 
 ## TODO
 
-- `src/template/docs/TODO.md` is planning-only; never auto-commit TODO-only changes.
+- `src/template/docs/TODO.md` is planning-only. For TODO-only updates, edit both it and generated `docs/TODO.md` directly; skip builds and commits.
 - Keep exactly these ordered sections: `P0 — Critical`, `P1 — High`, `P2 — Normal`, `P3 — Low`, `Blocked`, `Backlog`, `Done`.
 - Use `- [ ]` for open work and `- [x]` only in `Done`.
 - One concise actionable task per top-level item; nested bullets only for acceptance details.
