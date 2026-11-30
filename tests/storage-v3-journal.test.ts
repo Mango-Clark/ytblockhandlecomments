@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { PairRecord } from '../src/02-utils-i18n.ts';
 import { createPairFingerprint, createRuleFingerprint, decideJournalRecovery, isValidJournalOperation, type JournalRecoveryState } from '../src/04b-storage-v3-journal.ts';
+import { migrateV2Snapshot } from '../src/04c-storage-v3-schema.ts';
+import { preparePairOperation, recoverPairOperation } from '../src/04f-storage-v3-pairs.ts';
 
 const pair: PairRecord = { handle: '@alpha', ucid: 'UC12345678901234567890', verifiedAt: 10, status: 'verified', source: 'page', lastResolvedUcid: 'UC12345678901234567890', lastError: null };
 const revision = { clock: 1, writer: 'w' };
@@ -29,6 +31,25 @@ test('journal recovery applies only pairs still at their recorded revision', () 
 	const decision = decideJournalRecovery(operation, state());
 	assert.equal(decision.status, 'apply');
 	if (decision.status === 'apply') assert.deepEqual(decision.changes.map(change => change.handle), ['@alpha']);
+});
+
+test('bulk pair journal preparation visits each handle a bounded number of times', () => {
+	let handleReads = 0;
+	const entries = Array.from({ length: 256 }, (_: unknown, index: number) => {
+		const handle = `@pair${index}`;
+		return { key: `h:${handle}`, revision, deleted: false, item: { ...pair, get handle() { handleReads++; return handle; } } };
+	});
+	const rules = migrateV2Snapshot({ version: 2, items: [] })!;
+	const previous = { clear: null, entries: [] };
+	const plan = preparePairOperation(rules, rules, previous, { clear: null, entries }, 'import', false);
+	assert.equal(plan.pairs.length, entries.length);
+	assert.ok(handleReads <= entries.length * 16, `read ${handleReads} handles for ${entries.length} entries`);
+	assert.equal(isValidJournalOperation(plan), true);
+	const pending = { ...rules, bridge: { ...rules.bridge, operation: plan } };
+	assert.equal(recoverPairOperation(pending, previous).status, 'apply');
+	handleReads = 0;
+	assert.equal(recoverPairOperation(pending, { clear: null, entries }).status, 'complete');
+	assert.ok(handleReads <= entries.length * 16, `read ${handleReads} handles recovering ${entries.length} entries`);
 });
 
 test('already applied journal target is an idempotent completion', () => {

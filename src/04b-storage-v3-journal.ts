@@ -69,6 +69,17 @@ function isPair(value: any): value is PairRecord | null {
 }
 export type JournalPairEntry = { key: string; revision: JournalRevision; deleted: boolean; item: PairRecord | null };
 
+export function groupJournalPairEntries(entries: JournalPairEntry[], caseSensitive: boolean): Map<string | null, JournalPairEntry[]> {
+	const groups = new Map<string | null, JournalPairEntry[]>();
+	for (const entry of entries) {
+		const key = entry.item ? getHandleCompareKey(entry.item.handle, caseSensitive) : entry.key;
+		const group = groups.get(key);
+		if (group) group.push(entry);
+		else groups.set(key, [entry]);
+	}
+	return groups;
+}
+
 export function createPairFingerprint(entries: JournalPairEntry[]): string | null {
 	if (!Array.isArray(entries)) return null;
 	const keys = new Set<string>();
@@ -195,17 +206,20 @@ export function isValidJournalOperation(value: any): value is JournalOperation {
 	const oldPairs = decodePairs(value.pairFingerprint), newPairs = decodePairs(value.targetPairFingerprint);
 	if (value.kind === 'clear' && (value.pairFingerprint !== value.targetPairFingerprint
 		|| newPairs.some(entry => !entry.deleted && entry.item && compareRevision(entry.revision, value.targetPairClear) > 0))) return false;
-	const pairKey = (handle: string) => getHandleCompareKey(handle, value.exactPairHandles || value.caseSensitive);
-	const revisionFor = (entries: JournalPairEntry[], handle: string) => JSON.stringify(entries
-		.filter(entry => (entry.item ? pairKey(entry.item.handle) : entry.key) === pairKey(handle))
-		.map(entry => [entry.key, entry.revision, entry.deleted]));
-	const activePairs = (entries: JournalPairEntry[], handle: string, clear: JournalRevision | null) => entries
-		.filter(entry => !entry.deleted && entry.item && compareRevision(entry.revision, clear) > 0 && pairKey(entry.item.handle) === pairKey(handle))
+	const exact = value.exactPairHandles || value.caseSensitive;
+	const pairKey = (handle: string) => getHandleCompareKey(handle, exact);
+	const oldGroups = groupJournalPairEntries(oldPairs, exact);
+	const newGroups = groupJournalPairEntries(newPairs, exact);
+	const activePairs = (entries: JournalPairEntry[], clear: JournalRevision | null) => entries
+		.filter(entry => !entry.deleted && entry.item && compareRevision(entry.revision, clear) > 0)
 		.map(entry => entry.item!);
 	for (const change of value.pairs as JournalPairChange[]) {
-		const beforeMatches = activePairs(oldPairs, change.handle, value.pairClear);
-		const afterMatches = activePairs(newPairs, change.handle, value.kind === 'clear' ? value.targetPairClear : value.pairClear);
-		if (beforeMatches.length > 1 || afterMatches.length > 1 || revisionFor(oldPairs, change.handle) !== change.previousRevision
+		const key = pairKey(change.handle);
+		const beforeEntries = oldGroups.get(key) || [];
+		const beforeMatches = activePairs(beforeEntries, value.pairClear);
+		const afterMatches = activePairs(newGroups.get(key) || [], value.kind === 'clear' ? value.targetPairClear : value.pairClear);
+		const revision = JSON.stringify(beforeEntries.map(entry => [entry.key, entry.revision, entry.deleted]));
+		if (beforeMatches.length > 1 || afterMatches.length > 1 || revision !== change.previousRevision
 			|| !samePair(beforeMatches[0] || null, change.previous) || !samePair(afterMatches[0] || null, change.target)) return false;
 	}
 	if (value.kind !== 'clear') {

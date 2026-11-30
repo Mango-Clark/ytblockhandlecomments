@@ -18,6 +18,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Changed
 
+- Group journal entries by handle so large pair imports avoid repeated full-list scans.
+
 - Configure ten-locale scopes for WIKI, CHANGELOG, and CONTRIBUTING, with matching document generation and release handling.
 
 - Consolidate the English and Korean contribution guide scope in `i18n-mason.toml`.
