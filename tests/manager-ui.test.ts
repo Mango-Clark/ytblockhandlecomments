@@ -1697,6 +1697,10 @@ test('settings backup UI exports and confirms valid imports without losing state
 	assert.equal(backup.version, 1);
 	assert.equal(backup.settings.dislikeMode, 'none');
 	assert.equal('apiKey' in backup.settings, false);
+	const prefix = document.querySelector('[data-setting="console-log-prefix"]');
+	const savedPrefix = settings.getLogging().consolePrefix;
+	prefix.value = 'unsaved prefix';
+	prefix.dispatchEvent({ type: 'input' });
 	const input = document.querySelectorAll('#tm-settings-reset input').find((item: any) => item.type === 'file');
 	const choose = async (text: string) => {
 		input.files = [{ size: text.length, text: async () => text }];
@@ -1708,6 +1712,8 @@ test('settings backup UI exports and confirms valid imports without losing state
 	await choose('{bad json');
 	assert.equal(document.querySelector('.tm-toast').textContent, api.t('settingsImportInvalid'));
 	assert.equal(settings.getDislikeMode(), 'none');
+	api.Dialog.refreshAll();
+	assert.equal(prefix.value, 'unsaved prefix');
 	backup.settings.dislikeMode = 'always';
 	await choose(JSON.stringify(backup));
 	let confirm = document.querySelectorAll('.tm-dialog').at(-1);
@@ -1717,15 +1723,21 @@ test('settings backup UI exports and confirms valid imports without losing state
 	assert.equal(confirm.querySelector('.tm-content').textContent, api.t('settingsImportConfirm'));
 	assert.equal(confirm.querySelectorAll('button')[0].textContent, api.t('close'));
 	assert.equal(confirm.querySelectorAll('button')[1].textContent, api.t('settingsImport'));
+	assert.ok(confirm.querySelectorAll('button')[1].classList.contains('danger'));
 	confirm.querySelectorAll('button')[0].click();
 	await Promise.resolve();
 	assert.equal(settings.getDislikeMode(), 'none');
+	api.Dialog.refreshAll();
+	assert.equal(prefix.value, 'unsaved prefix');
 	await choose(JSON.stringify(backup));
 	confirm = document.querySelectorAll('.tm-dialog').at(-1);
 	confirm.querySelectorAll('button')[1].click();
 	await Promise.resolve();
 	assert.equal(settings.getDislikeMode(), 'always');
 	assert.equal(document.querySelector('.tm-toast').textContent, api.t('settingsImportSuccess'));
+	assert.equal(prefix.value, savedPrefix);
+	prefix.value = 'second unsaved prefix';
+	prefix.dispatchEvent({ type: 'input' });
 	settings.importSettings = () => 'failed';
 	await choose(JSON.stringify(backup));
 	confirm = document.querySelectorAll('.tm-dialog').at(-1);
@@ -1734,5 +1746,8 @@ test('settings backup UI exports and confirms valid imports without losing state
 	assert.equal(document.querySelector('.tm-toast').textContent, api.t('storageSaveFailed'));
 	assert.equal(settings.getDislikeMode(), 'always');
 	assert.ok(document.querySelector('.tm-settings-panel'));
+	api.Dialog.refreshAll();
+	assert.equal(prefix.value, 'second unsaved prefix');
+	assert.equal(settings.getLogging().consolePrefix, savedPrefix);
 	api.Dialog.closeAll();
 });
