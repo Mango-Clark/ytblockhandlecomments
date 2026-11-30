@@ -1649,3 +1649,52 @@ test('invalid block list JSON keeps the import dialog open in every language', (
 		dialog.querySelectorAll('button')[0].click();
 	}
 });
+
+test('settings backup UI exports and confirms valid imports without losing state on invalid or cancelled files', async () => {
+	const { api, document } = loadUserscript();
+	const settings = new api.AppSettingsStorage();
+	const storage = new api.StorageV2(settings);
+	const pairStore = new api.PairMetaStorage(settings);
+	const apiConfig = new api.ApiConfigStorage();
+	const manager = new api.BlockListManager({
+		settings, storage, pairStore, apiConfig,
+		pairService: new api.PairService(storage, pairStore, apiConfig, settings),
+		getLastPairRunResult: () => null,
+		refreshAfterStorageChange: () => {}
+	});
+	const downloads: string[] = [];
+	manager._downloadExport = (_name: string, content: string) => downloads.push(content);
+	manager.openSettings();
+	const buttons = document.querySelectorAll('#tm-settings-reset button');
+	buttons.find((button: any) => button.textContent === api.t('settingsExport')).click();
+	const backup = JSON.parse(downloads[0]);
+	assert.equal(backup.format, 'youtube-comment-blocker-settings');
+	assert.equal(backup.version, 1);
+	assert.equal(backup.settings.dislikeMode, 'none');
+	assert.equal('apiKey' in backup.settings, false);
+	const input = document.querySelectorAll('#tm-settings-reset input').find((item: any) => item.type === 'file');
+	const choose = async (text: string) => {
+		input.files = [{ size: text.length, text: async () => text }];
+		input.value = 'selected.json';
+		input.dispatchEvent({ type: 'change' });
+		await new Promise(resolve => setTimeout(resolve, 0));
+		assert.equal(input.value, '');
+	};
+	await choose('{bad json');
+	assert.equal(document.querySelector('.tm-toast').textContent, api.t('settingsImportInvalid'));
+	assert.equal(settings.getDislikeMode(), 'none');
+	backup.settings.dislikeMode = 'always';
+	await choose(JSON.stringify(backup));
+	let confirm = document.querySelectorAll('.tm-dialog').at(-1);
+	confirm.querySelectorAll('button')[0].click();
+	await Promise.resolve();
+	assert.equal(settings.getDislikeMode(), 'none');
+	await choose(JSON.stringify(backup));
+	confirm = document.querySelectorAll('.tm-dialog').at(-1);
+	confirm.querySelectorAll('button')[1].click();
+	await Promise.resolve();
+	assert.equal(settings.getDislikeMode(), 'always');
+	assert.equal(document.querySelector('.tm-toast').textContent, api.t('settingsImportSuccess'));
+	assert.ok(document.querySelector('.tm-settings-panel'));
+	api.Dialog.closeAll();
+});

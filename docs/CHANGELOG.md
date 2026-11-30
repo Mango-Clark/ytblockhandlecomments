@@ -19,6 +19,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Changed
 
+- Test settings backup export, confirmation, and invalid-file handling in the settings UI.
+
 - Test invalid block-list import and storage feedback across all interface languages.
 
 - Export unpaired and empty block lists using the v3 backup format.
