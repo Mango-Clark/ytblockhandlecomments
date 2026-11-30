@@ -3,7 +3,7 @@ import { getItemKey, isChannelId, sanitizeHandle, validateRegexSpec } from './02
 const isObject = (value: any): boolean => !!value && typeof value === 'object' && !Array.isArray(value);
 const isClock = (value: any): boolean => Number.isSafeInteger(value) && value >= 0 && value < Number.MAX_SAFE_INTEGER;
 const isRevision = (value: any): boolean => isObject(value) && isClock(value.clock) && typeof value.writer === 'string';
-const isValidKey = (key: string): boolean => {
+export const isValidStoredKey = (key: string): boolean => {
 	if (key.startsWith('h:')) return /^@[^\s@]+$/u.test(key.slice(2));
 	if (key.startsWith('i:')) return isChannelId(key.slice(2)) && key.slice(2) === key.slice(2).trim();
 	if (key.startsWith('r:')) { const slash = key.lastIndexOf('/'); return slash > 2 && !!validateRegexSpec(key.slice(2, slash), key.slice(slash + 1)); }
@@ -29,7 +29,7 @@ export function isValidV2Snapshot(raw: any): boolean {
 	if (!isObject(raw.sync.entries)) return false;
 	const entries = raw.sync.entries as Record<string, any>;
 	if (!Object.entries(entries).every(([key, entry]: [string, any]) => {
-		if (!isValidKey(key) || !isObject(entry) || (entry.revision !== undefined && !isRevision(entry.revision)) || (entry.deleted !== undefined && typeof entry.deleted !== 'boolean')) return false;
+		if (!isValidStoredKey(key) || !isObject(entry) || (entry.revision !== undefined && !isRevision(entry.revision)) || (entry.deleted !== undefined && typeof entry.deleted !== 'boolean')) return false;
 		if (entry.item === undefined) return entry.deleted === true;
 		if (!isValidStoredRule(entry.item)) return false;
 		const itemKey = getItemKey(entry.item);
