@@ -69,7 +69,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Security
 
-- None
+- Keep raw API errors out of key-test records and pairing diagnostics. Show the error category and HTTP status.
 
 ## [1.6.0] - 2026-11-30
 

@@ -95,7 +95,7 @@ test('stored API config extracts keys and normalizes invalid test metadata', () 
 		gmStore: {
 			youtube_data_api_v3_config: {
 				apiKey: 'https://example.test/request?key=abc%20def',
-				lastTestResult: { category: 'other', checkedAt: 'invalid', httpStatus: '403' },
+				lastTestResult: { category: 'other', checkedAt: 'invalid', httpStatus: '403', message: 'private legacy response' },
 				quotaFailureCount: 2.9,
 				lastQuotaFailureAt: 'invalid'
 			}
@@ -106,7 +106,7 @@ test('stored API config extracts keys and normalizes invalid test metadata', () 
 	assert.equal(config.getApiKey(), 'abcdef');
 	assert.equal(config.getLastTestResult().category, 'unknown');
 	assert.equal(config.getLastTestResult().httpStatus, null);
-	assert.equal(config.getLastTestResult().message, 'Unknown');
+	assert.equal('message' in config.getLastTestResult(), false);
 	assert.equal(config.getState().quotaFailureCount, 2);
 	assert.equal(config.getState().lastQuotaFailureAt, null);
 	assert.equal(config.getQuotaGuidance(), null);

@@ -126,7 +126,7 @@ export const I18N_RU_RU: I18nBundle = {
 	"apiKeyTestIdle": "Ключ API ещё не проверялся.",
 	"apiKeyTestRunning": "Проверка ключа API…",
 	"apiKeyTestLabel": "Последняя проверка",
-	"apiKeyTestResult": (category, message, statusText) => `${category}${statusText ? ` (${statusText})` : ''}: ${message}`,
+	"apiKeyTestResult": (category, statusText) => `${category}${statusText ? ` (${statusText})` : ''}`,
 	"apiKeyTestOk": "Успешно",
 	"apiKeyTestInvalid": "Неверный ключ",
 	"apiKeyTestQuota": "Квота превышена",

@@ -1,6 +1,6 @@
 import {
 	formatDateTime,
-	getApiTestCategoryLabel,
+	formatApiTestResult,
 	getItemKey,
 	getHandleCompareKey,
 	createLanguageSelect,
@@ -161,10 +161,8 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 				container.textContent = t('apiKeyTestIdle');
 				return;
 			}
-			const category = getApiTestCategoryLabel(result.category);
-			const statusText = result.httpStatus ? String(result.httpStatus) : '';
 			const line = document.createElement('div');
-			line.textContent = `${t('apiKeyTestLabel')}: ${t('apiKeyTestResult', category, result.message, statusText)} (${formatDateTime(result.checkedAt) || ''})`;
+			line.textContent = `${t('apiKeyTestLabel')}: ${formatApiTestResult(result.category, result.httpStatus)} (${formatDateTime(result.checkedAt) || ''})`;
 			container.appendChild(line);
 			const guidance = this.app?.apiConfig?.getQuotaGuidance?.();
 			if (guidance) {
@@ -1265,7 +1263,7 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 					const result = await this.app.testApiKey();
 					if (apiState.isCurrent(operationId) && !result.discarded) {
 						if (!result.ok) Toast.show(t('storageSaveFailed'), 3200);
-						else Toast.show(t('apiKeyTestResult', getApiTestCategoryLabel(result.result.category), result.result.message, result.result.httpStatus ? String(result.result.httpStatus) : ''), 3200);
+						else Toast.show(formatApiTestResult(result.result.category, result.result.httpStatus), 3200);
 					}
 				} catch (error) {
 					if (apiState.isCurrent(operationId)) Toast.show(t('operationFailed', error instanceof Error ? error.message : String(error)), 3200);

@@ -126,7 +126,7 @@ export const I18N_JA_JP: I18nBundle = {
 	"apiKeyTestIdle": "APIキーはまだテストしていません。",
 	"apiKeyTestRunning": "APIキーをテスト中…",
 	"apiKeyTestLabel": "前回のテスト",
-	"apiKeyTestResult": (category, message, statusText) => `${category}${statusText ? ` (${statusText})` : ''}: ${message}`,
+	"apiKeyTestResult": (category, statusText) => `${category}${statusText ? ` (${statusText})` : ''}`,
 	"apiKeyTestOk": "正常",
 	"apiKeyTestInvalid": "無効なキー",
 	"apiKeyTestQuota": "クォータ超過",

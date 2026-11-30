@@ -126,7 +126,7 @@ export const I18N_ID_ID: I18nBundle = {
 	"apiKeyTestIdle": "Kunci API belum diuji.",
 	"apiKeyTestRunning": "Menguji kunci API…",
 	"apiKeyTestLabel": "Uji terakhir",
-	"apiKeyTestResult": (category, message, statusText) => `${category}${statusText ? ` (${statusText})` : ''}: ${message}`,
+	"apiKeyTestResult": (category, statusText) => `${category}${statusText ? ` (${statusText})` : ''}`,
 	"apiKeyTestOk": "Berhasil",
 	"apiKeyTestInvalid": "Kunci tidak valid",
 	"apiKeyTestQuota": "Kuota terlampaui",

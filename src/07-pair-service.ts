@@ -1,11 +1,14 @@
 import {
 	PAIR_NOTICE_COOLDOWN_MS,
+	formatApiTestResult,
 	getHandleCompareKey,
 	getLang,
 	isChannelId,
 	sanitizeHandle,
 	t,
 	type ApiConfigLike,
+	type ApiTestCategory,
+	type ApiTestResult,
 	type BlockItem,
 	type PairRecord,
 	type PairLookupStage,
@@ -24,9 +27,16 @@ const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 type PairLogTrace = { run: number; item: number; total: number };
 type PairJob = { handle: string; rule: string; revision: NonNullable<ReturnType<StorageV2['getHandleRuleRevision']>> };
 const logFailureReason = (error: unknown) => {
-	const code = (error as any)?.code;
+	const code = (error as { code?: unknown })?.code;
 	return code === 'timeout' || code === 'cancelled' ? code : 'network-or-response';
 };
+
+function classifyApiFailure(status: number, reason: unknown): ApiTestCategory {
+	if (typeof reason === 'string' && (reason.includes('quota') || reason.includes('dailyLimit'))) return 'quota';
+	if (status === 400) return 'invalid';
+	if (status === 403) return 'forbidden';
+	return 'unknown';
+}
 
 	/* ----------------------------------------------------------
 	 * 6. Pair resolution and policy
@@ -406,15 +416,14 @@ const logFailureReason = (error: unknown) => {
 			}
 			return stats;
 		}
-		async testApiKey({ signal = null }: { signal?: AbortSignal | null } = {}) {
+		async testApiKey({ signal = null }: { signal?: AbortSignal | null } = {}): Promise<ApiTestResult> {
 			const apiKey = this.apiConfig.getApiKey();
 			if (!apiKey) {
 				return {
 					checkedAt: Date.now(),
 					ok: false,
 					category: 'invalid',
-					httpStatus: null,
-					message: t('apiKeyRequired')
+					httpStatus: null
 				};
 			}
 			try {
@@ -424,38 +433,19 @@ const logFailureReason = (error: unknown) => {
 				url.searchParams.set('key', apiKey);
 				url.searchParams.set('hl', getLang() === 'ko-kr' ? 'ko' : 'en');
 				const { response, body: payload } = await this._fetchWithTimeout(url.toString(), 'json', signal);
-				const reason = payload?.error?.errors?.[0]?.reason || '';
-				const message = payload?.error?.message || (response.ok ? 'OK' : `${response.status}`);
-				if (response.ok) {
-					return {
-						checkedAt: Date.now(),
-						ok: true,
-						category: 'ok',
-						httpStatus: response.status,
-						message: 'OK'
-					};
-				}
-				const category = reason.includes('quota') || reason.includes('dailyLimit')
-					? 'quota'
-					: response.status === 400
-						? 'invalid'
-						: response.status === 403
-							? 'forbidden'
-							: 'unknown';
 				return {
 					checkedAt: Date.now(),
-					ok: false,
-					category,
-					httpStatus: response.status,
-					message
+					ok: response.ok,
+					category: response.ok ? 'ok' : classifyApiFailure(response.status, payload?.error?.errors?.[0]?.reason),
+					httpStatus: response.status
 				};
 			} catch (error) {
+				const reason = logFailureReason(error);
 				return {
 					checkedAt: Date.now(),
 					ok: false,
-					category: (error as any)?.code === 'timeout' || (error as any)?.code === 'cancelled' ? (error as any).code : 'network',
-					httpStatus: null,
-					message: error instanceof Error ? error.message : String(error)
+					category: reason === 'network-or-response' ? 'network' : reason,
+					httpStatus: null
 				};
 			}
 		}
@@ -579,9 +569,13 @@ const logFailureReason = (error: unknown) => {
 			url.searchParams.set(reverse ? 'id' : 'forHandle', identifier);
 			url.searchParams.set('key', apiKey);
 			url.searchParams.set('hl', getLang() === 'ko-kr' ? 'ko' : 'en');
-			const { response, body: payload } = await this._fetchWithTimeout(url.toString(), 'json', signal);
+			const { response, body: payload } = await this._fetchWithTimeout(url.toString(), 'json', signal).catch((error: unknown) => {
+				const reason = logFailureReason(error);
+				if (reason !== 'network-or-response') throw this._lookupError(reason);
+				throw new Error(formatApiTestResult('network', null));
+			});
 			this.logger?.debug?.('Pair API response received', { ...context, status: response.status });
-			if (!response.ok) throw new Error(payload?.error?.message || t('pairLookupFailed') + ' (' + response.status + ')');
+			if (!response.ok) throw new Error(formatApiTestResult(classifyApiFailure(response.status, payload?.error?.errors?.[0]?.reason), response.status));
 			const channel = payload?.items?.[0];
 			const ucid = channel?.id;
 			const handle = reverse ? sanitizeHandle(channel?.snippet?.customUrl) : identifier;

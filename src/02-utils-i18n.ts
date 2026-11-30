@@ -63,7 +63,6 @@ import { DEFAULT_LOCALE, LOCALES, matchBrowserLocale, matchSavedLocale, type Loc
 		ok: boolean;
 		category: ApiTestCategory;
 		httpStatus: number | null;
-		message: string;
 	};
 	export type PersistenceResult<T> = {
 		ok: boolean;
@@ -435,3 +434,5 @@ import { DEFAULT_LOCALE, LOCALES, matchBrowserLocale, matchSavedLocale, type Loc
 			default: return t('apiKeyTestUnknown');
 		}
 	};
+	export const formatApiTestResult = (category: ApiTestCategory, httpStatus: number | null): string =>
+		t('apiKeyTestResult', getApiTestCategoryLabel(category), httpStatus ? String(httpStatus) : '');

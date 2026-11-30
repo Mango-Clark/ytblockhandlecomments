@@ -126,7 +126,7 @@ export const I18N_DE_DE: I18nBundle = {
 	"apiKeyTestIdle": "Noch kein API-Schlüsseltest ausgeführt.",
 	"apiKeyTestRunning": "API-Schlüssel wird getestet…",
 	"apiKeyTestLabel": "Letzter Test",
-	"apiKeyTestResult": (category, message, statusText) => `${category}${statusText ? ` (${statusText})` : ''}: ${message}`,
+	"apiKeyTestResult": (category, statusText) => `${category}${statusText ? ` (${statusText})` : ''}`,
 	"apiKeyTestOk": "OK",
 	"apiKeyTestInvalid": "Ungültiger Schlüssel",
 	"apiKeyTestQuota": "Kontingent überschritten",

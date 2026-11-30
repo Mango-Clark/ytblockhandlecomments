@@ -129,7 +129,7 @@ import type { I18nMessages } from '../02-utils-i18n.ts';
 			apiKeyTestIdle: 'No API key test has run yet.',
 			apiKeyTestRunning: 'Testing the API key...',
 			apiKeyTestLabel: 'Last test',
-			apiKeyTestResult: (category, message, statusText) => `${category}${statusText ? ` (${statusText})` : ''}: ${message}`,
+			apiKeyTestResult: (category, statusText) => `${category}${statusText ? ` (${statusText})` : ''}`,
 			apiKeyTestOk: 'OK',
 			apiKeyTestInvalid: 'Invalid key',
 			apiKeyTestQuota: 'Quota exceeded',

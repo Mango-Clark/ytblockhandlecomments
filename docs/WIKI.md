@@ -283,6 +283,7 @@ Keyword automation:
 - Requests and response bodies have timeouts. Manual callers share the active app run; closing a dialog detaches its UI without cancelling that shared run. Results retain input order.
 - Choose **Enter API Key** in Settings to save a replacement in the browser prompt. Settings shows only whether a key is saved.
 - The API-key test uses `part=id&id=UC_x5XG1OV2P6uZZ5FSM9Ttw`, and saves categorized diagnostics and quota guidance only while the tested key is current.
+- API failures display the error category and HTTP status when available.
 - Pair and settings payloads are version 2 under their existing storage keys. Legacy `uid`, `lastResolvedUid`, and `enableUidDetection` migrate to UCID fields, including sync entries/scalars; revisions and deletion tombstones survive. New fields take precedence. A failed migration leaves stored legacy data intact. Refresh older tabs after updating.
 
 ## 6. Manager Dialog

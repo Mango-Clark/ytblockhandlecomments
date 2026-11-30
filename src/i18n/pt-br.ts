@@ -126,7 +126,7 @@ export const I18N_PT_BR: I18nBundle = {
 	"apiKeyTestIdle": "Nenhum teste de chave foi executado.",
 	"apiKeyTestRunning": "Testando a chave de API…",
 	"apiKeyTestLabel": "Último teste",
-	"apiKeyTestResult": (category, message, statusText) => `${category}${statusText ? ` (${statusText})` : ''}: ${message}`,
+	"apiKeyTestResult": (category, statusText) => `${category}${statusText ? ` (${statusText})` : ''}`,
 	"apiKeyTestOk": "OK",
 	"apiKeyTestInvalid": "Chave inválida",
 	"apiKeyTestQuota": "Cota excedida",

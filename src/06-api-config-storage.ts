@@ -30,10 +30,7 @@ import {
 				checkedAt: Number.isFinite(raw.checkedAt) ? raw.checkedAt : Date.now(),
 				ok: !!raw.ok,
 				category,
-				httpStatus: Number.isFinite(raw.httpStatus) ? raw.httpStatus : null,
-				message: typeof raw.message === 'string' && raw.message.trim()
-					? raw.message.trim()
-					: (category === 'ok' ? 'OK' : 'Unknown')
+				httpStatus: Number.isInteger(raw.httpStatus) && raw.httpStatus >= 100 && raw.httpStatus <= 599 ? raw.httpStatus : null
 			};
 		}
 		_normalizeApiKey(value: any): string {

@@ -1321,6 +1321,31 @@ test('settings and block list keep saved and entered API keys outside the page D
 	api.Dialog.closeAll();
 });
 
+test('API error diagnostics show category and HTTP status without response text', async () => {
+	const { api, context, document, gmStore } = loadUserscript({ language: 'en-US' });
+	const app = new api.App();
+	app.apiConfig.setApiKey('test-key');
+	const responseSecret = 'private-response-marker';
+	context.fetch = async () => ({
+		ok: false, status: 403,
+		json: async () => ({ error: { message: responseSecret, errors: [{ reason: 'quotaExceeded' }] } })
+	});
+	const operation = await app.testApiKey();
+	assert.equal(operation.result.category, 'quota');
+	assert.equal(operation.result.httpStatus, 403);
+	assert.equal(JSON.stringify(operation.result).includes(responseSecret), false);
+	assert.equal(JSON.stringify(gmStore.get('youtube_data_api_v3_config')).includes(responseSecret), false);
+	app.manager.openSettings();
+	assert.match(document.querySelector('.tm-settings-panel').textContent, /Quota exceeded \(403\)/);
+	assert.equal(document.querySelector('.tm-settings-panel').textContent.includes(responseSecret), false);
+	app.settings.setPairLookupMethod('create', 'api');
+	await assert.rejects(app.pairService.resolveHandleToUcid('@alpha'), (error: Error) => {
+		assert.match(error.message, /Quota exceeded \(403\)/);
+		return !error.message.includes(responseSecret);
+	});
+	api.Dialog.closeAll();
+});
+
 test('manual pair actions require a key only for the API lookup that will run', async () => {
 	const { api, document } = loadUserscript();
 	const app = new api.App();

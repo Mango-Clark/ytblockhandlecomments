@@ -129,7 +129,7 @@ import type { I18nBundle } from '../02-utils-i18n.ts';
 			apiKeyTestIdle: '아직 API 키 테스트 기록이 없습니다.',
 			apiKeyTestRunning: 'API 키를 테스트하는 중입니다...',
 			apiKeyTestLabel: '마지막 테스트',
-			apiKeyTestResult: (category, message, statusText) => `${category}${statusText ? ` (${statusText})` : ''}: ${message}`,
+			apiKeyTestResult: (category, statusText) => `${category}${statusText ? ` (${statusText})` : ''}`,
 			apiKeyTestOk: '정상',
 			apiKeyTestInvalid: '잘못된 키',
 			apiKeyTestQuota: 'quota 초과',

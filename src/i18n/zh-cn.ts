@@ -126,7 +126,7 @@ export const I18N_ZH_CN: I18nBundle = {
 	"apiKeyTestIdle": "尚未测试API密钥。",
 	"apiKeyTestRunning": "正在测试API密钥…",
 	"apiKeyTestLabel": "上次测试",
-	"apiKeyTestResult": (category, message, statusText) => `${category}${statusText ? ` (${statusText})` : ''}: ${message}`,
+	"apiKeyTestResult": (category, statusText) => `${category}${statusText ? ` (${statusText})` : ''}`,
 	"apiKeyTestOk": "正常",
 	"apiKeyTestInvalid": "密钥无效",
 	"apiKeyTestQuota": "配额超限",
