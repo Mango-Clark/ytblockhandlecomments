@@ -3,12 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bump:version": "node scripts/bump-version.ts",
-    "build": "node scripts/build-userscript.ts",
-    "check:build": "node scripts/build-userscript.ts --check",
+    "bump:version": "jiti scripts/bump-version.ts",
+    "build": "jiti scripts/build-userscript.ts",
+    "check:build": "jiti scripts/build-userscript.ts --check",
     "lint": "eslint .",
     "lint:markdown": "markdownlint \"**/*.md\"",
-    "test": "node --test",
+    "test": "node --import jiti/register --test tests/*.test.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p scripts/tsconfig.json && tsc --noEmit -p tests/tsconfig.json",
     "verify": "npm run check:build && npm run lint && npm run lint:markdown && npm run typecheck && npm test && npm run build"
   },
