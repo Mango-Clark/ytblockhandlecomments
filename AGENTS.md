@@ -18,6 +18,16 @@ Direct user instruction has highest precedence.
 - If unsure whether a change is correct, report the finding; do not edit speculatively.
 - Rule changes must update every affected `AGENTS.md` in the same patch.
 
+## Session Efficiency
+
+- Continue from the current session's decisions, findings, and completed work; do not repeat completed work.
+- Reuse existing context and information before searching again. Do not reread unchanged files or rescan the repository without a concrete need.
+- Batch independent reads and commands; limit tool output to what is needed and summarize large data or logs with scripts.
+- Use subagents only when they provide a meaningful benefit, and give them only the context needed for their task.
+- Minimize redundant polling, coordination, and validation. Do not reopen settled design decisions without new evidence.
+- Keep reasoning and progress updates proportional to the task, while preserving correctness, safety, code quality, and required validation.
+- When context must be compacted or work moves to a new session, preserve key decisions, completed and pending work, and constraints.
+
 ## Validation
 
 - Run focused validation while developing.
