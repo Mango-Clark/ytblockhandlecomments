@@ -1701,6 +1701,13 @@ test('settings backup UI exports and confirms valid imports without losing state
 	await Promise.resolve();
 	assert.equal(settings.getDislikeMode(), 'always');
 	assert.equal(document.querySelector('.tm-toast').textContent, api.t('settingsImportSuccess'));
+	settings.importSettings = () => 'failed';
+	await choose(JSON.stringify(backup));
+	confirm = document.querySelectorAll('.tm-dialog').at(-1);
+	confirm.querySelectorAll('button')[1].click();
+	await Promise.resolve();
+	assert.equal(document.querySelector('.tm-toast').textContent, api.t('storageSaveFailed'));
+	assert.equal(settings.getDislikeMode(), 'always');
 	assert.ok(document.querySelector('.tm-settings-panel'));
 	api.Dialog.closeAll();
 });
