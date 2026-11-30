@@ -743,12 +743,39 @@ test('case-mismatched tombstones with an item cannot revive an ambiguous rule', 
 	assert.deepEqual(gmStore.get('blocked_v2'), raw);
 });
 
-test('invalid block-list storage reports protection failure in every language', () => {
+test('block-list startup errors remain visible across navigation in every language', () => {
+	const invalid = { version: 9, items: [] };
+	const legacy = { blockedHandles_v1: { version: 1, handles: ['@legacy'] } };
+	const scenarios = [
+		{ seed: { blocked_v2: invalid }, message: 'storageDataInvalid' },
+		{ seed: { blocked_v3: invalid }, message: 'storageDataInvalid' },
+		{ seed: {}, readFailure: 'blocked_v3', message: 'storageReadFailed' },
+		{ seed: legacy, writeFailure: 'blocked_v3', message: 'storageSaveFailed' },
+		{ seed: legacy, writeFailure: 'blocked_v2', message: 'storageSyncIncomplete' }
+	];
 	for (const locale of ['en', 'ko', 'ja-jp', 'de-de', 'zh-cn', 'zh-tw', 'fr-fr', 'pt-br', 'ru-ru', 'id-id']) {
-		for (const key of ['blocked_v2', 'blocked_v3']) {
-			const { api, document } = loadUserscript({ gmStore: { lang: locale, [key]: { version: 9, items: [] } } });
-			new api.App();
-			assert.equal(document.querySelector('.tm-toast').textContent, api.t('storageDataInvalid'));
+		for (const scenario of scenarios) {
+			const { api, context, document, flushAnimationFrames, setLocation } = loadUserscript({
+				gmStore: { lang: locale, ...scenario.seed }, deferAnimationFrames: true
+			});
+			const read = context.GM_getValue;
+			const write = context.GM_setValue;
+			context.GM_getValue = (key: string, fallback: unknown) => {
+				if (key === scenario.readFailure) throw new Error('read unavailable');
+				return read(key, fallback);
+			};
+			context.GM_setValue = (key: string, value: unknown) => {
+				if (key === scenario.writeFailure) throw new Error('write unavailable');
+				write(key, value);
+			};
+			const app = new api.App();
+			flushAnimationFrames();
+			assert.equal(document.querySelector('.tm-toast')?.textContent, api.t(scenario.message), locale);
+			setLocation('https://www.youtube.com/watch?v=video-b');
+			context.window.dispatchEvent({ type: 'yt-navigate-finish' });
+			flushAnimationFrames();
+			assert.equal(app._pageKey, 'watch:video-b');
+			assert.equal(document.querySelector('.tm-toast')?.textContent, api.t(scenario.message), locale);
 		}
 	}
 });

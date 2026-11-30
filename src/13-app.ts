@@ -64,7 +64,7 @@ import { Logger } from './15-logger.ts';
 			if (this.storage.getReadStatus().invalid.length) Toast.show(t('storageDataInvalid'), 10000);
 			else if (this.storage.hasPendingProjection()) Toast.show(t('storageSyncIncomplete'), 10000);
 			else if ([this.settings, this.logger, this.storage, this.pairStore, this.apiConfig].some((store: any) => !store.getReadStatus?.().ok)) Toast.show(t('storageReadFailed'), 6000);
-			if ([this.settings, this.pairStore].some(store => store.getLastSaveError())) Toast.show(t('storageSaveFailed'), 6000);
+			else if ([this.settings, this.storage, this.pairStore].some(store => store.getLastSaveError())) Toast.show(t('storageSaveFailed'), 6000);
 			this.logger.info('Application started');
 		}
 

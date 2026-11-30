@@ -204,6 +204,7 @@ Notes:
 - `blocked_v3` is the primary block list. Valid v2 rules migrate first. Older handle stores are used only when v2 and v3 are both absent. Invalid snapshots are preserved and block writes.
 - New script tabs reread both saved snapshots when a change arrives. They keep v2 in sync for older tabs, preserving entry and deletion revisions.
 - If synchronization is interrupted, reload YouTube to retry. The script retains a pending pair change and pauses further edits while it verifies both stores. Close older script tabs if conflicts persist. Simultaneous writes can still race because Tampermonkey cannot conditionally replace multiple values.
+- A failed initial v3 save shows a storage error. Check Tampermonkey storage permissions or quota, then reload YouTube to retry migration.
 - Recovery uses the matching settings recorded with the pending pair change. New edits use the current settings once recovery completes.
 - If another tab updates the list before a handle can be saved, the current list is loaded and the addition reports a save failure. Retry the addition from the refreshed list.
 - Cross-tab `pair_meta_v1` changes carry per-handle revisions and deletion tombstones. Clear uses a revision that suppresses older pairs; later additions remain visible. UCID detection uses revision ordering, while check and notification timestamps merge monotonically by the greatest timestamp. Repeated remote delivery is idempotent.
