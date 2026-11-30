@@ -273,7 +273,7 @@ Keyword automation:
 - API creation uses `channels.list?part=id&forHandle=@handle`; updates use `part=id,snippet&id=<UCID>`. Updates require the returned ID to match and `snippet.customUrl` to contain an `@handle`.
 - Page-first API fallback requires a saved key and runs only after page failure. Cancellation never starts fallback. API-only and API-key tests require a key; page lookup remains available without one.
 - Blocking applies the handle rule immediately, then creates a pair asynchronously when `pairOnBlock` is enabled (default). Failure preserves existing blocking. Keyword pair actions use the creation policy.
-- A renamed handle replaces the previous handle rule and metadata while preserving the UCID rule. A destination paired with another UCID is rejected. Lookup failure preserves the previous association.
+- A renamed handle replaces its previous rule and pair metadata while preserving the UCID rule and other channels' saved spellings. A destination linked to another UCID is rejected. Lookup failure preserves the previous association.
 - Before writes, reread shared storage and check the original rule/pair revisions. Removed or changed blocks are skipped. Partial-write rollback restores only unchanged touched rules, preserving unrelated changes.
 - Full updates honor the refresh interval; selected updates force lookup. Default intervals are 10 minutes for page/page-first and one week for API. Existing explicit intervals and custom seconds are retained.
 - Cache entries are separated by operation, direction, and method and invalidated on policy or key changes. At most eight requests run concurrently; low-performance mode pauses automatic work and serializes manual work. Queued creation skips pairs already completed by another request.

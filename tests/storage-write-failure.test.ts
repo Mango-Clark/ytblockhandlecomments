@@ -449,10 +449,10 @@ test('pair updates can retry after a transient metadata write failure', async ()
 	storage.addHandle('@alpha');
 	service.resolveHandleToUcid = async () => ({ ucid: 'UC1234567890', source: 'test' });
 	let failed = true;
-	const replacePair = pairStore.replacePair.bind(pairStore);
-	pairStore.replacePair = (handle: string, pair: any) => {
+	const replacePairs = pairStore.replacePairs.bind(pairStore);
+	pairStore.replacePairs = (handles: string[], pairs: any[]) => {
 		if (failed) { failed = false; return { ok: false, value: pairStore.getState(), error: new Error('quota exceeded') }; }
-		return replacePair(handle, pair);
+		return replacePairs(handles, pairs);
 	};
 
 	const first = await service.createPairsForHandles(['@alpha']);

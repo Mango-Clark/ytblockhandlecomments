@@ -260,6 +260,12 @@ const logFailureReason = (error: unknown) => {
 			stats.failed += 1;
 			if (handle) stats.items.push({ handle, outcome: 'failed', ...(direction ? { direction } : {}), message: error instanceof Error ? error.message : String(error) });
 		}
+		_pairsForRule(rule: string, storedPairs: PairRecord[] = this.pairStore.allStoredPairs()): PairRecord[] {
+			const exact = storedPairs.filter(pair => pair.handle === rule);
+			if (exact.length || this.settings.isHandleCaseSensitive()) return exact;
+			const key = getHandleCompareKey(rule);
+			return storedPairs.filter(pair => getHandleCompareKey(pair.handle) === key && !this.storage.getHandleRuleRevision(pair.handle));
+		}
 		_saveResolvedPair(stats: PairRunStats, job: PairJob, existing: PairRecord | null, next: PairRecord, pairRevision: string, trace: PairLogTrace) {
 			const { handle, rule, revision } = job;
 			const direction = existing?.ucid ? 'ucid-to-handle' : 'handle-to-ucid';
@@ -268,22 +274,25 @@ const logFailureReason = (error: unknown) => {
 				this._recordPersistenceFailure(stats, handle, 'Unable to refresh pairing storage.', direction, trace);
 				return false;
 			}
-			const currentItems: BlockItem[] = this.storage.all();
-			if (ruleState === 'stale' || !currentItems.some(item => item.type === 'handle' && item.value === rule) || this.pairStore.getPairRevision(handle) !== pairRevision) {
+			const currentItems: BlockItem[] = this.storage.allStoredRules();
+			const storedPairs: PairRecord[] = this.pairStore.allStoredPairs();
+			const candidates = this._pairsForRule(rule, storedPairs);
+			const currentPair = candidates.length === 1 ? candidates[0] : null;
+			if (ruleState === 'stale' || currentPair?.handle !== existing?.handle || currentPair?.ucid !== existing?.ucid
+				|| this.pairStore.getPairRevision(handle) !== pairRevision) {
 				stats.skipped += 1;
 				stats.items.push({ handle, outcome: 'skipped', direction, message: t('pairChangedDuringLookup') });
 				this.logger?.debug?.('Pair item skipped before save', { direction, ...trace, reason: 'state-changed' });
 				return false;
 			}
-			const caseSensitive = this.settings.isHandleCaseSensitive();
-			const key = getHandleCompareKey(rule, caseSensitive);
-			const nextKey = getHandleCompareKey(next.handle, caseSensitive);
-			const destination = this.pairStore.getPair(next.handle);
-			if (nextKey !== key && destination && destination.ucid !== next.ucid) throw new Error(t('pairHandleConflict'));
+			const destination = this.storage.getHandleRuleRevision(next.handle)
+				? this._pairsForRule(next.handle, storedPairs)
+				: storedPairs.filter(pair => pair.handle === next.handle);
+			if (destination.some(pair => pair.handle !== existing?.handle && pair.ucid !== next.ucid)) throw new Error(t('pairHandleConflict'));
 			const nextItems: BlockItem[] = currentItems.map((item: BlockItem) => item.type === 'handle' && item.value === rule ? { type: 'handle', value: next.handle } : item);
 			const addedId = !this.hasBlockedId(next.ucid);
 			if (addedId) nextItems.push({ type: 'id', value: next.ucid });
-			const result = this.storage.saveWithPairs(nextItems, 'rename', () => this.pairStore.replacePair(handle, next));
+			const result = this.storage.saveWithPairs(nextItems, 'rename', () => this.pairStore.replacePairs(existing ? [existing.handle] : [], [next]), true);
 			if (!result.ok) {
 				this._recordPersistenceFailure(stats, handle, result.error || 'Pair change could not be synchronized.', direction, trace);
 				return false;
@@ -298,10 +307,11 @@ const logFailureReason = (error: unknown) => {
 			for (const requested of handles || []) {
 				const handle = sanitizeHandle(requested);
 				const key = getHandleCompareKey(handle, caseSensitive);
-				if (!handle || !key || jobs.has(key)) continue;
-				const rule = rules.get(key);
-				const revision = rule && this.storage.getHandleRuleRevision(rule);
-				if (rule && revision) jobs.set(key, { handle, rule, revision });
+				if (!handle || !key) continue;
+				const rule = this.storage.getHandleRuleRevision(handle) ? handle : rules.get(key);
+				if (!rule || jobs.has(rule)) continue;
+				const revision = this.storage.getHandleRuleRevision(rule);
+				if (revision) jobs.set(rule, { handle, rule, revision });
 			}
 			const uniqueHandles = Array.from(jobs.values());
 			if (this._busy) this.logger?.debug?.('Pair batch queued', { mode: update ? 'update' : 'create', stage, automatic });
@@ -337,9 +347,11 @@ const logFailureReason = (error: unknown) => {
 							this._recordPersistenceFailure(stats, handle, 'Unable to refresh pairing storage.', undefined, trace);
 							continue;
 						}
-						const existing = this.pairStore.getPair(handle);
+						const candidates = this._pairsForRule(rule);
+						const existing = candidates.length === 1 ? candidates[0] : null;
 						if (!this.storage.hasHandleRuleRevision(rule, revision)
-							|| (!update && ['paired', 'stale', 'mismatch'].includes(this.getHandleStatus(handle).code))) {
+							|| (!update && existing && (existing.status === 'mismatch'
+								|| (existing.ucid && existing.status !== 'unverified' && this.hasBlockedId(existing.ucid))))) {
 							stats.skipped += 1;
 							stats.items.push({ handle, outcome: 'skipped', message: t('pairChangedDuringLookup') });
 							this.logger?.debug?.('Pair item skipped before lookup', { ...trace, reason: 'state-changed' });
@@ -357,8 +369,9 @@ const logFailureReason = (error: unknown) => {
 								? this.resolveUcidToHandle(existing.ucid, { force: true, signal, trace })
 								: this.resolveHandleToUcid(handle, { force: update, stage: update ? 'create' : stage, signal, trace }), signal);
 							if (signal?.aborted) throw this._lookupError('cancelled');
-							const next: PairRecord = { handle: refresh ? resolved.handle : rule, ucid: refresh ? existing.ucid : resolved.ucid, verifiedAt: Date.now(), status: 'verified', source: resolved.source, lastResolvedUcid: resolved.ucid, lastError: null };
-							if (!isChannelId(next.ucid) || !sanitizeHandle(next.handle) || (refresh && resolved.ucid !== existing.ucid)) throw new Error(t('pairLookupFailed'));
+							const nextHandle = refresh ? sanitizeHandle(resolved.handle) : rule;
+							if (!nextHandle || !isChannelId(resolved.ucid) || (refresh && resolved.ucid !== existing.ucid)) throw new Error(t('pairLookupFailed'));
+							const next: PairRecord = { handle: nextHandle, ucid: resolved.ucid, verifiedAt: Date.now(), status: 'verified', source: resolved.source, lastResolvedUcid: resolved.ucid, lastError: null };
 							if (!this._saveResolvedPair(stats, job, existing, next, pairRevision, trace)) {
 								this._lookupCache.delete(cacheKey);
 								continue;

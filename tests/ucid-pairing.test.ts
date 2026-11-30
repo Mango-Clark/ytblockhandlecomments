@@ -273,6 +273,26 @@ test('UCID renames retire the old pair under its legacy case-insensitive storage
 	assert.deepEqual(Array.from(reloaded.storage.all(), (item: any) => item.value).sort(), ['@new', UCID]);
 });
 
+test('a case-insensitive pair update preserves a different channel with the same folded handle', async () => {
+	const { service, storage, pairs, settings, gmStore } = setup();
+	settings.setHandleCaseSensitive(true);
+	for (const [handle, ucid] of [['@Mixed', UCID], ['@mixed', OTHER_UCID]]) {
+		assert.equal(storage.addHandle(handle), true);
+		assert.equal(storage.addId(ucid), true);
+		assert.equal(pairs.upsertPair(storedPair(handle, ucid)).ok, true);
+	}
+	settings.setHandleCaseSensitive(false);
+	service.resolveUcidToHandle = async (ucid: string) => {
+		assert.equal(ucid, UCID);
+		return { ucid, handle: '@renamed', source: 'page' };
+	};
+	assert.equal((await service.updatePairsForHandles(['@Mixed'])).refreshed, 1);
+	const reloaded = setup({ gmStore: Object.fromEntries(gmStore) });
+	assert.deepEqual(Array.from(reloaded.storage.allStoredRules(), (item: any) => item.value).sort(), ['@mixed', '@renamed', OTHER_UCID, UCID]);
+	assert.equal(reloaded.pairs.getPair('@mixed')?.ucid, OTHER_UCID);
+	assert.equal(reloaded.pairs.getPair('@renamed')?.ucid, UCID);
+});
+
 test('updates replace the old handle without changing its UCID', async () => {
 	const { service, storage, pairs } = setup();
 	storage.addHandle('@alpha'); storage.addId(UCID); pairs.upsertPair(storedPair());
@@ -301,6 +321,48 @@ test('lookup failures and handle conflicts preserve existing blocking', async ()
 	assert.equal(failed.failed, 1);
 	assert.equal(failed.items[0].direction, 'ucid-to-handle');
 	assert.ok(storage.all().some((item: any) => item.value === '@alpha'));
+});
+
+test('a rename cannot take a rule linked to another UCID using a different case spelling', async () => {
+	const { service, storage, pairs } = setup();
+	storage.addHandle('@alpha');
+	storage.addHandle('@occupied');
+	pairs.upsertPair(storedPair());
+	pairs.upsertPair(storedPair('@Occupied', OTHER_UCID));
+	service.resolveUcidToHandle = async () => ({ ucid: UCID, handle: '@occupied', source: 'page' });
+	assert.equal((await service.updatePairsForHandles(['@alpha'])).failed, 1);
+	assert.equal(pairs.getPair('@alpha').ucid, UCID);
+	assert.equal(pairs.getPair('@occupied').ucid, OTHER_UCID);
+	assert.deepEqual(Array.from(storage.allStoredRules(), (item: any) => item.value), ['@alpha', '@occupied']);
+});
+
+test('pair updates do not choose an arbitrary UCID for an ambiguous rule spelling', async () => {
+	const { service, settings, storage, pairs } = setup();
+	settings.setHandleCaseSensitive(true);
+	pairs.upsertPair(storedPair('@Mixed', UCID));
+	pairs.upsertPair(storedPair('@mixed', OTHER_UCID));
+	storage.addHandle('@MIXED');
+	settings.setHandleCaseSensitive(false);
+	let reverseLookups = 0;
+	service.resolveUcidToHandle = async () => { reverseLookups += 1; throw new Error('Unexpected reverse lookup'); };
+	service.resolveHandleToUcid = async () => ({ ucid: UCID, handle: '@MIXED', source: 'page' });
+	assert.equal((await service.updatePairsForHandles(['@MIXED'])).failed, 1);
+	assert.equal(reverseLookups, 0);
+	assert.deepEqual(Array.from(pairs.allStoredPairs(), (pair: any) => pair.ucid).sort(), [OTHER_UCID, UCID]);
+	assert.deepEqual(Array.from(storage.allStoredRules(), (item: any) => item.value), ['@MIXED']);
+});
+
+test('a rule added during lookup can claim its exact pair spelling', async () => {
+	const { service, storage, pairs } = setup();
+	storage.addHandle('@mixed');
+	pairs.upsertPair(storedPair('@Mixed'));
+	service.resolveUcidToHandle = async () => {
+		assert.equal(storage.setAllPreservingVariantsResult([...storage.allStoredRules(), { type: 'handle', value: '@Mixed' }]).ok, true);
+		return { ucid: UCID, handle: '@renamed', source: 'page' };
+	};
+	assert.equal((await service.updatePairsForHandles(['@mixed'])).skipped, 1);
+	assert.equal(pairs.getPair('@Mixed').ucid, UCID);
+	assert.deepEqual(Array.from(storage.allStoredRules(), (item: any) => item.value).sort(), ['@Mixed', '@mixed']);
 });
 
 test('a block removed during lookup is not recreated', async () => {
@@ -336,8 +398,8 @@ test('failed pair rename planning preserves rules and can retry', async () => {
 	service.logger = { warn: (message: string, detail: any) => events.push({ message, detail }) };
 	storage.addHandle('@alpha'); storage.addId(UCID); pairs.upsertPair(storedPair());
 	service.resolveUcidToHandle = async () => ({ ucid: UCID, handle: '@latest', source: 'page' });
-	const replacePair = pairs.replacePair.bind(pairs);
-	pairs.replacePair = () => ({ ok: false, error: new Error('pair planning failed') });
+	const replacePairs = pairs.replacePairs.bind(pairs);
+	pairs.replacePairs = () => ({ ok: false, error: new Error('pair planning failed') });
 	const first = await service.updatePairsForHandles(['@alpha']);
 	assert.equal(first.refreshed, 0);
 	assert.equal(first.items[0].direction, 'ucid-to-handle');
@@ -348,7 +410,7 @@ test('failed pair rename planning preserves rules and can retry', async () => {
 	assert.ok(first.persistenceFailures >= 1);
 	assert.ok(storage.all().some((item: any) => item.value === '@alpha'));
 	assert.equal(storage.all().some((item: any) => item.value === '@latest'), false);
-	pairs.replacePair = replacePair;
+	pairs.replacePairs = replacePairs;
 	assert.equal((await service.updatePairsForHandles(['@alpha'])).refreshed, 1);
 });
 

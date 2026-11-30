@@ -46,6 +46,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Fixed
 
+- Preserve other channels' rules and pairs when updating a handle under case-insensitive matching.
+
 - Build and release checks use the available English and Korean changelog and wiki templates.
 
 - Initialize Korean release notes in Korean when given a relative changelog path.
