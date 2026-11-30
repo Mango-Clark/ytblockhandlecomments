@@ -609,8 +609,19 @@ import { Logger } from './15-logger.ts';
 			if (typeof GM_addValueChangeListener === 'function') {
 				GM_addValueChangeListener('blocked_v2', (_k, _old, val, remote) => {
 					if (!remote) return;
+					if (!val || val.version !== 2 || !Array.isArray(val.items)) {
+						const refreshed = this.storage.refreshFromStorage?.();
+						if (this.storage.getReadStatus?.().ok === false) Toast.show(t('storageReadFailed'));
+						else if (!refreshed && this.storage.getLastSaveError?.()) Toast.show(t('storageSaveFailed'));
+						else if (refreshed) this.refreshAfterStorageChange();
+						return;
+					}
 					if (val && val.version === 2 && Array.isArray(val.items)) {
-						if (this.storage.mergeRemote(val) === false) return;
+						if (this.storage.mergeRemote(val) === false) {
+							if (this.storage.getReadStatus?.().ok === false) Toast.show(t('storageReadFailed'));
+							else if (this.storage.getLastSaveError?.()) Toast.show(t('storageSaveFailed'));
+							return;
+						}
 						this.refreshAfterStorageChange();
 						Toast.show(t('syncToast'));
 					}

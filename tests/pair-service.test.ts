@@ -177,7 +177,7 @@ test('late pair results cannot restore handle rules removed or replaced during l
 	}
 });
 
-test('pair lookup reads persistent rules only before applying the result', async () => {
+test('pair lookup validates persistent rules before applying the result', async () => {
 	const { storage, service, context } = createService();
 	storage.addHandle('@alpha');
 	const read = context.GM_getValue;
@@ -192,7 +192,7 @@ test('pair lookup reads persistent rules only before applying the result', async
 	};
 
 	assert.equal((await service.createPairsForHandles(['@alpha'])).created, 1);
-	assert.equal(blockReads, 1);
+	assert.equal(blockReads, 3);
 });
 
 test('pair creation always resolves handle to UCID', async () => {

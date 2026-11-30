@@ -199,7 +199,7 @@ API 설정:
 
 참고:
 
-- 유효한 `blocked_v2` 없을 때만 레거시 `blockedHandles`, `blockedHandles_v1` 자동 migration. 이후 삭제/전체 초기화 시 legacy 복원 안 함.
+- `blocked_v2`가 없을 때만 레거시 `blockedHandles`, `blockedHandles_v1`을 이전합니다. 형식이 잘못됐거나 알 수 없는 버전이면 원본을 보존하고 쓰기를 차단합니다. 이후 삭제/전체 초기화 시 레거시 항목을 복원하지 않습니다.
 - 탭 간 `blocked_v2` 변경에 선택적 항목별 revision, tombstone, clear revision 저장. 동시 추가 병합. 추가/삭제/전체 초기화 충돌은 높은 revision 기준, echo write 없이 수렴.
 - 탭 간 `pair_meta_v1` 변경은 handle별 revision과 삭제 tombstone을 저장. 전체 초기화는 clear 시점보다 오래된 pair를 숨기고 이후 추가는 유지. UCID 감지는 revision 순서, 검사 시각과 알림 dismiss 시각은 더 큰 timestamp가 승리하여 뒤로 가지 않음. 같은 remote 전달은 멱등 처리.
 - 기본 `app_settings_v1.dislikeMode`: `none`.

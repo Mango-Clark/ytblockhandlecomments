@@ -553,3 +553,98 @@ test('imports settings and persists them for a new instance', () => {
 	assert.equal(new api.AppSettingsStorage().getDislikeMode(), 'always');
 	assert.equal(settings.importSettings(settings.getState()), 'ok');
 });
+
+test('unknown block-list storage is preserved and prevents legacy migration and edits', () => {
+	const invalid = { version: 9, items: [{ type: 'handle', value: '@future' }] };
+	const { api, gmStore } = loadUserscript({ gmStore: { blocked_v2: invalid, blockedHandles: ['@legacy'] } });
+	const storage = new api.StorageV2(new api.AppSettingsStorage());
+	assert.equal(storage.getReadStatus().ok, false);
+	assert.equal(storage.addHandle('@new'), false);
+	assert.deepEqual(gmStore.get('blocked_v2'), invalid);
+	assert.equal(storage.refreshFromStorage(() => false), false);
+	assert.equal(storage.getReadStatus().ok, false);
+	assert.equal(storage.addHandle('@new'), false);
+	assert.deepEqual(gmStore.get('blocked_v2'), invalid);
+	assert.equal(storage.mergeRemote({ version: 2, items: [{ type: 'handle', value: '@remote' }] }), false);
+});
+
+test('invalid v1 or v2 data rejects empty writes without clearing pairs', () => {
+	for (const gmStore of [
+		{ blocked_v2: { version: 9, items: [] } },
+		{ blockedHandles_v1: { version: 9, handles: [] } }
+	]) {
+		const { api } = loadUserscript({ gmStore });
+		const app = new api.App();
+		app.pairStore.upsertPair({ handle: '@kept', ucid: 'UC12345678901234567890' });
+		assert.equal(app.storage.setAllResult([]).ok, false);
+		assert.equal(app.storage.setAllPreservingVariantsResult([]).ok, false);
+		assert.equal(app.storage.clear(), false);
+		assert.equal(app.clearAllEntries(), false);
+		assert.ok(app.pairStore.getPair('@kept'));
+	}
+});
+
+test('a newer incompatible snapshot arriving after startup cannot be overwritten', () => {
+	const { api, gmStore } = loadUserscript();
+	const storage = new api.StorageV2(new api.AppSettingsStorage());
+	const future = { version: 9, items: [{ type: 'handle', value: '@future' }] };
+	gmStore.set('blocked_v2', future);
+	assert.equal(storage.setAllResult([]).ok, false);
+	assert.equal(storage.addHandle('@new'), false);
+	assert.deepEqual(gmStore.get('blocked_v2'), future);
+});
+
+test('a delayed remote snapshot cannot overwrite a newer incompatible snapshot', () => {
+	const { api, gmStore } = loadUserscript();
+	const storage = new api.StorageV2(new api.AppSettingsStorage());
+	storage.addHandle('@old');
+	const future = { version: 9, items: [{ type: 'handle', value: '@future' }] };
+	gmStore.set('blocked_v2', future);
+	assert.equal(storage.mergeRemote({ version: 2, items: [] }), false);
+	assert.equal(storage.getReadStatus().ok, false);
+	assert.deepEqual(gmStore.get('blocked_v2'), future);
+});
+
+test('a stale remote snapshot cannot be applied after a newer incompatible snapshot arrives', () => {
+	const { api, gmStore } = loadUserscript();
+	const storage = new api.StorageV2(new api.AppSettingsStorage());
+	const future = { version: 9, items: [{ type: 'handle', value: '@future' }] };
+	gmStore.set('blocked_v2', future);
+	assert.equal(storage.mergeRemote({ version: 2, items: [{ type: 'handle', value: '@stale' }] }), false);
+	assert.equal(storage.getReadStatus().ok, false);
+	assert.deepEqual(Array.from(storage.all()), []);
+	assert.deepEqual(gmStore.get('blocked_v2'), future);
+});
+
+test('a newer incompatible remote event is reported and blocks writes immediately', () => {
+	const { api, gmStore, dispatchGMValueChange } = loadUserscript();
+	const app = new api.App();
+	const future = { version: 9, items: [] };
+	gmStore.set('blocked_v2', future);
+	dispatchGMValueChange('blocked_v2', future);
+	assert.equal(app.storage.getReadStatus().ok, false);
+	assert.equal(app.storage.addHandle('@new'), false);
+	assert.deepEqual(gmStore.get('blocked_v2'), future);
+});
+
+test('a stale incompatible event refreshes current valid rules and the UI', () => {
+	const { api, gmStore, dispatchGMValueChange } = loadUserscript();
+	const app = new api.App();
+	let refreshes = 0;
+	app.refreshAfterStorageChange = () => { refreshes += 1; };
+	gmStore.set('blocked_v2', { version: 2, updatedAt: 1, items: [{ type: 'handle', value: '@latest' }] });
+	dispatchGMValueChange('blocked_v2', { version: 9, items: [] });
+	assert.equal(app.storage.all()[0].value, '@latest');
+	assert.equal(refreshes, 1);
+});
+
+test('a stale valid event detects a newer incompatible snapshot', () => {
+	const { api, gmStore, dispatchGMValueChange } = loadUserscript();
+	const app = new api.App();
+	const future = { version: 9, items: [] };
+	gmStore.set('blocked_v2', future);
+	dispatchGMValueChange('blocked_v2', { version: 2, items: [{ type: 'handle', value: '@stale' }] });
+	assert.equal(app.storage.getReadStatus().ok, false);
+	assert.equal(app.storage.all().length, 0);
+	assert.deepEqual(gmStore.get('blocked_v2'), future);
+});

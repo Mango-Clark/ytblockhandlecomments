@@ -47,6 +47,10 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 			this._items = this._init();
 		}
 
+		getReadStatus() {
+			const status = super.getReadStatus();
+			return { ...status, ok: status.ok && status.invalid.length === 0 };
+		}
 		_loadLegacy(raw = this._getGM<unknown>(this.KEY_LEGACY, [])) {
 			let handles: any[] = [];
 			if (Array.isArray(raw)) handles = raw;
@@ -150,7 +154,15 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 			}
 			return unique;
 		}
+		_validateWritableV2(): boolean {
+			if (!this.getReadStatus().ok) return false;
+			const current = this._readGM<any>(this.KEY_V2, null);
+			if (current.status === 'present' && (!current.value || current.value.version !== 2 || !Array.isArray(current.value.items))) this._markGMReadInvalid(this.KEY_V2, current.value);
+			if (!this.getReadStatus().ok) { this._lastSaveError = new Error('Block-list storage could not be read'); return false; }
+			return true;
+		}
 		_saveV2(items: any[], preserveCaseVariants = false): BlockItem[] {
+			if (!this._validateWritableV2()) return this._items?.slice() || [];
 			this._refreshMatching();
 			const caseSensitive = preserveCaseVariants || this._isCaseSensitive();
 			const unique = this._normalizeItems(items, caseSensitive);
@@ -200,6 +212,7 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 		mergeRemote(raw: any) {
 			if (!this.getReadStatus().ok) return false;
 			if (!raw || raw.version !== 2 || !Array.isArray(raw.items)) return false;
+			if (!this._validateWritableV2()) return false;
 			this._refreshMatching();
 			const localEntries = this._entries;
 			const localClear = this._clearRevision;
@@ -218,7 +231,7 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 			for (const entry of Object.values(this._entries) as any[]) this._clock = Math.max(this._clock, Number(entry.revision?.clock) || 0);
 			this._rebuildItems();
 			const changed = this._compareRevision(localClear, remoteClear) > 0 || Object.keys(localEntries).some(key => !remoteEntries[key] || this._compareRevision(localEntries[key].revision, remoteEntries[key].revision) > 0);
-			if (changed && !this._setGM(this.KEY_V2, this._snapshot())) {
+			if (changed && (!this._validateWritableV2() || !this._setGM(this.KEY_V2, this._snapshot()))) {
 				this._entries = localEntries;
 				this._clearRevision = localClear;
 				this._items = localItems;
@@ -249,10 +262,11 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 				this._rebuildItems();
 				return this._items;
 			}
-			if (v2.status === 'present') this._markGMReadInvalid(this.KEY_V2, raw);
+			if (v2.status === 'present') { this._markGMReadInvalid(this.KEY_V2, raw); return []; }
+			if (v2.status === 'failed') return [];
 			const v1 = this._readGM<any>(this.KEY_V1, null);
 			const legacy = this._readGM<unknown>(this.KEY_LEGACY, []);
-			if (v1.status === 'present' && (!v1.value || typeof v1.value !== 'object' || v1.value.version !== 1 || !Array.isArray(v1.value.handles))) this._markGMReadInvalid(this.KEY_V1, v1.value);
+			if (v1.status === 'present' && (!v1.value || typeof v1.value !== 'object' || v1.value.version !== 1 || !Array.isArray(v1.value.handles))) { this._markGMReadInvalid(this.KEY_V1, v1.value); return []; }
 			return this._saveV2([...this._loadV1(v1.value), ...this._loadLegacy(legacy.value)]);
 		}
 		getHandleRuleRevision(handle: string): RuleRevision | null {
@@ -295,10 +309,10 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 		refreshFromStorage(accept?: (value: any) => boolean): boolean {
 			const result = this._readGM<any>(this.KEY_V2, null);
 			if (result.status === 'failed') return false;
+			if (result.status === 'present' && (!result.value || result.value.version !== 2 || !Array.isArray(result.value.items))) { this._markGMReadInvalid(this.KEY_V2, result.value); return false; }
 			this._lastSaveError = null;
 			if (accept && !accept(result.value)) return false;
 			if (result.status === 'present') {
-				if (!result.value || result.value.version !== 2 || !Array.isArray(result.value.items)) return false;
 				this.mergeRemote(result.value);
 			}
 			return !this.getLastSaveError();
@@ -324,17 +338,19 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 		}
 		setAll(items: any[]) { return this._saveV2(items); }
 		setAllPreservingVariantsResult(items: any[]): PersistenceResult<BlockItem[]> {
+			if (!this.getReadStatus().ok) return { ok: false, value: this.all(), error: new Error('Block-list storage could not be read') };
 			const normalized = this._normalizeItems(items, true);
 			const saved = this._saveV2(normalized, true);
-			return { ok: this._arraysEqual(saved, normalized), value: this.all(), error: this.getLastSaveError() };
+			return { ok: this.getReadStatus().ok && this._arraysEqual(saved, normalized), value: this.all(), error: this.getLastSaveError() };
 		}
 		setAllResult(items: any[]): PersistenceResult<BlockItem[]> {
+			if (!this.getReadStatus().ok) return { ok: false, value: this.all(), error: new Error('Block-list storage could not be read') };
 			this._refreshMatching();
 			const normalized = this._normalizeItems(items);
 			const changed = !this._arraysEqual(this._items, normalized);
 			const value = this._saveV2(items);
 			return {
-				ok: !changed || this._arraysEqual(value, normalized),
+				ok: this.getReadStatus().ok && (!changed || this._arraysEqual(value, normalized)),
 				value: this.all(),
 				error: this.getLastSaveError()
 			};
@@ -379,6 +395,6 @@ type RuleChanges = { entries: Map<string, string>; clearRevision: string };
 			}));
 			return { ...result, value: { items: result.value, removed: result.value.length < before } };
 		}
-		clear() { return this._saveV2([]).length === 0; }
+		clear() { return this.setAllResult([]).ok; }
 	}
 
