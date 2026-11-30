@@ -101,5 +101,5 @@ Optional future browser coverage remains separate from the dependency-free verif
 
 ## Author
 
-- **Mango_Clark**
+- **Mango-Clark**
 - License: MIT

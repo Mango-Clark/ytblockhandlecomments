@@ -18,12 +18,10 @@ const generatedDocumentNotice = '<!-- Generated from src/template templates by n
 export const documentOutputs = [
 	...LOCALES.map(locale => locale.readme),
 	'docs/ABOUT.md',
-	'docs/CHANGELOG.md',
-	'docs/ko-kr/CHANGELOG.md',
+	...['CHANGELOG.md', 'WIKI.md'].flatMap(document => LOCALES.map(locale => locale.code === 'en-us' ? `docs/${document}` : `docs/${locale.code}/${document}`)),
+	...LOCALES.filter(locale => locale.code !== 'en-us' && locale.code !== 'ko-kr').map(locale => `docs/${locale.code}/CONTRIBUTING.md`),
 	'docs/README.md',
 	'docs/TODO.md',
-	'docs/WIKI.md',
-	'docs/ko-kr/WIKI.md'
 ];
 
 type GeneratedFile = { path: string; content: string };

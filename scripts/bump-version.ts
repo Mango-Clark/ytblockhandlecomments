@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { buildGeneratedFiles, documentOutputs, findOutdatedGeneratedFiles, parseVersion, publishGeneratedFiles, readVersion, releaseHookLockEnv, releaseLockPath, withGeneratedOutputLock } from './build-userscript.ts';
+import { LOCALES } from '../src/i18n/locales.ts';
 
 const __dirname = path.dirname(path.resolve(process.argv[1] || 'scripts/bump-version.ts'));
 const root = path.resolve(__dirname, '..');
@@ -83,7 +84,12 @@ export const releasePushCommand = (tag: string, pushMaster: boolean): string[] =
 ];
 
 export const buildFreshUnreleased = (file: string): string => {
-	const emptyEntry = file.replaceAll('\\', '/').includes('/ko-kr/') ? '없음' : 'None';
+	const normalized = file.replaceAll('\\', '/');
+	const locale = LOCALES.find(({ code }) => normalized.includes(`/docs/${code}/`))?.code || 'en-us';
+	const emptyEntry = ({
+		'en-us': 'None', 'ko-kr': '없음', 'ja-jp': '変更なし', 'de-de': 'Keine', 'zh-cn': '无',
+		'zh-tw': '無', 'fr-fr': 'Aucune', 'pt-br': 'Nenhuma', 'ru-ru': 'Нет', 'id-id': 'Tidak ada'
+	} as const)[locale];
 	const sections = CHANGELOG_SECTIONS
 		.map(section => `### ${section}\n\n- ${emptyEntry}`)
 		.join('\n\n');
@@ -133,14 +139,10 @@ const versionFiles = (version: string, check: boolean): VersionFile[] => [
 		path: 'VERSION',
 		replace: text => check && text.trim() === `${version}+` ? text : `${version}\n`
 	},
-	{
-		path: 'src/template/docs/CHANGELOG.md',
-		replace: (text) => releaseChangelog(text, 'src/template/docs/CHANGELOG.md', version)
-	},
-	{
-		path: 'src/template/docs/ko-kr/CHANGELOG.md',
-		replace: (text) => releaseChangelog(text, 'src/template/docs/ko-kr/CHANGELOG.md', version)
-	},
+	...LOCALES.map(({ code }) => {
+		const path = code === 'en-us' ? 'src/template/docs/CHANGELOG.md' : `src/template/docs/${code}/CHANGELOG.md`;
+		return { path, replace: (text: string) => releaseChangelog(text, path, version) };
+	}),
 	{
 		path: 'src/template/docs/TODO.md',
 		writeOnly: true,

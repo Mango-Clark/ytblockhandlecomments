@@ -3,41 +3,30 @@ default_locale = "en-us"
 locales = ["en-us", "ko-kr", "ja-jp", "de-de", "zh-cn", "zh-tw", "fr-fr", "pt-br", "ru-ru", "id-id"]
 
 [[scopes]]
-path = "src/template/docs/WIKI.md"
-locales = ["en-us", "ko-kr"]
+paths = ["src/template/docs/WIKI.md", "src/template/docs/{locale}/WIKI.md"]
+locales = ["ko-kr", "ja-jp", "de-de", "zh-cn", "zh-tw", "fr-fr", "pt-br", "ru-ru", "id-id"]
 
 [[scopes]]
-path = "src/template/docs/ko-kr/WIKI.md"
-locales = ["en-us", "ko-kr"]
+paths = ["src/template/docs/CHANGELOG.md", "src/template/docs/{locale}/CHANGELOG.md"]
+locales = ["ko-kr", "ja-jp", "de-de", "zh-cn", "zh-tw", "fr-fr", "pt-br", "ru-ru", "id-id"]
 
 [[scopes]]
-path = "src/template/docs/CHANGELOG.md"
-locales = ["en-us", "ko-kr"]
-
-[[scopes]]
-path = "src/template/docs/ko-kr/CHANGELOG.md"
-locales = ["en-us", "ko-kr"]
-
-[[scopes]]
-path = "src/template/docs/TODO.md"
+paths = ["src/template/docs/TODO.md"]
 locales = ["en-us"]
 
 [[scopes]]
-path = "src/template/docs/ABOUT.md"
+paths = ["src/template/docs/ABOUT.md"]
 locales = ["en-us"]
 
 [[scopes]]
-path = "src/template/docs/README.md"
+paths = ["src/template/docs/README.md"]
 locales = ["en-us"]
 
 [[scopes]]
-path = "scripts/README.md"
+paths = ["scripts/README.md"]
 locales = ["en-us"]
 
 [[scopes]]
-path = "CONTRIBUTING.md"
-locales = ["en-us", "ko-kr"]
-
-[[scopes]]
-path = "docs/ko-kr/CONTRIBUTING.md"
-locales = ["en-us", "ko-kr"]
+paths = ["CONTRIBUTING.md", "docs/{locale}/CONTRIBUTING.md"]
+default_locale = "en-us"
+locales = ["ko-kr", "ja-jp", "de-de", "zh-cn", "zh-tw", "fr-fr", "pt-br", "ru-ru", "id-id"]

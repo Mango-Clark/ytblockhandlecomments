@@ -18,6 +18,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Changed
 
+- Configure ten-locale scopes for WIKI, CHANGELOG, and CONTRIBUTING, with matching document generation and release handling.
+
+- Consolidate the English and Korean contribution guide scope in `i18n-mason.toml`.
+
 - Run TypeScript build, release, and test commands on Node.js without native TypeScript support.
 
 - Test imported settings synchronization and localized invalid v3 storage feedback.

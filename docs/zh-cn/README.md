@@ -99,14 +99,14 @@ npm run verify
 ## 翻译贡献者
 
 - 한국어 - Mango-Clark
-- 日本語 - GPT-6.1 Sol
-- Deutsch - GPT-6.1 Sol
-- 简体中文 - GPT-6.1 Sol
-- 繁體中文 - GPT-6.1 Sol
-- Français - GPT-6.1 Sol
-- Português (Brasil) - GPT-6.1 Sol
-- Русский - GPT-6.1 Sol
-- Bahasa Indonesia - GPT-6.1 Sol
+- 日本語 - GPT-6.1 Sol, GPT-6 Luna
+- Deutsch - GPT-6.1 Sol, GPT-6 Luna
+- 简体中文 - GPT-6.1 Sol, GPT-6 Luna
+- 繁體中文 - GPT-6.1 Sol, GPT-6 Luna
+- Français - GPT-6.1 Sol, GPT-6 Luna
+- Português (Brasil) - GPT-6.1 Sol, GPT-6 Luna
+- Русский - GPT-6.1 Sol, GPT-6 Luna
+- Bahasa Indonesia - GPT-6.1 Sol, GPT-6 Luna
 
 ## 作者
 
