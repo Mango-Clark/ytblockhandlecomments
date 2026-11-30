@@ -223,7 +223,7 @@ Notes:
 - Console logging defaults to `[YTCB]`, timestamps off. Presets: extended/basic calendar dates, week dates, ordinal dates, time. Custom ISO formats combine `yyyy`, `yy`, `MM`, `dd`, `DDD`, `ww`, `e`, `HH`, `mm`, `ss`, `SSS`, `X`, `XXX`, `Z`, `T`, and `W`; basic/extended time supports timezone tokens. Timezones: system, UTC offsets `-12`–`+14`, listed IANA cities, validated custom IANA or KST-style abbreviations.
 - `app_settings_v1.verboseLevel` defaults to `3`. V0/V1 omit diagnostic payloads; V2 records one field, V3 three, V4 six, V5 ten. This changes payload breadth, not event count. Before console/saved-log output, fields named for API keys, tokens, accounts, comments, handles, or user identifiers are omitted. Recognizable credential and identifier values such as Bearer tokens, JWTs, Google or mixed-character API keys, URLs, handles, channel IDs, and email addresses are redacted; circular/oversized payloads are safely truncated.
 - Default `app_settings_v1.fontSizeLevel` and `app_settings_v1.uiScaleLevel`: `3`; level `2` matches previous size.
-- Block-list JSON and text backups contain linked handles and UCIDs. Import verifies conflicting UCIDs and uses their current handles; failed or cancelled verification leaves the list unchanged. API configuration and pair verification history are excluded.
+- Block-list JSON and text backups contain linked handles and UCIDs. Import verifies UCIDs when the exact saved handle spelling conflicts, then uses the current handles. Case-distinct pairs can be restored offline. Failed or cancelled verification leaves the list unchanged. API configuration and pair verification history are excluded.
 
 ## 4. Matching Model
 

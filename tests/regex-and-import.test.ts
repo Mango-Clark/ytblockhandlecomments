@@ -345,6 +345,55 @@ test('failed pair lookup leaves both stores unchanged', async () => {
 	assert.equal(JSON.stringify([app.storage.all(), app.pairStore.allPairs()]), before);
 });
 
+test('a resolved handle cannot replace another pair in the same backup', async () => {
+	const { api } = loadUserscript();
+	const app = new api.App();
+	const first = 'UC12345678901234567890';
+	const second = 'UC09876543210987654321';
+	const third = 'UC12345678901234567891';
+	app.storage.addHandle('@old');
+	app.pairStore.upsertPair({ handle: '@old', ucid: first });
+	app.pairService.resolveUcidToHandle = async (ucid: string) => ({ ucid, handle: ucid === first ? '@other' : '@second', source: 'page' });
+	await assert.rejects(persistManagerBackup(app, { items: [], pairs: [
+		{ handle: '@old', ucid: second }, { handle: '@other', ucid: third }
+	] }), /Conflicting verified handles/);
+	assert.equal(app.pairStore.getPair('@old').ucid, first);
+	assert.equal(app.pairStore.getPair('@other'), null);
+	assert.deepEqual(Array.from(app.storage.all(), (rule: any) => rule.value), ['@old']);
+});
+
+test('exact conflict resolution retains the existing pair’s differently spelled block rule under its new handle', async () => {
+	const { api } = loadUserscript();
+	const app = new api.App();
+	const first = 'UC12345678901234567890';
+	const second = 'UC09876543210987654321';
+	app.storage.addHandle('@old');
+	app.pairStore.upsertPair({ handle: '@Old', ucid: first });
+	app.pairService.resolveUcidToHandle = async (ucid: string) => ({ ucid, handle: ucid === first ? '@first' : '@second', source: 'page' });
+	await persistManagerBackup(app, { items: [], pairs: [{ handle: '@Old', ucid: second }] });
+	assert.ok(app.storage.all().some((rule: any) => rule.value === '@first'));
+	assert.equal(app.storage.all().some((rule: any) => rule.value === '@old'), false);
+});
+
+test('import cannot claim another channel’s existing rule via a case alias', async () => {
+	const { api } = loadUserscript();
+	const app = new api.App();
+	const first = 'UC12345678901234567890';
+	const second = 'UC09876543210987654321';
+	const third = 'UC12345678901234567891';
+	for (const [rule, handle, ucid] of [['@old', '@old', first], ['@occupied', '@Occupied', third]]) {
+		app.storage.addHandle(rule);
+		app.pairStore.upsertPair({ handle, ucid });
+	}
+	app.pairService.resolveUcidToHandle = async (ucid: string) => ({ ucid, handle: ucid === first ? '@occupied' : '@second', source: 'page' });
+	for (const pair of [{ handle: '@old', ucid: second }, { handle: '@occupied', ucid: second },
+		{ handle: '@Old', ruleHandle: '@old', ucid: second, idBlocked: false }]) {
+		await assert.rejects(persistManagerBackup(app, { items: [], pairs: [pair] }), /Conflicting verified handles/);
+		assert.equal(app.pairStore.getPair('@old').ucid, first);
+		assert.equal(app.pairStore.getPair('@occupied').ucid, third);
+	}
+});
+
 test('importing conflicting UCID does not activate an unblocked old pair', async () => {
 	const { api } = loadUserscript();
 	const app = new api.App();
@@ -407,20 +456,27 @@ test('cancellation stops remaining conflict lookups and preserves rules', async 
 	assert.equal(app.storage.all().length, 0);
 });
 
-test('import preserves hidden case variants across case sensitivity changes', async () => {
-	const { api } = loadUserscript();
-	const app = new api.App();
+test('v3 backup restores case-distinct channel pairs offline', async () => {
 	const first = 'UC12345678901234567890';
 	const second = 'UC09876543210987654321';
-	app.settings.setHandleCaseSensitive(true);
-	app.pairStore.upsertPair({ handle: '@Foo', ucid: first });
-	app.pairStore.upsertPair({ handle: '@foo', ucid: second });
-	app.settings.setHandleCaseSensitive(false);
-	app.pairService.resolveUcidToHandle = async (id: string) => ({ ucid: id, handle: id === first ? '@First' : '@Second', source: 'page' });
-	await persistManagerBackup(app, { items: [], pairs: [{ handle: '@Foo', ucid: first }] });
-	app.settings.setHandleCaseSensitive(true);
-	assert.equal(app.pairStore.getPair('@First').ucid, first);
-	assert.equal(app.pairStore.getPair('@Second').ucid, second);
+	const pairs = [{ handle: '@Foo', ucid: first }, { handle: '@foo', ucid: second }];
+	const backup = createManagerExport(pairs.flatMap(({ handle, ucid }) => [
+		{ type: 'handle' as const, value: handle }, { type: 'id' as const, value: ucid }
+	]), pairs);
+	for (const text of [backup.json, backup.text]) {
+		const { api, gmStore } = loadUserscript();
+		const app = new api.App();
+		assert.equal(app.settings.isHandleCaseSensitive(), false);
+		app.pairService.resolveUcidToHandle = async () => { throw new Error('offline'); };
+		assert.equal((await persistManagerBackup(app, parseManagerBackup(text))).ok, true);
+		assert.equal((await persistManagerBackup(app, parseManagerBackup(text))).ok, true);
+		const { api: reloadedApi } = loadUserscript({ gmStore: Object.fromEntries(gmStore) });
+		const reloaded = new reloadedApi.App();
+		reloaded.settings.setHandleCaseSensitive(true);
+		assert.equal(reloaded.pairStore.getPair('@Foo').ucid, first);
+		assert.equal(reloaded.pairStore.getPair('@foo').ucid, second);
+		assert.deepEqual(Array.from(reloaded.storage.all(), (rule: any) => rule.value).sort(), ['@Foo', '@foo', second, first]);
+	}
 });
 
 test('unpaired backup restores case variants even when case-insensitive matching is active', () => {

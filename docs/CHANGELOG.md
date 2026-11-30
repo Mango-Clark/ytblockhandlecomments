@@ -47,6 +47,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Fixed
 
+- Restore case-distinct pairs from v3 backups offline when their exact spellings do not conflict.
+
 - Preserve timeout and cancellation in saved API key test results.
 
 - Report a save failure when another tab's changes cause a handle addition to be rejected.

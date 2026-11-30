@@ -1,5 +1,5 @@
 import { isValidStoredRule } from './04a-storage-validation.ts';
-import { exportRegexLiteral, isChannelId, parseRegexLiteral, sanitizeHandle, validateRegexSpec, type BlockItem } from './02-utils-i18n.ts';
+import { exportRegexLiteral, getHandleCompareKey, isChannelId, parseRegexLiteral, sanitizeHandle, validateRegexSpec, type BlockItem, type PairRecord } from './02-utils-i18n.ts';
 
 function formatTextRule(item: BlockItem): string {
 	if (item.type !== 'regex') return item.value;
@@ -133,57 +133,77 @@ export function persistManagerImport(storage: any, importedItems: BlockItem[]) {
 	return { ok: !!persistence.ok, count: persistence.ok ? persistence.value.length - before : 0 };
 }
 
+function attachStoredRuleAliases(pairs: BackupPair[], blockedHandles: Set<string>): void {
+	const exactPairs = new Set(pairs.map(pair => pair.handle));
+	const orphanPairs = new Map<string, BackupPair | null>();
+	for (const pair of pairs) {
+		const key = getHandleCompareKey(pair.handle);
+		if (key && !blockedHandles.has(pair.handle)) orphanPairs.set(key, orphanPairs.has(key) ? null : pair);
+	}
+	const orphanRules = new Map<string, string | null>();
+	for (const handle of blockedHandles) {
+		const key = getHandleCompareKey(handle);
+		if (key && !exactPairs.has(handle)) orphanRules.set(key, orphanRules.has(key) ? null : handle);
+	}
+	for (const [key, pair] of orphanPairs) {
+		const handle = orphanRules.get(key);
+		if (pair && handle) pair.ruleHandle = handle;
+	}
+}
+
 export async function persistManagerBackup(app: any, backup: { items: BlockItem[]; pairs: BackupPair[] }, isActive = () => true, signal: AbortSignal | null = null) {
 	const { storage, pairStore, pairService, settings } = app;
 	if (!storage.refreshFromStorage() || !pairStore.refreshFromStorage()) throw new Error('Unable to refresh storage');
 	const snapshot = () => JSON.stringify([storage._entries, storage._clearRevision, pairStore._pairEntries, pairStore._clearRevision]);
 	const before = snapshot();
-	const existing = pairStore.allStoredPairs();
-	const caseSensitive = settings.isHandleCaseSensitive();
-	const key = (handle: string) => caseSensitive ? handle : handle.toLocaleLowerCase();
+	const previous: BlockItem[] = storage.allStoredRules();
+	const blockedHandles = new Set(previous.filter(item => item.type === 'handle').map(item => item.value));
+	const existing: PairRecord[] = pairStore.allStoredPairs();
 	const existingPairs: BackupPair[] = existing.map(({ handle, ucid }: BackupPair) => ({ handle, ucid }));
+	const caseSensitive = settings.isHandleCaseSensitive();
+	if (!caseSensitive) attachStoredRuleAliases(existingPairs, blockedHandles);
 	const all: BackupPair[] = [...existingPairs, ...backup.pairs];
 	const byHandle = new Map<string, BackupPair[]>();
 	for (const pair of all) {
-		const handle = key(pair.handle);
-		if (!byHandle.has(handle)) byHandle.set(handle, []);
-		byHandle.get(handle)!.push(pair);
+		if (!byHandle.has(pair.handle)) byHandle.set(pair.handle, []);
+		byHandle.get(pair.handle)!.push(pair);
 	}
-	const differingIds = new Set(Array.from(byHandle).filter(([, entries]) => new Set(entries.map((item: BackupPair) => item.ucid)).size > 1).map(([handle]) => handle));
-	const queue = backup.pairs.filter(pair => differingIds.has(key(pair.handle)));
+	const importedSpellings = new Set(backup.pairs.map(pair => pair.handle));
 	const affected = new Set<BackupPair>();
-	const seenHandles = new Set<string>();
-	for (let i = 0; i < queue.length; i++) {
-		const pair = queue[i];
-		if (affected.has(pair)) continue;
-		affected.add(pair);
-		const handle = key(pair.handle);
-		if (!seenHandles.has(handle)) { seenHandles.add(handle); queue.push(...(byHandle.get(handle) || [])); }
+	for (const [handle, pairs] of byHandle) {
+		if (importedSpellings.has(handle) && new Set(pairs.map(pair => pair.ucid)).size > 1) {
+			for (const pair of pairs) affected.add(pair);
+		}
 	}
 
-	const resolved = new Map<string, any>();
+	const resolved = new Map<string, PairRecord>();
 	for (const id of new Set(Array.from(affected, (item: BackupPair) => item.ucid).filter(Boolean))) {
 		if (!isActive() || signal?.aborted) throw new Error('Import cancelled');
 		const result = await pairService.resolveUcidToHandle(id, { force: true, signal });
 		if (!isActive() || signal?.aborted) throw new Error('Import cancelled');
-		if (result.ucid !== id || !sanitizeHandle(result.handle)) throw new Error('Unable to verify pair');
-		resolved.set(id, { handle: result.handle, ucid: id, verifiedAt: Date.now(), status: 'verified', source: result.source, lastResolvedUcid: id, lastError: null });
+		const handle = sanitizeHandle(result.handle);
+		if (result.ucid !== id || !handle) throw new Error('Unable to verify pair');
+		resolved.set(id, { handle, ucid: id, verifiedAt: Date.now(), status: 'verified', source: result.source, lastResolvedUcid: id, lastError: null });
 	}
-	if (new Set(Array.from(resolved.values(), (item: any) => key(item.handle))).size !== resolved.size) throw new Error('Conflicting verified handles');
-	const affectedKeys = new Set(Array.from(affected, (item: BackupPair) => JSON.stringify([key(item.handle), item.ucid])));
-	const unaffected = new Map<string, string>();
-	for (const pair of existing as BackupPair[]) if (!affectedKeys.has(JSON.stringify([key(pair.handle), pair.ucid]))) unaffected.set(key(pair.handle), pair.ucid);
-	if (Array.from(resolved.values()).some((item: any) => unaffected.has(key(item.handle)) && unaffected.get(key(item.handle)) !== item.ucid)) throw new Error('Conflicting verified handles');
-	if (!isActive() || !storage.refreshFromStorage() || !pairStore.refreshFromStorage() || snapshot() !== before) throw new Error('Storage changed during import');
+	const resolvedByHandle = new Map(Array.from(resolved.values(), (item: PairRecord) => [item.handle, item.ucid] as const));
+	const conflictsWithResolved = (handle: string, ucid: string) => resolvedByHandle.has(handle) && resolvedByHandle.get(handle) !== ucid;
+	if (resolvedByHandle.size !== resolved.size || all.some(pair => !affected.has(pair)
+		&& (conflictsWithResolved(pair.handle, pair.ucid) || (pair.ruleHandle && pair.handleBlocked !== false && conflictsWithResolved(pair.ruleHandle, pair.ucid))))) throw new Error('Conflicting verified handles');
+	const unaffectedRules = new Map(existingPairs.filter(pair => !affected.has(pair) && blockedHandles.has(pair.ruleHandle || pair.handle))
+		.map(pair => [pair.ruleHandle || pair.handle, pair.ucid]));
+	const ownsOtherRule = (handle: string, ucid: string) => unaffectedRules.has(handle) && unaffectedRules.get(handle) !== ucid;
+	if (backup.pairs.some(pair => !affected.has(pair)
+		&& (ownsOtherRule(pair.handle, pair.ucid) || (pair.ruleHandle && pair.handleBlocked !== false && ownsOtherRule(pair.ruleHandle, pair.ucid))))) throw new Error('Conflicting verified handles');
+	if (!isActive() || !storage.refreshFromStorage() || !pairStore.refreshFromStorage() || snapshot() !== before
+		|| settings.isHandleCaseSensitive() !== caseSensitive) throw new Error('Storage changed during import');
 	const beforeCount = storage.all().length;
-	const previous = storage.allStoredRules();
-	const removeHandles = new Set(Array.from(affected, (item: BackupPair) => key(item.handle)));
-	const exactExisting = new Map((existing as any[]).map(item => [JSON.stringify([item.handle, item.ucid]), item]));
+	const replacedPairs = existingPairs.filter(pair => affected.has(pair) && blockedHandles.has(pair.ruleHandle || pair.handle));
+	const removeHandles = new Set(replacedPairs.map(pair => pair.ruleHandle || pair.handle));
+	const exactExisting = new Map(existing.map(item => [JSON.stringify([item.handle, item.ucid]), item]));
 	const records = backup.pairs.filter(pair => !affected.has(pair)).map(pair => exactExisting.get(JSON.stringify([pair.handle, pair.ucid])) || { ...pair, verifiedAt: null, status: 'unverified', source: 'import', lastResolvedUcid: null, lastError: null }).concat(Array.from(resolved.values()));
 	const importedHandles = new Set(backup.pairs.filter(pair => pair.handleBlocked !== false).map(pair => affected.has(pair) ? resolved.get(pair.ucid)?.handle : pair.ruleHandle || pair.handle).filter(Boolean));
-	const blockedHandles = new Set(previous.filter((item: BlockItem) => item.type === 'handle').map((item: BlockItem) => key(item.value)));
-	const activeResolvedHandles = new Set(existingPairs.filter(pair => affected.has(pair) && pair.ucid && blockedHandles.has(key(pair.handle))).map(pair => resolved.get(pair.ucid)?.handle).filter(Boolean));
-	const next = [...previous.filter((item: BlockItem) => item.type !== 'handle' || !removeHandles.has(key(item.value))), ...backup.items,
+	const activeResolvedHandles = new Set(replacedPairs.map(pair => resolved.get(pair.ucid)?.handle).filter(Boolean));
+	const next = [...previous.filter((item: BlockItem) => item.type !== 'handle' || !removeHandles.has(item.value)), ...backup.items,
 		...Array.from(new Set([...importedHandles, ...activeResolvedHandles]), (value: string) => ({ type: 'handle' as const, value })),
 		...backup.pairs.filter(pair => pair.idBlocked !== false).map(pair => ({ type: 'id' as const, value: pair.ucid }))];
 	const saved = storage.saveWithPairs(next, 'import', () => pairStore.replacePairs(Array.from(affected, (item: BackupPair) => item.handle), records), true);
