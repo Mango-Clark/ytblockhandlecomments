@@ -19,6 +19,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Changed
 
+- Add a command that verifies the committed userscript against the build output.
+
 - Group journal entries by handle so large pair imports avoid repeated full-list scans.
 
 - Configure ten-locale scopes for WIKI, CHANGELOG, and CONTRIBUTING, with matching document generation and release handling.

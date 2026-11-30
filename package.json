@@ -6,6 +6,7 @@
     "bump:version": "jiti scripts/bump-version.ts",
     "build": "jiti scripts/build-userscript.ts",
     "check:build": "jiti scripts/build-userscript.ts --check",
+    "check:committed-userscript": "npm run check:build && git cat-file -e HEAD:ytblockhandlecomments.js && git diff --exit-code --stat HEAD -- VERSION ytblockhandlecomments.js \":(glob)src/**/*.ts\"",
     "lint": "eslint .",
     "lint:markdown": "markdownlint \"**/*.md\"",
     "test": "node --import jiti/register --test tests/*.test.ts",
