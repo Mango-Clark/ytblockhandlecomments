@@ -28,5 +28,4 @@ locales = ["en-us"]
 
 [[scopes]]
 paths = ["CONTRIBUTING.md", "docs/{locale}/CONTRIBUTING.md"]
-default_locale = "en-us"
 locales = ["ko-kr", "ja-jp", "de-de", "zh-cn", "zh-tw", "fr-fr", "pt-br", "ru-ru", "id-id"]
