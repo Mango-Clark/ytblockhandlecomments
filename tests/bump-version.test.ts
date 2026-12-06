@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertVersionNotDowngraded, compareVersions, findOtherMasterWorktree, formatReleaseDate, getMasterFastForwardInstructions, parseReleaseArgs, releaseChangelog, releaseFiles, releasePushCommand, removeCompletedTodoItems } from '../scripts/bump-version.ts';
+import { assertVersionNotDowngraded, compareVersions, carryUnreleased, findOtherMasterWorktree, formatReleaseDate, parseReleaseArgs, releaseChangelog, releaseFiles, releasePushCommand, removeCompletedTodoItems } from '../scripts/bump-version.ts';
 
 const makeChangelog = (emptyEntry: string) => `# Changelog
 
@@ -68,18 +68,20 @@ test('releaseChangelog resets Korean Unreleased sections with Korean empty text'
 
 test('release arguments keep master promotion opt-in and allow the npm separator', () => {
 	assert.deepEqual(parseReleaseArgs(['1.3.1']), {
-		version: '1.3.1', check: false, resumeDevelopment: false, forceVersion: false, fastForwardMaster: false, pushMaster: false
+		version: '1.3.1', releaseCommits: [], check: false, resumeDevelopment: false, forceVersion: false, fastForwardMaster: false, pushMaster: false
 	});
 	assert.deepEqual(parseReleaseArgs(['1.3.1', '--', '--check', '--force-version']), {
-		version: '1.3.1', check: true, resumeDevelopment: false, forceVersion: true, fastForwardMaster: false, pushMaster: false
+		version: '1.3.1', releaseCommits: [], check: true, resumeDevelopment: false, forceVersion: true, fastForwardMaster: false, pushMaster: false
 	});
 	assert.equal(parseReleaseArgs(['1.3.1', '--', '--resume-dev']).resumeDevelopment, true);
 	assert.equal(parseReleaseArgs(['1.3.1', '--ff-master']).fastForwardMaster, true);
 	assert.equal(parseReleaseArgs(['1.3.1', '--ff-master']).pushMaster, false);
 	assert.equal(parseReleaseArgs(['1.3.1', '--push-master']).fastForwardMaster, true);
 	assert.equal(parseReleaseArgs(['1.3.1', '--push-master']).pushMaster, true);
-	assert.match(getMasterFastForwardInstructions(), /git log --left-right --oneline master\.\.\.dev/);
-	assert.doesNotMatch(getMasterFastForwardInstructions(), /rebase/);
+	const base = 'a'.repeat(40);
+	const picks = ['b'.repeat(40), 'c'.repeat(40)];
+	assert.deepEqual(parseReleaseArgs(['1.3.1', '--base', base, '--release-commit', picks[0], '--release-commit', picks[1]]).releaseCommits, picks);
+	assert.throws(() => parseReleaseArgs(['1.3.1', '--resume-dev', '--release-commit', picks[0]]), /cannot be combined/);
 });
 
 test('release rejects unknown options, duplicate arguments, and invalid versions', () => {
@@ -115,11 +117,11 @@ test('release stages explicit files and publishes all requested refs atomically'
 	assert.ok(releaseFiles.includes('src/template/docs/ko-kr/CHANGELOG.md'));
 	assert.ok(releaseFiles.includes('docs/ko-kr/CHANGELOG.md'));
 	assert.ok(!releaseFiles.includes('src/template/docs/ja-jp/CHANGELOG.md'));
-	assert.deepEqual(releasePushCommand('v1.5.1', false), [
-		'push', '--atomic', 'origin', 'refs/heads/dev', 'refs/tags/v1.5.1'
+	assert.deepEqual(releasePushCommand('v1.5.1', 'dev-id', 'tag-id'), [
+		'push', '--atomic', '--no-follow-tags', 'origin', 'dev-id:refs/heads/dev', 'tag-id:refs/tags/v1.5.1'
 	]);
-	assert.deepEqual(releasePushCommand('v1.5.1', true), [
-		'push', '--atomic', 'origin', 'refs/heads/dev', 'refs/tags/v1.5.1', 'refs/heads/master'
+	assert.deepEqual(releasePushCommand('v1.5.1', 'dev-id', 'tag-id', 'release-id'), [
+		'push', '--atomic', '--no-follow-tags', 'origin', 'dev-id:refs/heads/dev', 'tag-id:refs/tags/v1.5.1', 'release-id:refs/heads/master'
 	]);
 });
 
@@ -131,4 +133,21 @@ test('version downgrade needs explicit force option', () => {
 	assert.ok(compareVersions('1.5.9007199254740993', '1.5.9007199254740992') > 0);
 	assert.throws(() => assertVersionNotDowngraded('1.4.9', '1.5.0'), /Version downgrade blocked/);
 	assert.doesNotThrow(() => assertVersionNotDowngraded('1.4.9', '1.5.0', true));
+});
+
+
+test('changelog carry preserves later entries and rejects ambiguous classification', () => {
+	const file = 'src/template/docs/CHANGELOG.md';
+	const base = makeChangelog('None');
+	const releaseParent = base.replace('- Added feature', '- Added feature\n- Additional patch');
+	const released = releaseChangelog(releaseParent, file, '0.2.0', '2026-06-24');
+	const current = releaseParent.replace('- Additional patch', '- Additional patch\n- Later entry\n  with a continuation');
+	const result = carryUnreleased(base, current, releaseParent, released, file);
+	assert.match(result, /Later entry\n {2}with a continuation[\s\S]*## \[0\.2\.0\][\s\S]*Additional patch/);
+	assert.equal(result.match(/Additional patch/g)?.length, 1);
+	assert.throws(() => carryUnreleased(base, current.replace('Added feature', 'Reworded feature'), releaseParent, released, file), /edited or removed/);
+	const trimmedRelease = releaseParent.replace('- Added feature\n', '');
+	assert.throws(() => carryUnreleased(base, current, trimmedRelease, releaseChangelog(trimmedRelease, file, '0.2.0'), file), /edited or removed/);
+	assert.throws(() => carryUnreleased(base, current.replace('Initial release', 'Edited history'), releaseParent, released, file), /history changed/);
+	assert.throws(() => carryUnreleased(base, current.replace('- Later entry', '- Additional patch\n- Later entry'), releaseParent, released, file), /Duplicate/);
 });

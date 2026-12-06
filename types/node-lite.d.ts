@@ -22,7 +22,7 @@ declare module 'node:child_process' {
 	export function execFileSync(
 	file: string,
 	args: string[],
-	options?: { cwd?: string; encoding?: string; stdio?: string | string[]; env?: Record<string, string | undefined> }
+		options?: { cwd?: string; encoding?: string; stdio?: string | string[]; env?: Record<string, string | undefined>; input?: string }
 	): string;
 	export function spawnSync(file: string, args: string[], options?: { cwd?: string; encoding?: string; timeout?: number }): { status: number | null; stdout: string; stderr: string };
 }
@@ -41,7 +41,7 @@ declare module 'node:fs' {
 		chmodSync(path: string, mode: number): void;
 		symlinkSync(target: string, path: string, type?: string): void;
 		rmdirSync(path: string): void;
-		readFileSync(path: string, encoding: string): string;
+		readFileSync(path: string | number, encoding: string): string;
 		readdirSync(path: string, options: { withFileTypes: true }): DirectoryEntry[];
 		writeFileSync(path: string, data: string, encoding?: string | { flag: string }): void;
 		renameSync(oldPath: string, newPath: string): void;
