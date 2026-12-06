@@ -27,3 +27,4 @@
 - 허용된 유형을 사용하는 Conventional Commit을 작성하세요. 예: `docs: add contribution guide`, `fix: preserve pair state`.
 - `dev` 대상 pull request를 여세요. 변경 요약과 실행한 검증 명령 및 결과를 적으세요. `master`에 직접 push하지 마세요.
 - 명시적 요청 없이 버전을 변경하거나 release하지 마세요. Release는 `npm run bump:version -- <MAJOR.MINOR.PATCH>`를 사용합니다.
+- dev 이력의 커밋을 릴리스하려면 `npm run bump:version -- <MAJOR.MINOR.PATCH> --base <SHA>`를 사용하세요.

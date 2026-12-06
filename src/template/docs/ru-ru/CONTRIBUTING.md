@@ -27,3 +27,4 @@
 - Используйте Conventional Commits с допустимым типом, например `docs: add contribution guide` или `fix: preserve pair state`.
 - Создайте pull request в `dev`. Кратко опишите изменения и укажите выполненные проверки с результатами. Не отправляйте изменения напрямую в `master`.
 - Не меняйте версию и не создавайте release без явного запроса. Для release используется `npm run bump:version -- <MAJOR.MINOR.PATCH>`.
+- Для выпуска коммита из истории dev используйте `npm run bump:version -- <MAJOR.MINOR.PATCH> --base <SHA>`.

@@ -11,6 +11,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 ### Added
 
 - Preview and import a downloaded JSON or text block-list backup directly from a file.
+- Support releases based on a selected commit in dev history.
 
 ### Changed
 

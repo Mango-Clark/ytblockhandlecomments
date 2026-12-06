@@ -28,3 +28,4 @@
 - Verwende Conventional Commits mit einem zulässigen Typ, zum Beispiel `docs: add contribution guide` oder `fix: preserve pair state`.
 - Erstelle einen Pull Request mit Ziel `dev`. Fasse die Änderung zusammen und liste die ausgeführten Prüfungen samt Ergebnissen auf. Pushe nicht direkt nach `master`.
 - Ändere keine Version und erstelle kein Release ohne ausdrückliche Aufforderung. Releases verwenden `npm run bump:version -- <MAJOR.MINOR.PATCH>`.
+- Für ein Release eines Commits aus dem dev-Verlauf verwende `npm run bump:version -- <MAJOR.MINOR.PATCH> --base <SHA>`.

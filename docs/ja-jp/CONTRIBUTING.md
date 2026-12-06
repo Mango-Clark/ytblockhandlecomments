@@ -28,3 +28,4 @@
 - 許可された種類を使う Conventional Commit を作成してください。例: `docs: add contribution guide`、`fix: preserve pair state`。
 - `dev` を対象に pull request を作成してください。変更内容と実行した検証コマンド、その結果を記載してください。`master` に直接 push しないでください。
 - 明示的な依頼なしにバージョンを変更したり release したりしないでください。Release には `npm run bump:version -- <MAJOR.MINOR.PATCH>` を使ってください。
+- dev 履歴のコミットをリリースするには `npm run bump:version -- <MAJOR.MINOR.PATCH> --base <SHA>` を使用します。
