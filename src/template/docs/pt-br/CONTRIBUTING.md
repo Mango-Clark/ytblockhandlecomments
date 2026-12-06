@@ -27,3 +27,4 @@
 - Use Conventional Commits com um tipo permitido, por exemplo `docs: add contribution guide` ou `fix: preserve pair state`.
 - Abra um pull request com destino a `dev`. Resuma as alterações e liste os comandos de verificação executados e seus resultados. Não faça push diretamente para `master`.
 - Não altere a versão nem crie uma release sem solicitação explícita. Releases usam `npm run bump:version -- <MAJOR.MINOR.PATCH>`.
+- Para lançar um commit do histórico de dev, use `npm run bump:version -- <MAJOR.MINOR.PATCH> --base <SHA>`.

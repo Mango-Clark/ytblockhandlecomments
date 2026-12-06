@@ -27,3 +27,4 @@
 - Gunakan Conventional Commit dengan tipe yang diizinkan, misalnya `docs: add contribution guide` atau `fix: preserve pair state`.
 - Buat pull request dengan target `dev`. Rangkum perubahan dan cantumkan perintah validasi beserta hasilnya. Jangan push langsung ke `master`.
 - Jangan mengubah versi atau membuat release tanpa permintaan eksplisit. Release menggunakan `npm run bump:version -- <MAJOR.MINOR.PATCH>`.
+- Untuk merilis commit dari riwayat dev, gunakan `npm run bump:version -- <MAJOR.MINOR.PATCH> --base <SHA>`.

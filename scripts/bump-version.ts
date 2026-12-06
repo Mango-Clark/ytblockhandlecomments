@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { buildGeneratedFiles, documentOutputs, findOutdatedGeneratedFiles, parseVersion, publishGeneratedFiles, readVersion, releaseHookLockEnv, releaseLockPath, withGeneratedOutputLock } from './build-userscript.ts';
 import { LOCALES } from '../src/i18n/locales.ts';
@@ -15,13 +16,19 @@ export function formatReleaseDate(date: Date): string {
 }
 
 const releaseFlags = ['--check', '--force-version', '--ff-master', '--push-master', '--resume-dev'];
-const usage = 'Usage: npm run bump:version -- <MAJOR.MINOR.PATCH> [--check] [--force-version] [--ff-master] [--push-master] [--resume-dev]';
+const usage = 'Usage: npm run bump:version -- <MAJOR.MINOR.PATCH> [--check] [--force-version] [--ff-master] [--push-master] [--resume-dev] [--base <SHA>]';
 
 export const parseReleaseArgs = (args: string[]) => {
 	const flags = new Set<string>();
 	let version = '';
 	let hasSeparator = false;
-	for (const arg of args) {
+	let base: string | undefined;
+	for (let index = 0; index < args.length; index += 1) {
+		const arg = args[index];
+		if (arg === '--base' && !base && /^[0-9a-f]{40}$/.test(args[index + 1] || '')) {
+			base = args[++index];
+			continue;
+		}
 		if (arg === '--' && version && !hasSeparator) {
 			hasSeparator = true;
 		} else if (releaseFlags.includes(arg) && !flags.has(arg)) {
@@ -35,9 +42,11 @@ export const parseReleaseArgs = (args: string[]) => {
 	if (!version) throw new Error(usage);
 	const check = flags.has('--check');
 	const resumeDevelopment = flags.has('--resume-dev');
+	if (base && (check || resumeDevelopment)) throw new Error('--base cannot be combined with --check or --resume-dev.');
 	if (check && resumeDevelopment) throw new Error('--resume-dev cannot be combined with --check.');
 	return {
 		version,
+		...(base ? { base } : {}),
 		check,
 		resumeDevelopment,
 		forceVersion: flags.has('--force-version'),
@@ -214,6 +223,106 @@ const collectVersionChanges = (version: string, check = false) => versionFiles(v
 	return after === before ? [] : [{ path: fullPath, content: after }];
 });
 
+// Keep only entries introduced or edited after the selected release base.
+export const carryUnreleased = (base: string, current: string, released: string, file: string): string => {
+	const parts = (text: string) => {
+		const match = /^([\s\S]*?## \[Unreleased\]\n)([\s\S]*?)(?=\n## \[)/.exec(text);
+		if (!match) throw new Error(`Missing Unreleased section: ${file}`);
+		return { prefix: match[1], body: match[2], rest: text.slice(match[0].length) };
+	};
+	const old = parts(base);
+	const next = parts(current);
+	const stable = parts(released);
+	if (old.rest !== next.rest) throw new Error(`Release history changed after base: ${file}`);
+	const sections = (body: string) => new Map([...body.matchAll(/^### ([^\n]+)\n([\s\S]*?)(?=^### |$(?![\s\S]))/gm)].map(match => [match[1], match[2]]));
+	const before = sections(old.body);
+	const after = sections(next.body);
+	if (CHANGELOG_SECTIONS.some(section => !before.has(section) || !after.has(section))) throw new Error(`Unexpected changelog sections: ${file}`);
+	const entries = (body: string) => [...body.matchAll(/^- [^\n]*(?:\n(?!- )[^\n]*)*/gm)].map(match => match[0].trimEnd()).filter(item => !isEmptyChangelogLine(item));
+	const empty = file.includes('/ko-kr/') ? '없음' : 'None';
+	const body = CHANGELOG_SECTIONS.map(section => {
+		const previous = entries(before.get(section)!);
+		const pending = entries(after.get(section)!).filter(entry => {
+			const index = previous.indexOf(entry);
+			if (index < 0) return true;
+			previous.splice(index, 1);
+			return false;
+		});
+		return `### ${section}\n\n${pending.length ? pending.join('\n\n') : `- ${empty}`}`;
+	}).join('\n\n');
+	return `${next.prefix}\n${body}\n${stable.rest}`;
+};
+
+const runBaseBuild = async (version: string, development: boolean) => {
+	await withGeneratedOutputLock(async () => {
+		const changes = development
+			? [{ path: path.join(root, 'VERSION'), content: `${version}+\n` }, { path: path.join(root, 'src/template/docs/TODO.md'), content: removeCompletedTodoItems(fs.readFileSync(path.join(root, 'src/template/docs/TODO.md'), 'utf8')) }]
+			: collectVersionChanges(version);
+		const sources = new Map(changes.map(file => [file.path, file.content]));
+		publishGeneratedFiles([...changes, ...await buildGeneratedFiles(development ? `${version}+` : version, sources)]);
+		runGit(['add', ...releaseFiles]);
+	});
+	runGit(['commit', '-m', development ? `chore: resume development after ${version}` : `chore: bump version to ${version}`]);
+};
+
+const runBaseRelease = async (options: ReturnType<typeof parseReleaseArgs>, base: string) => {
+	const { version, forceVersion, fastForwardMaster: promoteMaster, pushMaster } = options;
+	const tag = `v${version}`;
+	ensureCleanWorktree();
+	const devHead = runGit(['rev-parse', 'refs/heads/dev'], 'pipe').trim();
+	const entrySource = fs.readFileSync(path.join(root, 'scripts', 'bump-version.ts'), 'utf8');
+	const entryName = `.ytcb-release-entry-${process.pid}.ts`;
+	try { runGit(['merge-base', '--is-ancestor', base, devHead], 'pipe'); }
+	catch { throw new Error('--base must be a commit in dev history.'); }
+	if (runGit(['rev-parse', `${base}^{commit}`], 'pipe').trim() !== base) throw new Error('--base must name a commit.');
+	if (runGit(['tag', '--list', tag], 'pipe').trim()) throw new Error(`Tag already exists: ${tag}`);
+	assertVersionNotDowngraded(version, parseVersion(runGit(['show', `${base}:VERSION`], 'pipe'), true), forceVersion);
+	assertVersionNotDowngraded(version, parseVersion(runGit(['show', `${devHead}:VERSION`], 'pipe'), true), forceVersion);
+	if (promoteMaster) {
+		ensureMasterCanFastForward();
+		try { runGit(['merge-base', '--is-ancestor', 'refs/heads/master', base], 'pipe'); }
+		catch { throw new Error('master must be an ancestor of the release base.'); }
+	}
+	const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ytcb-release-'));
+	const tree = path.join(temp, 'tree');
+	let added = false;
+	let releaseCommit = '';
+	try {
+		runGit(['worktree', 'add', '--detach', tree, base]);
+		added = true;
+		fs.symlinkSync(path.join(root, 'node_modules'), path.join(tree, 'node_modules'), 'dir');
+		const entry = path.join(tree, 'scripts', entryName);
+		fs.writeFileSync(entry, entrySource, { flag: 'wx' });
+		execFileSync(process.execPath, ['--import', 'jiti/register', entry, version], { cwd: tree, env: { ...process.env, YTCB_BASE_BUILD: 'release' }, stdio: 'inherit' });
+		releaseCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: tree, encoding: 'utf8' }).trim();
+	} finally {
+		if (added) runGit(['worktree', 'remove', '--force', tree]);
+		fs.rmSync(temp, { recursive: true, force: true });
+	}
+	const changelogs = ['src/template/docs/CHANGELOG.md', 'src/template/docs/ko-kr/CHANGELOG.md'];
+	const updates = changelogs.map(file => ({ file, text: carryUnreleased(
+		runGit(['show', `${base}:${file}`], 'pipe'), runGit(['show', `${devHead}:${file}`], 'pipe'),
+		runGit(['show', `${releaseCommit}:${file}`], 'pipe'), file
+	) }));
+	ensureReleaseBranch();
+	ensureCleanWorktree();
+	if (runGit(['rev-parse', 'HEAD'], 'pipe').trim() !== devHead) throw new Error('dev changed during release; retry.');
+	runGit(['tag', tag, releaseCommit]);
+	try {
+		runGit(['merge', '--no-commit', '--no-ff', '-s', 'ours', releaseCommit]);
+		for (const update of updates) fs.writeFileSync(path.join(root, update.file), update.text, 'utf8');
+		const entry = path.join(root, 'scripts', entryName);
+		fs.writeFileSync(entry, entrySource, { flag: 'wx' });
+		try {
+			execFileSync(process.execPath, ['--import', 'jiti/register', entry, version], { cwd: root, env: { ...process.env, YTCB_BASE_BUILD: 'development', [releaseHookLockEnv]: releaseLockPath }, stdio: 'inherit' });
+		} finally { fs.rmSync(entry, { force: true }); }
+	} catch (error) {
+		throw new Error(`Release ${tag} created but dev integration failed. Inspect git status and preserve any work before running git merge --abort. If dev still points to ${devHead}, delete the local tag with git tag -d ${tag} and retry the release. If the merge committed, inspect dev and ${tag} before proceeding. Do not use --resume-dev for this recovery.`, { cause: error });
+	}
+	if (promoteMaster) fastForwardMaster(tag);
+	runGit(releasePushCommand(tag, pushMaster));
+};
+
 const release = async ({ version, forceVersion, resumeDevelopment, fastForwardMaster: promoteMaster, pushMaster }: ReturnType<typeof parseReleaseArgs>) => {
 	const versionTag = `v${version}`;
 	await withGeneratedOutputLock(() => {
@@ -268,7 +377,15 @@ const release = async ({ version, forceVersion, resumeDevelopment, fastForwardMa
 };
 
 const main = async () => {
+	if (process.env.YTCB_BASE_BUILD) {
+		await runBaseBuild(parseVersion(process.argv[2]), process.env.YTCB_BASE_BUILD === 'development');
+		return;
+	}
 	const options = parseReleaseArgs(process.argv.slice(2));
+	if (options.base) {
+		await withGeneratedOutputLock(() => runBaseRelease(options, options.base!), releaseLockPath);
+		return;
+	}
 	if (!options.check) {
 		await withGeneratedOutputLock(() => release(options), releaseLockPath);
 		return;
@@ -280,6 +397,6 @@ const main = async () => {
 	}
 };
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve('scripts/bump-version.ts')) {
+if (process.argv[1] && (path.resolve(process.argv[1]) === path.resolve('scripts/bump-version.ts') || (process.env.YTCB_BASE_BUILD && path.basename(process.argv[1]).startsWith('.ytcb-release-entry-')))) {
 	main().catch(error => { console.error(error instanceof Error ? error.message : String(error)); process.exit(1); });
 }

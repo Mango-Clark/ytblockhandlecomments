@@ -14,6 +14,7 @@ declare const process: {
 	env: Record<string, string | undefined>;
 	execPath: string;
 	pid: number;
+	cwd(): string;
 	exit(code?: number): never;
 };
 
@@ -21,8 +22,9 @@ declare module 'node:child_process' {
 	export function execFileSync(
 	file: string,
 	args: string[],
-	options?: { cwd?: string; encoding?: string; stdio?: string; env?: Record<string, string | undefined> }
+	options?: { cwd?: string; encoding?: string; stdio?: string | string[]; env?: Record<string, string | undefined> }
 	): string;
+	export function spawnSync(file: string, args: string[], options?: { cwd?: string; encoding?: string; timeout?: number }): { status: number | null; stdout: string; stderr: string };
 }
 
 declare module 'node:fs' {
@@ -32,15 +34,25 @@ declare module 'node:fs' {
 	};
 	const fs: {
 		existsSync(path: string): boolean;
-		mkdirSync(path: string): void;
+		mkdirSync(path: string, options?: { recursive?: boolean }): void;
+		mkdtempSync(prefix: string): string;
+		copyFileSync(source: string, destination: string): void;
+		appendFileSync(path: string, data: string): void;
+		chmodSync(path: string, mode: number): void;
+		symlinkSync(target: string, path: string, type?: string): void;
 		rmdirSync(path: string): void;
 		readFileSync(path: string, encoding: string): string;
 		readdirSync(path: string, options: { withFileTypes: true }): DirectoryEntry[];
-		writeFileSync(path: string, data: string, encoding: string): void;
+		writeFileSync(path: string, data: string, encoding?: string | { flag: string }): void;
 		renameSync(oldPath: string, newPath: string): void;
-		rmSync(path: string, options?: { force?: boolean }): void;
+		rmSync(path: string, options?: { force?: boolean; recursive?: boolean }): void;
 	};
 	export default fs;
+}
+
+declare module 'node:os' {
+	const os: { tmpdir(): string };
+	export default os;
 }
 
 declare module 'node:path' {
@@ -50,6 +62,7 @@ declare module 'node:path' {
 			relative(from: string, to: string): string;
 		};
 		dirname(value: string): string;
+		basename(value: string): string;
 		join(...parts: string[]): string;
 		relative(from: string, to: string): string;
 		resolve(...parts: string[]): string;
@@ -74,6 +87,7 @@ declare module 'node:test' {
 declare module 'node:assert/strict' {
 	const assert: {
 		equal(actual: any, expected: any, message?: string): void;
+		notEqual(actual: any, expected: any, message?: string): void;
 		deepEqual(actual: any, expected: any, message?: string): void;
 		ok(value: any, message?: string): void;
 		match(value: string, regexp: RegExp, message?: string): void;

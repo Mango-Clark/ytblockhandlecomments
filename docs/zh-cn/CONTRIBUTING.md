@@ -28,3 +28,4 @@
 - 使用允许类型的 Conventional Commit，例如 `docs: add contribution guide` 或 `fix: preserve pair state`。
 - 创建目标为 `dev` 的 pull request，概述改动并列出验证命令及结果。不要直接推送到 `master`。
 - 未经明确要求，不要更改版本或创建 release。Release 使用 `npm run bump:version -- <MAJOR.MINOR.PATCH>`。
+- 发布 dev 历史中的提交时，使用 `npm run bump:version -- <MAJOR.MINOR.PATCH> --base <SHA>`。

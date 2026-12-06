@@ -27,3 +27,4 @@
 - Use Conventional Commits with an allowed type, such as `docs: add contribution guide` or `fix: preserve pair state`.
 - Open a pull request targeting `dev`. Summarize the change and list the validation commands and results. Do not push directly to `master`.
 - Do not change the version or create a release unless explicitly requested. Releases use `npm run bump:version -- <MAJOR.MINOR.PATCH>`.
+- To release a commit in dev history, use `npm run bump:version -- <MAJOR.MINOR.PATCH> --base <SHA>`.
