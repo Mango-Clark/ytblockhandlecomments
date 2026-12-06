@@ -208,6 +208,7 @@ export const I18N_RU_RU: I18nBundle = {
 	"pairResultExportFailed": "Экспортировать handle с ошибками",
 	"pairResultFailedTitle": "Handle с ошибками",
 	"pairResultFailedEmpty": "Нет handle с ошибками.",
+	"pairResultCopyError": 'Не удалось скопировать. Используйте кнопку экспорта.',
 	"pairResultFailedCopied": (n) => `Скопировано handle с ошибками: ${n}`,
 	"pairResultSummary": ({ selected, visible, total }) => `Выбрано ${selected} / Видно ${visible} / Всего ${total}`,
 	"pairLookupFailed": "Не удалось найти канал",

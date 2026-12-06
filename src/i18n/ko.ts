@@ -214,6 +214,7 @@ import type { I18nBundle } from '../02-utils-i18n.ts';
 			pairResultExportFailed: '실패 handle 내보내기',
 			pairResultFailedTitle: '실패 handle',
 			pairResultFailedEmpty: '실패한 handle이 없습니다.',
+			pairResultCopyError: '복사하지 못했습니다. 내보내기 버튼을 이용하세요.',
 			pairResultFailedCopied: (n) => `${n}개 실패 handle을 복사했습니다`,
 			pairResultSummary: ({ selected, visible, total }) => `선택 ${selected} / 표시 ${visible} / 전체 ${total}`,
 			"pairLookupFailed": "채널 조회 실패",

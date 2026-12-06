@@ -83,10 +83,13 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 		_getPairOutcomeLabel(code: PairOutcome | string) { return getPairOutcomeLabel(code); }
 		_getPairResultItems(stats: PairRunStats | null | undefined, options: any = {}) { return getPairResultItems(stats, options); }
 		_getFailedPairHandles(stats: PairRunStats | null | undefined) { return getFailedPairHandles(stats); }
-		_copyText(text: any) {
+		async _copyText(text: string): Promise<boolean> {
 			const value = String(text || '');
 			try {
-				if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(value);
+				if (navigator.clipboard?.writeText) {
+					await navigator.clipboard.writeText(value);
+					return true;
+				}
 			} catch { }
 			const ta = document.createElement('textarea');
 			ta.value = value;
@@ -97,10 +100,8 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 			try {
 				ta.focus();
 				if (typeof ta.select === 'function') ta.select();
-				if (typeof document.execCommand === 'function') document.execCommand('copy');
-			} catch { }
-			ta.remove();
-			return Promise.resolve();
+				return document.execCommand?.('copy') === true;
+			} catch { return false; } finally { ta.remove(); }
 		}
 		_showFailedPairExport(handles: string[]) {
 			const body = document.createElement('div');

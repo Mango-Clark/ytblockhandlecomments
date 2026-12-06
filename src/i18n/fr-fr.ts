@@ -208,6 +208,7 @@ export const I18N_FR_FR: I18nBundle = {
 	"pairResultExportFailed": "Exporter les identifiants en échec",
 	"pairResultFailedTitle": "Identifiants en échec",
 	"pairResultFailedEmpty": "Aucun identifiant en échec.",
+	"pairResultCopyError": 'Échec de la copie. Utilisez le bouton d’exportation.',
 	"pairResultFailedCopied": (n) => `${n} identifiants en échec copiés`,
 	"pairResultSummary": ({ selected, visible, total }) => `Sélectionnées ${selected} / Visibles ${visible} / Total ${total}`,
 	"pairLookupFailed": "Échec de la recherche du canal",

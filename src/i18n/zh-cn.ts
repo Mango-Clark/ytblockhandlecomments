@@ -208,6 +208,7 @@ export const I18N_ZH_CN: I18nBundle = {
 	"pairResultExportFailed": "导出失败账号名",
 	"pairResultFailedTitle": "失败账号名",
 	"pairResultFailedEmpty": "没有失败账号名。",
+	"pairResultCopyError": '复制失败。请使用导出按钮。',
 	"pairResultFailedCopied": (n) => `已复制${n}个失败账号名`,
 	"pairResultSummary": ({ selected, visible, total }) => `已选 ${selected} / 可见 ${visible} / 总计 ${total}`,
 	"pairLookupFailed": "频道查询失败",

@@ -1751,3 +1751,33 @@ test('settings backup UI exports and confirms valid imports without losing state
 	assert.equal(settings.getLogging().consolePrefix, savedPrefix);
 	api.Dialog.closeAll();
 });
+
+test('copy feedback follows the clipboard result and fallback outcome', async () => {
+	for (const outcome of ['clipboard', 'fallback', 'failure']) {
+		const { api, document, context } = loadUserscript();
+		const manager = new api.BlockListManager({});
+		const container = document.createElement('div');
+		const stats = { items: [{ handle: '@alpha', outcome: 'failed' }] };
+		manager._renderPairResultList(container, stats);
+		let finish!: () => void;
+		context.navigator.clipboard = { writeText: (value: string) => {
+			assert.equal(value, '@alpha');
+			return new Promise<void>((resolve, reject) => { finish = outcome === 'clipboard' ? resolve : reject; });
+		} };
+		document.execCommand = () => outcome === 'fallback';
+		const button = (key: string) => {
+			const match = container.querySelectorAll('button').find((item: any) => item.textContent === api.t(key));
+			assert.ok(match);
+			return match!;
+		};
+		button('pairResultCopyFailed').click();
+		assert.equal(document.querySelector('.tm-toast'), null);
+		finish();
+		await new Promise(resolve => setTimeout(resolve, 0));
+		assert.equal(document.querySelector('.tm-toast').textContent, outcome === 'failure' ? api.t('pairResultCopyError') : api.t('pairResultFailedCopied', 1));
+		if (outcome === 'failure') {
+			button('pairResultExportFailed').click();
+			assert.equal(document.querySelector('.tm-dialog textarea').value, '@alpha');
+		}
+	}
+});

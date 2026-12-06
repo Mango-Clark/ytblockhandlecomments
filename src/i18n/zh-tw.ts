@@ -208,6 +208,7 @@ export const I18N_ZH_TW: I18nBundle = {
 	"pairResultExportFailed": "匯出失敗帳號代碼",
 	"pairResultFailedTitle": "失敗帳號代碼",
 	"pairResultFailedEmpty": "沒有失敗帳號代碼。",
+	"pairResultCopyError": '複製失敗。請使用匯出按鈕。',
 	"pairResultFailedCopied": (n) => `已複製${n}個失敗帳號代碼`,
 	"pairResultSummary": ({ selected, visible, total }) => `已選 ${selected} / 可見 ${visible} / 總計 ${total}`,
 	"pairLookupFailed": "頻道查詢失敗",

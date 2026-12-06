@@ -208,6 +208,7 @@ export const I18N_ID_ID: I18nBundle = {
 	"pairResultExportFailed": "Ekspor handle gagal",
 	"pairResultFailedTitle": "Handle gagal",
 	"pairResultFailedEmpty": "Tidak ada handle gagal.",
+	"pairResultCopyError": 'Gagal menyalin. Gunakan tombol ekspor.',
 	"pairResultFailedCopied": (n) => `${n} handle gagal disalin`,
 	"pairResultSummary": ({ selected, visible, total }) => `Dipilih ${selected} / Terlihat ${visible} / Total ${total}`,
 	"pairLookupFailed": "Pencarian channel gagal",

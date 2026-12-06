@@ -45,7 +45,7 @@ export const getPairResultItems = (stats: PairRunStats | null | undefined, optio
 export type ManagerPairResultContext = {
 	getPageSize: () => number;
 	renderPagination: (container: HTMLElement, page: number, total: number, onChange: (page: number) => void) => number;
-	copyText: (text: string) => void;
+	copyText: (text: string) => Promise<boolean>;
 	showFailedExport: (handles: string[]) => void;
 	getOutcomeLabel: (code: PairOutcome | string) => string;
 	getResultItems: (stats: PairRunStats | null | undefined, options: { filter?: string; sort?: string }) => any[];
@@ -103,9 +103,9 @@ export function renderManagerPairResultList(container: HTMLElement, stats: PairR
 		state.page = 0;
 		renderManagerPairResultList(container, stats, context);
 	});
-	copyFailedBtn.addEventListener('click', () => {
-		context.copyText(failedHandles.join('\n'));
-		Toast.show(t('pairResultFailedCopied', failedHandles.length));
+	copyFailedBtn.addEventListener('click', async () => {
+		const copied = await context.copyText(failedHandles.join('\n'));
+		Toast.show(copied ? t('pairResultFailedCopied', failedHandles.length) : t('pairResultCopyError'));
 	});
 	exportFailedBtn.addEventListener('click', () => context.showFailedExport(failedHandles));
 	controls.append(filterLabel, filterSelect, sortLabel, sortSelect, copyFailedBtn, exportFailedBtn);

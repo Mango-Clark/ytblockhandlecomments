@@ -208,6 +208,7 @@ export const I18N_JA_JP: I18nBundle = {
 	"pairResultExportFailed": "失敗したハンドルをエクスポート",
 	"pairResultFailedTitle": "失敗したハンドル",
 	"pairResultFailedEmpty": "失敗したハンドルはありません。",
+	"pairResultCopyError": 'コピーできませんでした。エクスポートボタンを使ってください。',
 	"pairResultFailedCopied": (n) => `失敗したハンドル${n}件をコピーしました`,
 	"pairResultSummary": ({ selected, visible, total }) => `選択 ${selected} / 表示 ${visible} / 合計 ${total}`,
 	"pairLookupFailed": "チャンネルの検索に失敗しました",

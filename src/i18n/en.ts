@@ -214,6 +214,7 @@ import type { I18nMessages } from '../02-utils-i18n.ts';
 			pairResultExportFailed: 'Export failed handles',
 			pairResultFailedTitle: 'Failed handles',
 			pairResultFailedEmpty: 'No failed handles.',
+			pairResultCopyError: 'Copy failed. Use the export button.',
 			pairResultFailedCopied: (n) => `Copied ${n} failed handle(s)`,
 			pairResultSummary: ({ selected, visible, total }) => `Selected ${selected} / Visible ${visible} / Total ${total}`,
 			"pairLookupFailed": "Channel lookup failed",

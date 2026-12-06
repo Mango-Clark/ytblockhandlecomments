@@ -208,6 +208,7 @@ export const I18N_DE_DE: I18nBundle = {
 	"pairResultExportFailed": "Fehlgeschlagene Handles exportieren",
 	"pairResultFailedTitle": "Fehlgeschlagene Handles",
 	"pairResultFailedEmpty": "Keine fehlgeschlagenen Handles.",
+	"pairResultCopyError": 'Kopieren fehlgeschlagen. Verwende die Export-Schaltfläche.',
 	"pairResultFailedCopied": (n) => `${n} fehlgeschlagene Handles kopiert`,
 	"pairResultSummary": ({ selected, visible, total }) => `Ausgewählt ${selected} / Sichtbar ${visible} / Gesamt ${total}`,
 	"pairLookupFailed": "Kanalabfrage fehlgeschlagen",

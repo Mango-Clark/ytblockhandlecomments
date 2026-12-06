@@ -208,6 +208,7 @@ export const I18N_PT_BR: I18nBundle = {
 	"pairResultExportFailed": "Exportar identificadores com falha",
 	"pairResultFailedTitle": "Identificadores com falha",
 	"pairResultFailedEmpty": "Nenhum identificador com falha.",
+	"pairResultCopyError": 'Falha ao copiar. Use o botão de exportação.',
 	"pairResultFailedCopied": (n) => `${n} identificadores com falha copiados`,
 	"pairResultSummary": ({ selected, visible, total }) => `Selecionados ${selected} / Visíveis ${visible} / Total ${total}`,
 	"pairLookupFailed": "Falha ao consultar o canal",

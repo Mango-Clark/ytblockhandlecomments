@@ -329,7 +329,7 @@ Pair results:
 - Actions show `handle → UCID` for creation and `UCID → handle` for updates. Existing UCIDs are recovered in the update direction; items without UCIDs use the creation direction even during updates.
 - New result rows retain the actual lookup direction, including lookup and save failures; older results without direction metadata remain unlabeled.
 - A single result page disables both navigation buttons and explains that no additional pages exist. Disabled controls use an unavailable cursor; the loading cursor is reserved for busy pair actions.
-- Details support outcome filtering, run-order/outcome/handle sorting, failed-handle copy/export
+- Details support outcome filtering, run-order/outcome/handle sorting, failed-handle copy/export. If copying fails, use the export button to access the handles
 - Watch-page banner updates can open details
 
 Removal behavior:

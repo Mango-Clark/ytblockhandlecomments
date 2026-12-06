@@ -55,6 +55,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Fixed
 
+- Report failed-handle copies only after the clipboard operation succeeds.
+
 - Show a storage error when the initial v3 block-list write fails during migration.
 
 - Restore case-distinct pairs from v3 backups offline when their exact spellings do not conflict.
