@@ -1,5 +1,5 @@
 <!-- Generated from src/template templates by npm run build. Edit the templates instead. -->
-# 📚 YouTube Comment Blocker 위키 — v1.6.0+
+# 📚 YouTube Comment Blocker 위키 — v1.7.0+
 
 차단 목록 JSON이 손상되었거나 지원하지 않는 버전 또는 잘못된 규칙을 포함하면 항목 전체를 적용하지 않습니다. 기존 `handles` 형식은 계속 지원합니다.
 
@@ -75,7 +75,7 @@ page 동기화: `yt-navigate-finish`, `yt-page-data-updated`, `popstate`, `histo
 
 ## 2. 메타데이터와 런타임
 
-- `@version`: `1.6.0+`
+- `@version`: `1.7.0+`
 - `@match`: `https://www.youtube.com/*`
 - `@exclude`: `https://www.youtube.com/embed*`
 - `@grant`: `GM_getValue`, `GM_setValue`, `GM_addValueChangeListener`,
@@ -470,4 +470,4 @@ API 키 테스트가 반복 `quota` 보고 시 연속 quota 실패 횟수 추적
 
 ## 11. 이후 작업
 
-`v1.6.0+` 이후 큰 관리자/보안/i18n/regex-selection 성능/Shorts 댓글 숨김/긴 세션 메모리 정리/pair update 최소화/버전 표시/설정 dialog/regex 자동 추가/관리자 polish TODO는 기본 완료 상태. 이후는 베이스라인 구현보다 점진적 개선 중심.
+`v1.7.0+` 이후 큰 관리자/보안/i18n/regex-selection 성능/Shorts 댓글 숨김/긴 세션 메모리 정리/pair update 최소화/버전 표시/설정 dialog/regex 자동 추가/관리자 polish TODO는 기본 완료 상태. 이후는 베이스라인 구현보다 점진적 개선 중심.

@@ -13,6 +13,34 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 - Preview and import a downloaded JSON or text block-list backup directly from a file.
 
+### Changed
+
+- Build the searchable timezone catalog when the picker opens. Opening settings formats only the selected timezone.
+
+- Expose the displayed block rule as the accessible name of its selection checkbox.
+
+- Clarify TODO direct edits, carry them into the next commit, and clear completed items before a new planning cycle.
+
+### Deprecated
+
+- None
+
+### Removed
+
+- None
+
+### Fixed
+
+- Report failed-handle copies only after the clipboard operation succeeds.
+
+### Security
+
+- None
+
+## [1.7.0] - 2026-12-06
+
+### Added
+
 - Hide a revealed blocked comment again using its button.
 
 - Save block lists in v3, migrate valid older stores, and resume interrupted pair changes on reload.
@@ -21,13 +49,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Changed
 
-- Build the searchable timezone catalog when the picker opens. Opening settings formats only the selected timezone.
-
-- Expose the displayed block rule as the accessible name of its selection checkbox.
-
 - Verify that failed or cancelled settings imports preserve unsaved form input.
 
-- Clarify TODO direct edits, carry them into the next commit, and clear completed items before a new planning cycle.
+- Clarify the direct-edit workflow for planning-only TODO updates in contribution guidance and the generated TODO notice.
 
 - Add a command that verifies the committed userscript against the build output.
 
@@ -60,8 +84,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 - None
 
 ### Fixed
-
-- Report failed-handle copies only after the clipboard operation succeeds.
 
 - Show a storage error when the initial v3 block-list write fails during migration.
 

@@ -1,5 +1,5 @@
 <!-- Generated from src/template templates by npm run build. Edit the templates instead. -->
-# 📚 YouTube Comment Blocker Wiki — v1.6.0+
+# 📚 YouTube Comment Blocker Wiki — v1.7.0+
 
 Block-list JSON imports reject malformed files, unsupported versions, and invalid rules without applying any entries; supported legacy `handles` exports remain accepted.
 
@@ -75,7 +75,7 @@ Out of scope:
 
 ## 2. Metadata And Runtime
 
-- `@version`: `1.6.0+`
+- `@version`: `1.7.0+`
 - `@match`: `https://www.youtube.com/*`
 - `@exclude`: `https://www.youtube.com/embed*`
 - `@grant`: `GM_getValue`, `GM_setValue`, `GM_addValueChangeListener`,
@@ -471,4 +471,4 @@ Repeated `quota` API-key tests increment consecutive failures and show estimated
 
 ## 11. Remaining Work
 
-After `v1.6.0+`, large manager, security, i18n, regex-selection performance, Shorts comment hiding, long-session memory cleanup, pair-update minimization, visible-version, settings dialog, regex auto-add, and manager-polish TODOs complete. Future work: incremental improvements, not baseline feature completion.
+After `v1.7.0+`, large manager, security, i18n, regex-selection performance, Shorts comment hiding, long-session memory cleanup, pair-update minimization, visible-version, settings dialog, regex auto-add, and manager-polish TODOs complete. Future work: incremental improvements, not baseline feature completion.
