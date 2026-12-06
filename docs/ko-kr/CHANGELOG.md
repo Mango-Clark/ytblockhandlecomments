@@ -1,4 +1,3 @@
-<!-- Generated from src/template templates by npm run build. Edit the templates instead. -->
 # 변경사항
 
 [English](../CHANGELOG.md) | [한국어](CHANGELOG.md)
@@ -9,6 +8,32 @@
 [Semantic Versioning](https://semver.org/lang/ko/spec/v2.0.0.html) 준수.
 
 ## [Unreleased]
+
+### Added
+
+- 없음
+
+### Changed
+
+- 없음
+
+### Deprecated
+
+- 없음
+
+### Removed
+
+- 없음
+
+### Fixed
+
+- 없음
+
+### Security
+
+- 없음
+
+## [1.7.0] - 2026-12-06
 
 ### Added
 

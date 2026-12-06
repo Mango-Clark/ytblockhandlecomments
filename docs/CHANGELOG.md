@@ -1,4 +1,3 @@
-<!-- Generated from src/template templates by npm run build. Edit the templates instead. -->
 # Changelog
 
 [English](CHANGELOG.md) | [한국어](ko-kr/CHANGELOG.md)
@@ -8,6 +7,32 @@ Notable project changes documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Added
+
+- None
+
+### Changed
+
+- None
+
+### Deprecated
+
+- None
+
+### Removed
+
+- None
+
+### Fixed
+
+- None
+
+### Security
+
+- None
+
+## [1.7.0] - 2026-12-06
 
 ### Added
 
