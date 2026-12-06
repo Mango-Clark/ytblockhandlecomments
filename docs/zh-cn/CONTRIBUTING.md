@@ -14,7 +14,7 @@
 - 每次更改都应聚焦，并保留工作区中已有的无关改动。
 - 在 `src/` 中编辑 TypeScript 源码；`ytblockhandlecomments.js` 是生成文件。修改源码后运行 `npm run build`，并提交生成结果。
 - 在 `src/template/` 中编辑生成文档并运行 `npm run build`。直接维护 `docs/AGENTS.md`。
-- 仅更新 TODO 时，直接编辑 `src/template/docs/TODO.md` 和 `docs/TODO.md`，跳过构建和提交。
+- 仅更新 TODO 时，直接编辑 `src/template/docs/TODO.md` 和 `docs/TODO.md`，跳过构建，并将更改包含在下一次提交中。
 - 先更新英文，再更新 `i18n-mason.toml` 为该文档列出的译文。保持章节顺序、链接、命令、日期和版本一致。
 - UI 和 README 支持十种语言。先更新英文消息契约，再更新全部目录和 README 译文。保留参数、命令和机器标识符。原生语言名称、README 路径和译者信息由 `src/i18n/locales.ts` 管理，范围记录在 `i18n-mason.toml`。
 - 非英语文档放在 `docs/<locale>/`，生成文档的模板放在 `src/template/docs/<locale>/` 对应位置。韩语 CONTRIBUTING 由 `docs/ko-kr/CONTRIBUTING.md` 直接维护。

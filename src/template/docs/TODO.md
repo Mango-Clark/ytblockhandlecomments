@@ -82,3 +82,22 @@
   - (0) Baseline: `038c6be7a699148bd4dc1a671b29bb7b7b876526`.
   - (1) Verify invalid data and storage failure messages across languages and navigation.
   - (2) Verify v1/v2 migration, v3 persistence, sync, partial failures, and retries.
+
+- [x] (Q) Report the actual clipboard result when copying failed pairing handles.
+  - (0) Baseline: `af146eaaf155a6bdfa6f7632e52e14bfdc9fab03`.
+  - (1) Delay clipboard completion and verify the copied count appears only after success.
+  - (2) Deny clipboard access and fail the fallback copy. Verify the user sees a failure and can still export the handles.
+
+- [x] (R) Give each block-list selection checkbox the accessible name of its rule.
+  - (0) Baseline: `af146eaaf155a6bdfa6f7632e52e14bfdc9fab03`.
+  - (1) Find handle, channel ID and regex checkboxes by their displayed rule names after filtering or changing pages. Select one by keyboard and verify only that rule is selected.
+
+- [x] (S) Restore a downloaded block-list backup directly from a file.
+  - (0) Baseline: `af146eaaf155a6bdfa6f7632e52e14bfdc9fab03`.
+  - (1) Import JSON and text files produced by the export dialog and compare the restored rules and pairs with a pasted import.
+  - (2) Verify cancellation, malformed JSON and oversized files leave existing rules and pairs intact.
+
+- [x] (T) Defer building the full timezone catalog until the picker opens.
+  - (0) Baseline: `af146eaaf155a6bdfa6f7632e52e14bfdc9fab03`.
+  - (1) Open settings with a saved timezone. Verify its label and offset appear without formatting every region.
+  - (2) Open the picker and search by country. Verify labels follow the selected language and offsets reflect the date across a daylight-saving transition.

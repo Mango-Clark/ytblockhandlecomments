@@ -38,8 +38,9 @@ Edit templates for generated files. Maintain `docs/AGENTS.md` and `docs/ko-kr/CO
 
 ## TODO
 
-- For TODO-only updates, edit `src/template/docs/TODO.md` and `docs/TODO.md` directly. Skip builds and commits.
-- Keep exactly these ordered sections: `P0 — Critical`, `P1 — High`, `P2 — Normal`, `P3 — Low`, `Blocked`, `Backlog`, `Done`.
+- For TODO-only updates, edit `src/template/docs/TODO.md` and `docs/TODO.md` directly. Skip the build and include the changes in the next commit.
+- Keep these ordered sections: `P0 — Critical`, `P1 — High`, `P2 — Normal`, `P3 — Low`, `Blocked`, `Backlog`, and, when present, `Done`.
+- Before adding new tasks, if no open items exist outside `Done`, remove the entire `Done` section. Recreate it when work is completed.
 - Use `- [ ]` for open work and `- [x]` only in `Done`.
 - One concise actionable task per top-level item; nested bullets only for acceptance details.
 - Every code-scope top-level item must include an indented `(0)` detail with the full baseline commit hash.

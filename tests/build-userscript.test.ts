@@ -23,7 +23,7 @@ test('build generates userscript and all document outputs', async () => {
 	}
 	for (const file of files) assert.doesNotMatch(file.content, /\{\{version\}\}/);
 	const todo = files.find(file => file.path === path.join(root, 'docs/TODO.md'));
-	assert.match(todo?.content || '', /^<!-- Generated from src\/template\/docs\/TODO\.md\. For TODO-only updates, edit both TODO files directly and skip builds and commits\./);
+	assert.match(todo?.content || '', /^<!-- Generated from src\/template\/docs\/TODO\.md\. For TODO updates, see docs\/AGENTS\.md\./);
 	for (const locale of LOCALES) {
 		assert.equal(locale.readme, locale.code === 'en-us' ? 'README.md' : `docs/${locale.code}/README.md`);
 		const readme = files.find(file => file.path === path.join(root, locale.readme));

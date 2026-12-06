@@ -14,7 +14,7 @@
 - Jaga setiap perubahan tetap terfokus dan pertahankan perubahan lain yang sudah ada di pohon kerja.
 - Edit sumber TypeScript di `src/`; `ytblockhandlecomments.js` adalah berkas hasil generasi. Setelah mengubah sumber, jalankan `npm run build` dan sertakan hasil generasinya.
 - Edit dokumentasi hasil generasi melalui `src/template/` dan jalankan `npm run build`. Kelola `docs/AGENTS.md` secara langsung.
-- Jika hanya memperbarui TODO, edit `src/template/docs/TODO.md` dan `docs/TODO.md` secara langsung. Lewati build dan commit.
+- Jika hanya memperbarui TODO, edit `src/template/docs/TODO.md` dan `docs/TODO.md` secara langsung. Lewati build dan sertakan perubahan dalam commit berikutnya.
 - Perbarui bahasa Inggris terlebih dahulu, lalu terjemahan dokumen yang tercantum di `i18n-mason.toml`. Pertahankan urutan bagian, tautan, perintah, tanggal, dan versi.
 - UI dan README mendukung sepuluh bahasa. Perbarui kontrak pesan bahasa Inggris terlebih dahulu, lalu semua katalog dan terjemahan README. Pertahankan parameter, perintah, dan identifier mesin. Nama bahasa asli, path README, dan kredit penerjemah dikelola di `src/i18n/locales.ts`; cakupan dicatat di `i18n-mason.toml`.
 - Letakkan dokumentasi non-Inggris di `docs/<locale>/` dan template dokumentasi hasil generasi di lokasi yang sesuai di `src/template/docs/<locale>/`. CONTRIBUTING bahasa Korea dikelola langsung di `docs/ko-kr/CONTRIBUTING.md`.

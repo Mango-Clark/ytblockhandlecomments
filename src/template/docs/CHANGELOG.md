@@ -26,7 +26,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 - Verify that failed or cancelled settings imports preserve unsaved form input.
 
-- Clarify the direct-edit workflow for planning-only TODO updates in contribution guidance and the generated TODO notice.
+- Clarify TODO direct edits, carry them into the next commit, and clear completed items before a new planning cycle.
 
 - Add a command that verifies the committed userscript against the build output.
 

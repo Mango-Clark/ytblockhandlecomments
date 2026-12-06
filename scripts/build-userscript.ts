@@ -14,7 +14,7 @@ const entryPoint = path.join(root, 'src', '14-bootstrap.ts');
 const versionPath = path.join(root, 'VERSION');
 const templateSourcePath = path.join(root, 'src', 'template');
 const generatedDocumentNotice = '<!-- Generated from src/template templates by npm run build. Edit the templates instead. -->\n';
-const generatedTodoNotice = '<!-- Generated from src/template/docs/TODO.md. For TODO-only updates, edit both TODO files directly and skip builds and commits. See docs/AGENTS.md. -->\n';
+const generatedTodoNotice = '<!-- Generated from src/template/docs/TODO.md. For TODO updates, see docs/AGENTS.md. -->\n';
 
 export const documentOutputs = [
 	...LOCALES.map(locale => locale.readme),
