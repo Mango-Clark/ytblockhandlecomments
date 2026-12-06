@@ -11,7 +11,7 @@ const ABBREVIATIONS: Record<string, string> = {
 };
 const normalizeSearch = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[\s_:]/g, '');
 
-export function getTimezoneOptions(locale = getLang(), at = Date.now()): TimezoneOption[] {
+export function getTimezoneOptions(locale = getLang(), at = Date.now(), only?: string): TimezoneOption[] {
 	const names = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames([locale], { type: 'region' }) : null;
 	const english = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['en'], { type: 'region' }) : null;
 	const date = new Date(at);
@@ -26,21 +26,32 @@ export function getTimezoneOptions(locale = getLang(), at = Date.now()): Timezon
 	};
 	const regions: TimezoneOption[] = [];
 	for (const line of TIMEZONE_COUNTRIES.trim().split(/\r?\n/)) {
+		if (only !== undefined && !line.startsWith(only + ' ')) continue;
 		const [zone, code] = line.split(' ');
 		const country = names?.of(code) || code;
 		const option = make(zone, `${country} · ${zone.replaceAll('_', ' ')}`, zone, country, `${code} ${english?.of(code) || code} ${ABBREVIATIONS[zone] || ''}`);
 		if (option) regions.push(option);
 	}
 	regions.sort((left, right) => left.country.localeCompare(right.country, locale) || left.value.localeCompare(right.value));
-	const systemZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-	const system = make('system', `${t('consoleTimezoneSystem')} · ${systemZone}`, systemZone);
-	const utc = make('UTC', 'UTC', 'UTC', '', 'GMT Coordinated Universal Time');
-	const fixed = Array.from({ length: 27 }, (_: unknown, index: number) => {
-		const offset = `${index < 12 ? '-' : '+'}${String(Math.abs(index - 12)).padStart(2, '0')}:00`;
-		return { value: `offset:${offset}`, label: `UTC${offset}`, offset: `UTC${offset}`, country: '', search: normalizeSearch(`UTC${offset} GMT${offset}`) };
-	});
-	return [system, utc, ...regions, ...fixed, { value: 'userinput', label: t('consoleTimezoneUserInput'), offset: '', country: '', search: normalizeSearch(t('consoleTimezoneUserInput')) }]
-		.filter((option): option is TimezoneOption => option !== null);
+	const options: TimezoneOption[] = [];
+	const include = (value: string) => only === undefined || only === value;
+	if (include('system')) {
+		const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+		const system = make('system', `${t('consoleTimezoneSystem')} · ${zone}`, zone);
+		if (system) options.push(system);
+	}
+	if (include('UTC')) {
+		const utc = make('UTC', 'UTC', 'UTC', '', 'GMT Coordinated Universal Time');
+		if (utc) options.push(utc);
+	}
+	options.push(...regions);
+	for (let hour = -12; hour <= 14; hour++) {
+		const offset = `${hour < 0 ? '-' : '+'}${String(Math.abs(hour)).padStart(2, '0')}:00`;
+		const value = 'offset:' + offset;
+		if (include(value)) options.push({ value, label: `UTC${offset}`, offset: `UTC${offset}`, country: '', search: normalizeSearch(`UTC${offset} GMT${offset}`) });
+	}
+	if (include('userinput')) options.push({ value: 'userinput', label: t('consoleTimezoneUserInput'), offset: '', country: '', search: normalizeSearch(t('consoleTimezoneUserInput')) });
+	return options;
 }
 
 export const filterTimezoneOptions = (options: TimezoneOption[], query: string) => {
@@ -72,6 +83,27 @@ export function createTimezonePicker(select: HTMLSelectElement, onChange: () => 
 	root.append(select, trigger, panel);
 	let options: TimezoneOption[] = [];
 	let cacheKey = '';
+	let selectedKey = '';
+	let selected: TimezoneOption | undefined;
+	const currentKey = () => `${getLang()}:${Math.floor(Date.now() / 60000)}`;
+	const selectedOption = (value: string) => {
+		const stamp = currentKey();
+		if (cacheKey === stamp) return options.find(option => option.value === value);
+		const key = stamp + ':' + value;
+		if (key !== selectedKey) {
+			selected = getTimezoneOptions(getLang(), Date.now(), value)[0];
+			selectedKey = key;
+		}
+		return selected;
+	};
+	const setSavedValue = (value: string) => {
+		if (!Array.from(select.options).some(option => option.value === value)) {
+			const option = selectedOption(value);
+			if (!option) { select.value = 'userinput'; return; }
+			select.appendChild(Object.assign(document.createElement('option'), { value, textContent: option.label }));
+		}
+		select.value = value;
+	};
 	let active = -1;
 	let visible: TimezoneOption[] = [];
 	const setOpen = (open: boolean) => {
@@ -112,21 +144,21 @@ export function createTimezonePicker(select: HTMLSelectElement, onChange: () => 
 		if (!visible.length) list.textContent = t('timezoneNoResults');
 	};
 	const refresh = () => {
-		const nextKey = `${getLang()}:${Math.floor(Date.now() / 60000)}`;
-		if (nextKey !== cacheKey) {
+		const nextKey = currentKey();
+		if (!panel.hidden && nextKey !== cacheKey) {
 			options = getTimezoneOptions();
 			cacheKey = nextKey;
 			const known = new Set(Array.from(select.options, (option: HTMLOptionElement) => option.value));
 			for (const option of options) if (!known.has(option.value)) select.appendChild(Object.assign(document.createElement('option'), { value: option.value, textContent: option.label }));
 		}
-		const current = options.find(option => option.value === select.value);
+		const current = selectedOption(select.value);
 		trigger.textContent = current ? `${current.label}${current.offset ? ' · ' + current.offset : ''}` : select.value;
 		trigger.setAttribute('aria-label', t('consoleTimezoneLabel') + ': ' + trigger.textContent);
 		search.placeholder = t('timezoneSearch');
 		search.setAttribute('aria-label', t('timezoneSearch'));
 		if (!panel.hidden) render();
 	};
-	trigger.addEventListener('click', () => { refresh(); setOpen(!!panel.hidden); if (!panel.hidden) render(); });
+	trigger.addEventListener('click', () => { setOpen(Boolean(panel.hidden)); refresh(); });
 	search.addEventListener('input', render);
 	root.addEventListener('focusout', event => { if (!root.contains(event.relatedTarget as Node | null)) setOpen(false); });
 	root.addEventListener('keydown', event => {
@@ -144,5 +176,5 @@ export function createTimezonePicker(select: HTMLSelectElement, onChange: () => 
 	});
 	setOpen(false);
 	refresh();
-	return { root, refresh };
+	return { root, refresh, setSavedValue };
 }

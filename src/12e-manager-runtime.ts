@@ -892,7 +892,7 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 				consoleFormatSelect.value = this.app.settings.CONSOLE_TIME_FORMATS.includes(logging.consoleTimeFormat) ? logging.consoleTimeFormat : 'custom';
 				consoleFormatInput.value = consoleFormatSelect.value === 'custom' ? logging.consoleTimeFormat : '';
 				consoleFormatInput.hidden = consoleFormatSelect.value !== 'custom';
-				consoleTimezoneSelect.value = Array.from(consoleTimezoneSelect.options).some(option => option.value === logging.consoleTimeZone) ? logging.consoleTimeZone : 'userinput';
+				timezonePicker.setSavedValue(logging.consoleTimeZone);
 				consoleTimezoneInput.value = consoleTimezoneSelect.value === 'userinput' ? logging.consoleTimeZoneInput || logging.consoleTimeZone : '';
 				consoleTimezoneInput.hidden = consoleTimezoneSelect.value !== 'userinput';
 				consoleLoggingStatus.textContent = '';

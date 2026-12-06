@@ -78,3 +78,38 @@ test('invalid custom timezone mode and draft survive settings refresh and langua
 	assert.ok(picker.querySelector('button').textContent.includes(api.t('consoleTimezoneUserInput')));
 	api.Dialog.closeAll();
 });
+
+test('settings format only the saved region until timezone search opens', () => {
+	const { api, context, document, setLang } = loadUserscript();
+	const app = new api.App();
+	app.settings.setLogging({ consoleTimeZone: 'America/Toronto' });
+	const zones = new Set<string>();
+	context.Intl = Object.create(Intl);
+	context.Intl.DateTimeFormat = new Proxy(Intl.DateTimeFormat, {
+		construct(target, args) {
+			if (args[1]?.timeZoneName) zones.add(args[1].timeZone);
+			return Reflect.construct(target, args);
+		}
+	});
+	let now = Date.UTC(2026, 0, 15);
+	context.Date = class extends Date { static now() { return now; } };
+	app.manager.openSettings('logging');
+	const picker = document.querySelector('.tm-timezone-picker');
+	const select = picker.querySelector('select');
+	const trigger = picker.querySelector('button');
+	assert.equal(select.value, 'America/Toronto');
+	assert.match(trigger.textContent, /Toronto.*UTC-05:00/);
+	assert.ok(zones.size <= 2, String(zones.size));
+	assert.ok(!zones.has('Asia/Kathmandu'));
+	trigger.click();
+	assert.ok(zones.has('Asia/Kathmandu'));
+	setLang('en');
+	now = Date.UTC(2026, 6, 15);
+	api.Dialog.refreshAll();
+	const search = picker.querySelector('input');
+	search.value = 'Canada Toronto';
+	search.dispatchEvent({ type: 'input' });
+	assert.match(picker.querySelector('[role="option"]').textContent, /Canada.*Toronto.*UTC-04:00/);
+	assert.match(trigger.textContent, /Toronto.*UTC-04:00/);
+	api.Dialog.closeAll();
+});
