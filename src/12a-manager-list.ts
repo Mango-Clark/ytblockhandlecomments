@@ -184,6 +184,7 @@ export function renderManagerListRows(items: BlockItem[], context: ManagerListRo
 		const label = document.createElement('div');
 		label.className = 'tm-block-label';
 		label.textContent = item.type === 'regex' ? `/${item.value}/${item.flags || ''}` : item.value;
+		checkbox.setAttribute('aria-label', label.textContent);
 		const badges = document.createElement('div');
 		badges.className = 'tm-block-badges';
 		const meta = document.createElement('div');

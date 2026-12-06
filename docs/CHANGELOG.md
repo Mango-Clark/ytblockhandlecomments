@@ -19,6 +19,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Changed
 
+- Expose the displayed block rule as the accessible name of its selection checkbox.
+
 - Verify that failed or cancelled settings imports preserve unsaved form input.
 
 - Clarify the direct-edit workflow for planning-only TODO updates in contribution guidance and the generated TODO notice.

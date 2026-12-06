@@ -1781,3 +1781,36 @@ test('copy feedback follows the clipboard result and fallback outcome', async ()
 		}
 	}
 });
+
+test('block-list checkboxes identify the displayed rule after filtering and paging', () => {
+	const { api, document } = loadUserscript();
+	const app = new api.App();
+	const id = 'UC12345678901234567890';
+	app.storage.setAll([
+		{ type: 'id', value: id }, { type: 'regex', value: '^@promo', flags: 'i' },
+		...Array.from({ length: 110 }, (_: unknown, index: number) => ({ type: 'handle', value: '@user' + index }))
+	]);
+	app.manager.openList();
+	const assertNames = () => {
+		const rows = document.querySelector('.tm-block-list').children;
+		assert.ok(rows.length);
+		for (const row of rows) {
+			assert.equal(row.querySelector('.tm-item-check').getAttribute('aria-label'), row.querySelector('.tm-block-label').textContent);
+		}
+	};
+	assertNames();
+	document.querySelector('[data-action="next-page"]').click();
+	assertNames();
+	for (const [type, name] of [['id', id], ['regex', '/^@promo/i']]) {
+		const filter = document.querySelector('[data-manager-filter="type"]');
+		filter.value = type;
+		filter.dispatchEvent({ type: 'change' });
+		assertNames();
+		const checkbox = document.querySelector('.tm-item-check');
+		assert.equal(checkbox.getAttribute('aria-label'), name);
+		checkbox.focus();
+		checkbox.checked = true;
+		checkbox.dispatchEvent({ type: 'change' });
+		assert.equal(app.manager._listViewState.selection.length, type === 'id' ? 1 : 2);
+	}
+});
