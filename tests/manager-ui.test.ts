@@ -1814,3 +1814,83 @@ test('block-list checkboxes identify the displayed rule after filtering and pagi
 		assert.equal(app.manager._listViewState.selection.length, type === 'id' ? 1 : 2);
 	}
 });
+
+test('downloaded JSON and text files restore the same rules and pairs as pasted backups', async () => {
+	const source = loadUserscript();
+	const original = new source.api.App();
+	const id = 'UC12345678901234567890';
+	original.storage.addHandle('@paired');
+	original.storage.addId(id);
+	original.storage.addHandle('@other');
+	original.pairStore.upsertPair({ handle: '@paired', ucid: id });
+	const files = original.manager._getExportPayload();
+	for (const extension of ['json', 'text']) {
+		for (const fromFile of [false, true]) {
+			const { api, document } = loadUserscript();
+			const app = new api.App();
+			app.manager.importList();
+			const dialog = document.querySelector('.tm-dialog');
+			if (fromFile) {
+				const input = dialog.querySelector('input');
+				assert.ok(input);
+				input.files = [{ name: extension === 'json' ? 'backup.json' : 'backup.txt', size: files[extension].length, text: async () => files[extension] }];
+				input.dispatchEvent({ type: 'change' });
+				await new Promise(resolve => setTimeout(resolve, 0));
+				assert.equal(app.storage.all().length, 0);
+			} else dialog.querySelector('textarea').value = files[extension];
+			dialog.querySelector('button.primary').click();
+			await new Promise(resolve => setTimeout(resolve, 0));
+			assert.deepEqual(Array.from(app.storage.all(), (rule: any) => rule.value).sort(), ['@other', '@paired', id]);
+			assert.equal(app.pairStore.getPair('@paired').ucid, id);
+		}
+	}
+});
+
+test('file import ignores stale reads and rejects oversized and malformed backups', async () => {
+	const { api, document } = loadUserscript();
+	const app = new api.App();
+	app.storage.addHandle('@kept');
+	app.manager.importList();
+	const dialog = document.querySelector('.tm-dialog');
+	const input = dialog.querySelector('input');
+	assert.ok(input);
+	const ta = dialog.querySelector('textarea');
+	const choose = (file: any) => {
+		input.files = file ? [file] : [];
+		input.dispatchEvent({ type: 'change' });
+	};
+	const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+	let resolveOld!: (text: string) => void;
+	const slow = { name: 'old.txt', size: 10, text: () => new Promise<string>(resolve => { resolveOld = resolve; }) };
+	choose(slow);
+	choose({ name: 'new.txt', size: 9, text: async () => '@new' });
+	await flush();
+	resolveOld('@obsolete');
+	await flush();
+	assert.equal(ta.value, '@new');
+	choose(null);
+	assert.equal(ta.value, '@new');
+	let reads = 0;
+	choose({ name: 'huge.txt', size: 1024 * 1024 + 1, text: async () => { reads++; return '@huge'; } });
+	assert.equal(reads, 0);
+	assert.equal(document.querySelector('.tm-toast').textContent, api.t('importTooLarge'));
+	choose({ name: 'bad.json', size: 6, text: async () => '@wrong' });
+	await flush();
+	assert.equal(ta.value, '@new');
+	assert.equal(document.querySelector('.tm-toast').textContent, api.t('blockListImportInvalid'));
+	choose({ name: 'unreadable.txt', size: 10, text: async () => { throw new Error('unreadable'); } });
+	await flush();
+	assert.equal(ta.value, '@new');
+	assert.equal(document.querySelector('.tm-toast').textContent, api.t('backupReadError'));
+	choose(slow);
+	ta.value = '@typed';
+	ta.dispatchEvent({ type: 'input' });
+	resolveOld('@stale');
+	await flush();
+	assert.equal(ta.value, '@typed');
+	choose(slow);
+	api.Dialog.closeAll();
+	resolveOld('@closed');
+	await flush();
+	assert.deepEqual(Array.from(app.storage.all(), (rule: any) => rule.value), ['@kept']);
+});

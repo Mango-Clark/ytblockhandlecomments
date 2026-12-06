@@ -2000,25 +2000,61 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 		importList() {
 			const ta = document.createElement('textarea');
 			ta.placeholder = t('importPlaceholder');
+			const fileInput = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,.txt,application/json,text/plain' });
+			const fileLabel = document.createElement('label');
+			const fileLabelText = document.createElement('span');
+			fileLabel.append(fileLabelText, fileInput);
+			const body = document.createElement('div');
+			body.append(fileLabel, ta);
+			const limit = 1024 * 1024;
+			let reading = false;
 			let importing = false;
 			let generation = 0;
 			let importController: AbortController | null = null;
 
+			let importButton: HTMLButtonElement;
+			fileInput.addEventListener('change', async () => {
+				const file = fileInput.files?.[0];
+				fileInput.value = '';
+				if (!file || importing) return;
+				const token = ++generation;
+				reading = true;
+				importButton.disabled = true;
+				try {
+					if (file.size > limit) { Toast.show(t('importTooLarge')); return; }
+					const text = await file.text();
+					if (token !== generation) return;
+					if (file.name.toLowerCase().endsWith('.json') || file.type === 'application/json') {
+						try { JSON.parse(text); } catch { Toast.show(t('blockListImportInvalid')); return; }
+					}
+					ta.value = text;
+				} catch {
+					if (token === generation) Toast.show(t('backupReadError'));
+				} finally {
+					if (token === generation) { reading = false; importButton.disabled = false; }
+				}
+			});
+			ta.addEventListener('input', () => {
+				if (reading) { generation++; reading = false; importButton.disabled = false; }
+			});
+
 			Dialog.show({
 				title: t('importTitle'),
-				body: ta,
+				body,
 				buttons: [{ label: t('close'), value: null }, { label: t('importBtn'), value: 'import', primary: true }],
 				onRefresh: (ctx) => {
 					ctx.setTitle(t('importTitle'));
+					fileLabelText.textContent = t('backupFileLabel');
+					importButton = ctx.buttons[1];
 					ta.placeholder = t('importPlaceholder');
 					ctx.buttons[0].textContent = t('close');
 					ctx.buttons[1].textContent = t('importBtn');
 				},
 				onBeforeClose: (val: any, dialog: HTMLElement) => {
 					if (val !== 'import') { generation++; importController?.abort(); return null; }
-					if (importing) return { ok: false, count: 0 };
+					if (importing || reading) return { ok: false, count: 0 };
 					const rawText = ta.value || '';
-					if (rawText.length > 1024 * 1024) {
+					if (rawText.length > limit) {
 						Toast.show(t('importTooLarge'));
 						return { ok: false, count: 0 };
 					}
@@ -2029,6 +2065,7 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 					try { backup = parseManagerBackup(txt); } catch { Toast.show(t('blockListImportInvalid')); return { ok: false, count: 0 }; }
 					if (backup.pairs.length) {
 						importing = true;
+						fileInput.disabled = true;
 						const token = ++generation;
 						importController = new AbortController();
 						Toast.show(t('pairWorking'));
@@ -2038,7 +2075,7 @@ import { createTimezonePicker } from './16-timezone-picker.ts';
 							this.app.refreshAfterStorageChange();
 							dialog.querySelector<HTMLButtonElement>('button')?.click();
 							Toast.show(t('importedCount', result.count));
-						}).catch(error => { if (token === generation) Toast.show(t('operationFailed', error.message)); }).finally(() => { importing = false; dialog.removeAttribute('aria-busy'); });
+						}).catch(error => { if (token === generation) Toast.show(t('operationFailed', error.message)); }).finally(() => { importing = false; fileInput.disabled = false; dialog.removeAttribute('aria-busy'); });
 						return { ok: false, count: 0 };
 					}
 					const persistence = persistManagerImport(this.app.storage, backup.items);

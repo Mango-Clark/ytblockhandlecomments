@@ -6,6 +6,8 @@ export const I18N_JA_JP: I18nBundle = {
 	"settingsImportConfirm": "現在の設定を上書きしますか？ API キーとブロックリストは変更されません。",
 	"settingsImportSuccess": "設定をインポートしました。",
 	"settingsImportInvalid": "設定ファイルが無効です。",
+			backupFileLabel: 'バックアップファイル（JSON またはテキスト）',
+			backupReadError: 'バックアップファイルを読み込めませんでした。',
 			blockListImportInvalid: "ブロックリストの JSON が無効です。インポートされませんでした。",
 	"languageLabel": "言語",
 	"languageAutomatic": "自動（ブラウザーの言語）",

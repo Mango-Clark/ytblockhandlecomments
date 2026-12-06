@@ -6,6 +6,8 @@ export const I18N_FR_FR: I18nBundle = {
 	"settingsImportConfirm": "Remplacer les paramètres ? La clé API et la liste de blocage restent inchangées.",
 	"settingsImportSuccess": "Paramètres importés.",
 	"settingsImportInvalid": "Fichier invalide.",
+			backupFileLabel: 'Fichier de sauvegarde (JSON ou texte)',
+			backupReadError: 'Impossible de lire le fichier de sauvegarde.',
 			blockListImportInvalid: "JSON de la liste de blocage invalide. Aucune entrée importée.",
 	"languageLabel": "Langue",
 	"languageAutomatic": "Automatique (langue du navigateur)",

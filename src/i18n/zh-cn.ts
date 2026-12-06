@@ -6,6 +6,8 @@ export const I18N_ZH_CN: I18nBundle = {
 	"settingsImportConfirm": "替换当前设置？API 密钥和屏蔽列表不会更改。",
 	"settingsImportSuccess": "设置已导入。",
 	"settingsImportInvalid": "设置文件无效。",
+			backupFileLabel: '备份文件（JSON 或文本）',
+			backupReadError: '无法读取备份文件。',
 			blockListImportInvalid: "屏蔽列表 JSON 无效，未导入任何条目。",
 	"languageLabel": "语言",
 	"languageAutomatic": "自动（浏览器语言）",

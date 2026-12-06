@@ -6,6 +6,8 @@ export const I18N_RU_RU: I18nBundle = {
 	"settingsImportConfirm": "Заменить настройки? Ключ API и список блокировки не изменятся.",
 	"settingsImportSuccess": "Настройки импортированы.",
 	"settingsImportInvalid": "Недопустимый файл настроек.",
+			backupFileLabel: 'Файл резервной копии (JSON или текст)',
+			backupReadError: 'Не удалось прочитать файл резервной копии.',
 			blockListImportInvalid: "Недопустимый JSON списка блокировки. Записи не импортированы.",
 	"languageLabel": "Язык",
 	"languageAutomatic": "Автоматически (язык браузера)",

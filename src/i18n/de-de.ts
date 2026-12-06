@@ -6,6 +6,8 @@ export const I18N_DE_DE: I18nBundle = {
 	"settingsImportConfirm": "Einstellungen ersetzen? API-Schlüssel und Sperrliste bleiben erhalten.",
 	"settingsImportSuccess": "Einstellungen importiert.",
 	"settingsImportInvalid": "Ungültige Einstellungsdatei.",
+			backupFileLabel: 'Sicherungsdatei (JSON oder Text)',
+			backupReadError: 'Die Sicherungsdatei konnte nicht gelesen werden.',
 			blockListImportInvalid: "Ungültige Sperrlisten-JSON. Es wurden keine Einträge importiert.",
 	"languageLabel": "Sprache",
 	"languageAutomatic": "Automatisch (Browsersprache)",

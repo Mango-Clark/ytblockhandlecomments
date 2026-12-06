@@ -430,6 +430,8 @@ Pair metadata uses per-handle last-writer revisions with tombstones for deletes 
 
 ## 9. Import And Export
 
+In the block-list import dialog, choose a JSON or text backup (up to 1 MiB), review its contents, then select Import. You can also paste the backup directly.
+
 JSON exports use backup format v3; v1 and v2 JSON backups remain importable. Older script versions may not read v3 JSON.
 
 Supported plain-text entries:

@@ -11,6 +11,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Added
 
+- Preview and import a downloaded JSON or text block-list backup directly from a file.
+
 - Hide a revealed blocked comment again using its button.
 
 - Save block lists in v3, migrate valid older stores, and resume interrupted pair changes on reload.
