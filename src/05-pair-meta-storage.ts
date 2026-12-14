@@ -304,6 +304,10 @@ function isJournalPairSource(raw: unknown): boolean {
 			this._rebuildFromSync();
 			return { raw, snapshot: this.journalSnapshot() };
 		}
+		isSnapshotCurrent(raw: unknown): boolean {
+			const head = this._readGM<unknown>(this.KEY, undefined);
+			return head.status !== 'failed' && JSON.stringify(head.value) === JSON.stringify(raw);
+		}
 		writeJournalTarget(target: PairJournalSnapshot, raw: unknown): boolean {
 			const result = this._readGM<unknown>(this.KEY, undefined);
 			if (result.status === 'failed' || JSON.stringify(result.value) !== JSON.stringify(raw)) return false;
@@ -314,7 +318,7 @@ function isJournalPairSource(raw: unknown): boolean {
 			snapshot.pairs = pairs.map(entry => entry.item);
 			return this._setGM(this.KEY, snapshot);
 		}
-		_saveState(nextState: any, options: { pairChanges?: Array<{ key: string; item?: PairRecord; deleted?: boolean }>; clearPairs?: boolean; scalars?: string[] } = {}): PersistenceResult<any> {
+		_saveState(nextState: any, options: { pairChanges?: Array<{ key: string; item?: PairRecord; deleted?: boolean }>; clearPairs?: boolean; scalars?: string[]; canWrite?: () => boolean } = {}): PersistenceResult<any> {
 			if (!this._previewPairWrite) {
 				const head = this._readGM<unknown>('blocked_v3', undefined);
 				if (head.status === 'failed' || (head.status === 'present' && (!isValidV3Snapshot(head.value) || head.value.bridge.operation))) {
@@ -344,7 +348,10 @@ function isJournalPairSource(raw: unknown): boolean {
 			if (options.clearPairs) this._clearRevision = revision;
 			const preview = this._previewPairWrite;
 			if (preview) preview(this.journalSnapshot());
-			if (preview || !this._setGM(this.KEY, this._snapshot())) {
+			const snapshot = preview ? null : this._snapshot();
+			const conflict = !preview && options.canWrite && !options.canWrite();
+			if (conflict) this._lastSaveError = new Error('Pairing state changed before save');
+			if (preview || conflict || !this._setGM(this.KEY, snapshot)) {
 				this._state = previousState;
 				this._clock = previousClock;
 				this._clearRevision = previousClear;
@@ -516,6 +523,18 @@ function isJournalPairSource(raw: unknown): boolean {
 				...this._state,
 				pairs: this._state.pairs.filter((item: PairRecord) => !keys.has(this._pairKey(item.handle))).concat(normalized)
 			}, { pairChanges: [...changes.filter(change => change.key !== writeKey), { key: writeKey, item: normalized }] });
+		}
+		refreshVerifiedPairs(pairs: PairRecord[], canWrite: () => boolean) {
+			const updates = new Map(pairs.map(pair => [pair.handle, pair]));
+			const changes: Array<{ key: string; item: PairRecord }> = [];
+			for (const [key, entry] of Object.entries(this._pairEntries)) {
+				const item = updates.get(entry.item?.handle);
+				if (item && !entry.deleted && this._compareRevision(entry.revision, this._clearRevision) > 0) {
+					changes.push({ key, item });
+				}
+			}
+			const visible = this._state.pairs.map((pair: PairRecord) => updates.get(pair.handle) || pair);
+			return this._saveState({ ...this._state, pairs: visible }, { pairChanges: changes, canWrite });
 		}
 		replacePairs(handles: string[], pairs: PairRecord[]) {
 			this._refreshMatching();

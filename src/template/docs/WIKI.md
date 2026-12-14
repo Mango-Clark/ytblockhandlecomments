@@ -279,6 +279,7 @@ Keyword automation:
 - A renamed handle replaces its previous rule and pair metadata while preserving the UCID rule and other channels' saved spellings. A destination linked to another UCID is rejected. Lookup failure preserves the previous association.
 - Before writes, reread shared storage and check the original rule/pair revisions. Removed or changed blocks are skipped. Partial-write rollback restores only unchanged touched rules, preserving unrelated changes.
 - Full updates honor the refresh interval; selected updates force lookup. Default intervals are 10 minutes for page/page-first and one week for API. Existing explicit intervals and custom seconds are retained.
+- When the handle and blocked UCID are unchanged, verification results are saved in groups of up to eight. Cancelling discards buffered results and keeps completed writes.
 - Cache entries are separated by operation, direction, and method and invalidated on policy or key changes. At most eight requests run concurrently; low-performance mode pauses automatic work and serializes manual work. Queued creation skips pairs already completed by another request.
 - Requests and response bodies have timeouts. Manual callers share the active app run; closing a dialog detaches its UI without cancelling that shared run. Results retain input order.
 - Choose **Enter API Key** in Settings to save a replacement in the browser prompt. Settings shows only whether a key is saved.

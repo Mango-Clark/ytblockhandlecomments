@@ -388,6 +388,10 @@ type RuleRevision = { clock: number; writer: string };
 		all(): BlockItem[] { this._refreshMatching(); return this._items.slice(); }
 		allStoredRules(): BlockItem[] { return this._normalizeItems(this._activeItems(), true); }
 		restoreRules(items: BlockItem[]): boolean { return this._arraysEqual(this._saveRules(items, true), items); }
+		isLoadedSnapshotCurrent(): boolean {
+			const head = this._readGM<unknown>(this.KEY_V3, undefined);
+			return head.status === 'present' && JSON.stringify(head.value) === JSON.stringify(this._loadedV3);
+		}
 		refreshFromStorage(accept?: (value: V3Snapshot) => boolean): boolean {
 			return this._loadCurrentV3(accept);
 		}

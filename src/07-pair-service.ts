@@ -26,6 +26,7 @@ const PAIR_LOOKUP_CACHE_LIMIT = 256;
 const PAIR_LOOKUP_TIMEOUT_MS = 15000;
 type PairLogTrace = { run: number; item: number; total: number };
 type PairJob = { handle: string; rule: string; revision: NonNullable<ReturnType<StorageV2['getHandleRuleRevision']>> };
+type PendingRefresh = { job: PairJob; next: PairRecord; pairRevision: string; cacheKey: string; trace: PairLogTrace; startedAt: number };
 const logFailureReason = (error: unknown) => {
 	const code = (error as { code?: unknown })?.code;
 	return code === 'timeout' || code === 'cancelled' ? code : 'network-or-response';
@@ -310,6 +311,51 @@ function classifyApiFailure(status: number, reason: unknown): ApiTestCategory {
 			if (addedId) stats.addedIds += 1;
 			return true;
 		}
+		_flushRefreshes(pending: PendingRefresh[], stats: PairRunStats, cancelled: boolean) {
+			const batch = pending.splice(0);
+			if (!batch.length) return;
+			const direction = 'ucid-to-handle';
+			const eligible: PendingRefresh[] = [];
+			let unsettled = batch;
+			try {
+				if (!cancelled && !this.storage.refreshFromStorage()) {
+					throw new Error('Unable to refresh pairing storage.');
+				}
+				const head = cancelled ? null : this.pairStore.readJournalState().raw;
+				const storedPairs = cancelled ? [] : this.pairStore.allStoredPairs();
+				const blockedIds = this.getBlockedIdSet();
+				for (const entry of batch) {
+					const { job, next, pairRevision, cacheKey } = entry;
+					const candidates = this._pairsForRule(job.rule, storedPairs);
+					if (!cancelled && this.storage.hasHandleRuleRevision(job.rule, job.revision)
+						&& this.pairStore.getPairRevision(job.handle) === pairRevision
+						&& candidates.length === 1 && candidates[0].handle === next.handle
+						&& candidates[0].ucid === next.ucid && blockedIds.has(next.ucid)) {
+						eligible.push(entry);
+						continue;
+					}
+					this._lookupCache.delete(cacheKey);
+					stats.skipped++;
+					stats.items.push({ handle: job.handle, direction, outcome: 'skipped', message: t(cancelled ? 'pairLookupCancelled' : 'pairChangedDuringLookup') });
+				}
+				unsettled = eligible;
+				if (!eligible.length) return;
+				const result = this.pairStore.refreshVerifiedPairs(eligible.map(entry => entry.next),
+					() => this.storage.isLoadedSnapshotCurrent() && this.pairStore.isSnapshotCurrent(head));
+				if (!result.ok) throw result.error || new Error('Unable to save pairing metadata.');
+			} catch (error) {
+				for (const { job, cacheKey, trace } of unsettled) {
+					this._lookupCache.delete(cacheKey);
+					this._recordPersistenceFailure(stats, job.handle, error, direction, trace);
+				}
+				return;
+			}
+			for (const { job, next, trace, startedAt } of eligible) {
+				stats.refreshed++;
+				stats.items.push({ handle: job.handle, outcome: 'updated', direction, ucid: next.ucid });
+				this.logger?.debug?.('Pair item completed', { direction, ...trace, outcome: 'updated', elapsedMs: Date.now() - startedAt });
+			}
+		}
 		async _processHandles(handles: any[], { update = false, automatic = false, stage = 'create', signal = null }: { update?: boolean; automatic?: boolean; stage?: 'create' | 'onBlock'; signal?: AbortSignal | null } = {}): Promise<PairRunStats> {
 			const caseSensitive = this.settings.isHandleCaseSensitive();
 			const rules = new Map<string | null, string>(this.getBlockedHandles().map((handle: string) => [getHandleCompareKey(handle, caseSensitive), handle]));
@@ -343,6 +389,7 @@ function classifyApiFailure(status: number, reason: unknown): ApiTestCategory {
 			const startedAt = Date.now();
 			try {
 				this.logger?.debug?.('Pair batch started', { run, total: uniqueHandles.length, mode: update ? 'update' : 'create', stage, automatic });
+				const pending: PendingRefresh[] = [];
 				let nextIndex = 0;
 				const processNext = async (worker: number) => {
 					while (nextIndex < uniqueHandles.length) {
@@ -369,6 +416,7 @@ function classifyApiFailure(status: number, reason: unknown): ApiTestCategory {
 						}
 						const pairRevision = this.pairStore.getPairRevision(handle);
 						const direction = existing?.ucid ? 'ucid-to-handle' : 'handle-to-ucid';
+						const alreadyBlocked = existing?.ucid && this.hasBlockedId(existing.ucid);
 						const itemStartedAt = Date.now();
 						try {
 							const refresh = !!existing?.ucid;
@@ -382,6 +430,11 @@ function classifyApiFailure(status: number, reason: unknown): ApiTestCategory {
 							const nextHandle = refresh ? sanitizeHandle(resolved.handle) : rule;
 							if (!nextHandle || !isChannelId(resolved.ucid) || (refresh && resolved.ucid !== existing.ucid)) throw new Error(t('pairLookupFailed'));
 							const next: PairRecord = { handle: nextHandle, ucid: resolved.ucid, verifiedAt: Date.now(), status: 'verified', source: resolved.source, lastResolvedUcid: resolved.ucid, lastError: null };
+							if (alreadyBlocked && existing?.handle === rule && next.handle === rule && existing.ucid === next.ucid) {
+								pending.push({ job, next, pairRevision, cacheKey, trace, startedAt: itemStartedAt });
+								if (pending.length === PAIR_LOOKUP_CONCURRENCY) this._flushRefreshes(pending, stats, false);
+								continue;
+							}
 							if (!this._saveResolvedPair(stats, job, existing, next, pairRevision, trace)) {
 								this._lookupCache.delete(cacheKey);
 								continue;
@@ -400,13 +453,14 @@ function classifyApiFailure(status: number, reason: unknown): ApiTestCategory {
 					}
 				};
 				await Promise.all(Array.from({ length: Math.min(this.settings.isLowPerformanceMode() ? 1 : PAIR_LOOKUP_CONCURRENCY, uniqueHandles.length) }, (_: unknown, worker: number) => processNext(worker)));
+				this._flushRefreshes(pending, stats, !!signal?.aborted);
 				const order = new Map(uniqueHandles.map(({ handle }, index) => [handle, index]));
 				stats.items.sort((left, right) => (order.get(left.handle) ?? 0) - (order.get(right.handle) ?? 0));
 			} finally {
 				this._busy = false;
 				this._idlePromise = null;
 				resolveIdle();
-				if ((!automatic || stats.items.length) && !this.storage.hasPendingProjection?.()) {
+				if (!signal?.aborted && !stats.persistenceFailures && (!automatic || stats.items.length) && !this.storage.hasPendingProjection?.()) {
 					const result = this.pairStore.setLastPairCheckAt(Date.now());
 					if (!result.ok) this._recordPersistenceFailure(stats, null, result.error);
 					const statuses = this.pairStore.refreshStatuses();

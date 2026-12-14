@@ -634,3 +634,111 @@ test('top-menu navigation uses its actual height and marks the visible section',
 	const reset = navigation.querySelectorAll('button').find((item: any) => item.dataset.section === 'reset');
 	assert.equal(reset.getAttribute('aria-current'), 'location');
 });
+
+function setupRefreshBatch(count: number) {
+	const fixture = setup();
+	const { storage, pairs, service } = fixture;
+	const records = Array.from({ length: count }, (_: unknown, i: number) => storedPair('@user' + i, UCID + i));
+	storage.setAll(records.flatMap(pair => [{ type: 'handle', value: pair.handle }, { type: 'id', value: pair.ucid }]));
+	pairs.replacePairs([], records);
+	pairs.refreshFromStorage();
+	service.resolveUcidToHandle = async (ucid: string) => ({ ucid, handle: records.find(pair => pair.ucid === ucid)!.handle, source: 'fixture' });
+	return { ...fixture, records, handles: records.map(pair => pair.handle) };
+}
+
+test('unchanged refreshes persist eight at a time with a final partial batch', async () => {
+	const { context, service, gmStore, pairs, handles } = setupRefreshBatch(17);
+	const sizes: number[] = [];
+	const writes: string[] = [];
+	const refresh = pairs.refreshVerifiedPairs.bind(pairs);
+	pairs.refreshVerifiedPairs = (items: any[], guard: () => boolean) => {
+		sizes.push(items.length);
+		return refresh(items, guard);
+	};
+	context.GM_setValue = (key: string, value: unknown) => { writes.push(key); gmStore.set(key, value); };
+	const stats = await service.updatePairsForHandles(handles);
+	assert.equal(stats.refreshed, 17);
+	assert.deepEqual(sizes, [8, 8, 1]);
+	assert.deepEqual(writes, Array(4).fill('pair_meta_v1'));
+	assert.ok(handles.every(handle => pairs.getPair(handle).verifiedAt > 1000));
+});
+
+test('a concurrent pair write survives a buffered refresh conflict', async () => {
+	const { context, service, pairs, gmStore, handles } = setupRefreshBatch(2);
+	const peer = setup({
+		gmGetValue: (key: string, fallback: unknown) => gmStore.has(key) ? gmStore.get(key) : fallback,
+		gmSetValue: (key: string, value: unknown) => gmStore.set(key, value)
+	});
+	const refresh = pairs.refreshVerifiedPairs.bind(pairs);
+	pairs.refreshVerifiedPairs = (items: any[], guard: () => boolean) => {
+		assert.ok(peer.pairs.upsertPair(storedPair('@peer', OTHER_UCID)).ok);
+		return refresh(items, guard);
+	};
+	const stats = await service.updatePairsForHandles(handles);
+	assert.equal(stats.refreshed, 0);
+	assert.equal(stats.persistenceFailures, 2);
+	const persisted = context.GM_getValue('pair_meta_v1').pairs;
+	assert.ok(persisted.some((pair: any) => pair.handle === '@peer'));
+	assert.ok(persisted.every((pair: any) => pair.verifiedAt === 1000));
+});
+
+test('buffered refresh validates rule revisions and drops cancelled results', async () => {
+	for (const cancel of [true, false]) {
+		const { service, storage, pairs, handles, records, settings } = setupRefreshBatch(2);
+		settings.setLowPerformanceMode(true);
+		const controller = new AbortController();
+		service.resolveUcidToHandle = async (ucid: string) => {
+			const handle = records.find(pair => pair.ucid === ucid)!.handle;
+			if (handle === handles[1]) {
+				if (cancel) controller.abort();
+				else {
+					storage.remove({ type: 'handle', value: handles[0] });
+					storage.addHandle(handles[0]);
+				}
+			}
+			return { handle, ucid, source: 'fixture' };
+		};
+		const stats = await service.updatePairsForHandles(handles, { signal: controller.signal });
+		assert.equal(stats.refreshed, cancel ? 0 : 1);
+		assert.equal(stats.skipped, 1);
+		assert.equal(pairs.getPair(handles[0]).verifiedAt, 1000);
+	}
+});
+
+test('refresh updates the exact stored spelling when case variants share a comparison key', async () => {
+	const { settings, pairs, service, storage } = setup();
+	settings.setHandleCaseSensitive(true);
+	const records = [storedPair('@Mixed', UCID), storedPair('@mixed', OTHER_UCID)];
+	storage.setAll(records.flatMap(pair => [{ type: 'handle', value: pair.handle }, { type: 'id', value: pair.ucid }]));
+	pairs.replacePairs([], records);
+	settings.setHandleCaseSensitive(false);
+	service.resolveUcidToHandle = async () => ({ ucid: UCID, handle: '@Mixed', source: 'fixture' });
+	assert.equal((await service.updatePairsForHandles(['@Mixed'])).refreshed, 1);
+	const updated = pairs.allStoredPairs();
+	assert.ok(updated.find((pair: any) => pair.handle === '@Mixed').verifiedAt > 1000);
+	assert.equal(updated.find((pair: any) => pair.handle === '@mixed').verifiedAt, 1000);
+});
+
+test('page and API lookups verify unchanged pairs and journal repairs and spelling changes', async () => {
+	for (const method of ['page', 'api']) {
+		const { storage, pairs, service, settings, context, apiConfig } = setup();
+		settings.setPairLookupMethod('create', method);
+		settings.setPairLookupMethod('update', method);
+		apiConfig.setApiKey('fixture');
+		let spelling = '@alpha';
+		context.fetch = async () => ({
+			ok: true,
+			text: async () => channelPage(UCID, spelling),
+			json: async () => ({ items: [{ id: UCID, snippet: { customUrl: spelling } }] })
+		});
+		storage.addHandle(spelling);
+		assert.equal((await service.createPairsForHandles([spelling])).created, 1);
+		assert.equal((await service.updatePairsForHandles([spelling])).refreshed, 1);
+		storage.remove({ type: 'id', value: UCID });
+		assert.equal((await service.updatePairsForHandles([spelling])).addedIds, 1);
+		spelling = '@Alpha';
+		assert.equal((await service.updatePairsForHandles(['@alpha'])).refreshed, 1);
+		assert.equal(pairs.allStoredPairs()[0].handle, spelling);
+		assert.ok(storage.getHandleRuleRevision(spelling));
+	}
+});

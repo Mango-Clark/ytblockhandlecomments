@@ -16,6 +16,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); projec
 
 ### Changed
 
+- Batch verification updates for unchanged handle and UCID pairs to speed up large refreshes.
+
 - Build releases on temporary branches, merge them into dev with development output, and resume interrupted merges or pushes from the release tag.
 
 - Build the searchable timezone catalog when the picker opens. Opening settings formats only the selected timezone.
